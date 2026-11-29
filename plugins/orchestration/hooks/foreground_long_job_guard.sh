@@ -372,6 +372,36 @@ if runner and TESTRUN_MODE != "off":
 SLEEP_UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 
 
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# Programs that RUN a heredoc's body as shell: a body fed to anything else (cat, tee, python3 -) is text.
+HEREDOC_SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "ssh"})
+
+
+def _shell_text(command):
+    """COMMAND as the shell runs it: a newline is a command separator, and a heredoc body no shell runs is dropped.
+
+    WHY (workspace-sync, 29 Nov 2026): `cat > w.sh <<'EOF'` with `...; sleep 30` in the body was refused as a
+    foreground sleep, twice, though nothing slept; and `echo hi` NEWLINE `sleep 30` was allowed, because the
+    tokeniser treats a newline as plain whitespace, so a sleep starting its own line was never in command position.
+    A body fed to a shell (`bash <<EOF`, `cat <<EOF | sh`, `ssh host <<EOF`) is kept: it really runs."""
+    lines, out, i = command.split("\n"), [], 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        i += 1
+        m = HEREDOC.search(line)
+        if not m:
+            continue
+        words = re.split(r"[\s;&|()]+", line[: m.start()] + " " + line[m.end():])
+        if any(os.path.basename(w) in HEREDOC_SHELLS for w in words if w):
+            continue
+        end = m.group(2)
+        while i < len(lines) and lines[i].strip() != end:  # skip the body; `<<-` allows leading tabs
+            i += 1
+        i += 1  # the terminator line
+    return " ; ".join(out)
+
+
 def _foreground_sleep(command):
     """Seconds of the longest foreground `sleep` in command position, or None.
 
@@ -381,7 +411,7 @@ def _foreground_sleep(command):
     Tokenising is punctuation-aware (see _tokens) -- plain shlex.split leaves
     `sleep 20;` as one token `20;`, which fails the duration regex and hides
     the sleep entirely; verified against every CASE below."""
-    toks = _tokens(command)
+    toks = _tokens(_shell_text(command))
     if toks is None:
         return None
     worst, at_cmd, i = None, True, 0
