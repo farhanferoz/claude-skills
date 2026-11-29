@@ -184,6 +184,9 @@ ti = p.get("tool_input") or {}
 MIN_RUNTIME_MIN = 30
 RUNTIME_RE = re.compile(r"runtime\s*[:~=]?\s*~?\s*(\d+(?:\.\d+)?)\s*(min|minutes?|h|hrs?|hours?)\b", re.I)
 READER_RE = re.compile(r"independent\s+reader", re.I)
+# After a worker overclaimed, a stated runtime earns a worker again only when it names what it is calibrated on
+# (owner 2026-11-29 "y": one bad estimate locked workers out for the whole session; ask for a calibrated one instead).
+CALIBRATED_RE = re.compile(r"calibrated\s+(?:on|from|by|against)\s+\S+", re.I)
 
 
 def earned(reason):
@@ -244,7 +247,8 @@ def check_facts(kind, text, ti, exempt):
         if a and a[1]:
             return "worker-already-reported"
         return ""
-    if READER_RE.search(text.splitlines()[0] if text else ""):
+    line0 = text.lstrip().splitlines()[0] if text.strip() else ""
+    if READER_RE.search(line0) or CALIBRATED_RE.search(line0):
         return ""
     for name, (start, end, text0) in agents.items():
         m = RUNTIME_RE.search(text0.split(MARK, 1)[1].splitlines()[0]) if MARK in text0 else None
@@ -278,6 +282,8 @@ if INLINE_MODE != "off":
     first = text.lstrip().splitlines()[0] if text.strip() else ""
     marked = first.startswith(MARK)
     has_reason, why = earned(first[len(MARK):]) if marked else (False, "no-mark")
+    if marked and CALIBRATED_RE.search(first):
+        why += ",calibrated"
     # FACT CHECKS (2026-11-05, owner: "Does it work or not?"). The runtime above
     # is the caller's own claim; that day two workers claimed ~90 min and
     # reported after 7 and 8, and review fixes were sent back to a worker that
@@ -314,11 +320,13 @@ if INLINE_MODE != "off":
         sys.exit(2)
     if not ok and INLINE_MODE == "enforce" and why.startswith("overclaimed"):
         print("Blocked (%s): an earlier worker in this session ran far shorter "
-              "than its stated runtime, so a stated runtime no longer earns a "
-              "worker here.\nDO INSTEAD: do the work in the main session. Only a "
-              "need for an independent reader still earns one (`%s needs an "
-              "independent reader because ...`).\nIf this block is wrong, say so "
-              "and ask (D15)." % (why, MARK), file=sys.stderr)
+              "than its stated runtime, so an unsupported estimate no longer earns a "
+              "worker here.\nDO INSTEAD: re-estimate from evidence and name it on the "
+              "line, e.g. `%s runtime ~40 min, calibrated on <a log, a prior run's "
+              "time, the data size>`; if the evidence puts it under 30 min, do the "
+              "work in the main session. A need for an independent reader still earns "
+              "one.\nIf this block is wrong, say so and ask (D15)." % (why, MARK),
+              file=sys.stderr)
         sys.exit(2)
     if not ok and INLINE_MODE == "enforce":
         print(
