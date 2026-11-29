@@ -1,4 +1,5 @@
-"""Test-growth check for `git commit` (called by commit_provenance_guard.sh, PreToolUse Bash).
+"""Commit-message checks for `git commit` (called by commit_provenance_guard.sh, PreToolUse Bash): test growth,
+and a fix's recurrence search (both read the one message, in one process).
 
 A commit that adds tests must say why: a line `Tests: +N, <the defect the new tests catch that no existing test
 does>` in its message. Owner, 2026-10-18: test proliferation "is just a complete waste of time"; it kept recurring
@@ -18,8 +19,18 @@ takes in (by path, glob, directory, `.`, -A/--all, -u) join the set, from the wo
 only when the same command `git add`s it (owner, 2026-11-03). A command that cannot be parsed counts the whole working
 tree (it over-counts rather than misses). A merge in progress is skipped (its tests were justified on their branch).
 
-Fail-open on anything unexpected. Escape hatch: CCLAUDE_TEST_GROWTH_MODE=observe (log only).
-Log: $CLAUDE_CONFIG_DIR/test_growth_check.log, every decision, with the file set it counted over.
+Fix recurrence (owner, 2026-11-29: "No point finding a problem doing a temporary fix which recurs again"; "Is there a
+gap in our process?"): a commit whose subject is a fix (`fix:`, `fix(scope):`, `fix!:`, or a plain `Fix`/`Fixes`/
+`Fixed`) must carry a `Recurrence:` line of at least three words: what was searched for the same failure, what earlier
+occurrences it found (or none), and the shared cause the commit removes. The Isambard home quota failed jobs three
+times (15 Nov, 29 Nov twice) because each fix patched that day's job only. The subject is read from the first
+-m/--message value, a -F/--file message file, or a `-F -` heredoc; a commit that gives none on its command line
+(editor, -C/-c reuse, --no-edit, --fixup) is not checked, and logged so.
+
+Fail-open on anything unexpected. Escape hatches (log only): CCLAUDE_TEST_GROWTH_MODE=observe,
+CCLAUDE_RECURRENCE_MODE=observe.
+Log: $CLAUDE_CONFIG_DIR/test_growth_check.log, every decision, with the file set it counted over and the recurrence
+verdict.
 """
 
 from __future__ import annotations
@@ -38,6 +49,10 @@ from pathlib import Path
 
 COMMIT = re.compile(r"(^|[;&|`(])\s*git\b[^;&|]*\scommit(\s|$)")
 TESTS_LINE = re.compile(r"(^|[\s\"'])Tests:\s*\S")
+# A fix subject: conventional `fix`, `fix(scope)`, `fix!`, or a plain leading Fix/Fixes/Fixed (fixup!/Revert are not).
+FIX_SUBJECT = re.compile(r"^(fix(\([^)]*\))?!?:|fix(es|ed)?\b(?!!))", re.I)
+# The recurrence paragraph: `Recurrence:` and at least three words (what was searched, what it found).
+RECURRENCE_LINE = re.compile(r"(^|[\s\"'])Recurrence:[ \t]*\S+([ \t]+\S+){2,}")
 COUNTERS: list[tuple[re.Pattern[str], re.Pattern[str]]] = [
     (re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$|(^|/)tests?/[^/]*\.py$"), re.compile(r"^\s*(async\s+)?def test_", re.M)),
     (re.compile(r"_test\.go$"), re.compile(r"^func Test", re.M)),
@@ -318,6 +333,69 @@ def growth(repo: Path, amend: bool, cmd: str = "") -> Growth:
     return Growth(total, grown, left_out, "+".join(sorted(chosen.sources)))
 
 
+def message_option(args: list[str]) -> tuple[str, str] | None:
+    """The first message a `git commit`'s words give: ("m", text) for -m/--message, ("F", path) for -F/--file."""
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            return None
+        for flag, kind in (("--message", "m"), ("--file", "F")):
+            if arg == flag and i < len(args):
+                return kind, args[i]
+            if arg.startswith(flag + "="):
+                return kind, arg.partition("=")[2]
+        if arg.startswith("-") and not arg.startswith("--") and len(arg) > 1:
+            for pos, flag in enumerate(arg[1:], 1):
+                if flag in "mF":
+                    rest = arg[pos + 1:]
+                    if rest:
+                        return ("m" if flag == "m" else "F"), rest
+                    return (("m" if flag == "m" else "F"), args[i]) if i < len(args) else None
+                if flag in COMMIT_SHORT_VALUE:
+                    i += 1 if pos == len(arg) - 1 else 0
+                    break
+    return None
+
+
+def subject(cmd: str, repo: Path) -> str | None:
+    """The first line of the message the command's `git commit` writes; None when the command line does not give it."""
+    for segment in segments(cmd) or []:
+        args = git_args(segment, "commit")
+        if args is None:
+            continue
+        found = message_option(args)
+        if found is None:
+            return None
+        kind, value = found
+        # `-F -` reads a heredoc; `-m "$(cat <<'EOF' ...)"` holds one (its body is cut out before tokenising).
+        if (kind == "F" and value == "-") or (kind == "m" and "<<" in value):
+            body = HEREDOC.search(cmd)
+            value = body.group(0).split("\n", 1)[1] if body else ""
+        elif kind == "F":
+            path = Path(value).expanduser()
+            try:
+                value = (path if path.is_absolute() else repo / path).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                return None
+        lines = [line for line in value.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+        return lines[0].strip() if lines else None
+    return None
+
+
+def recurrence_verdict(cmd: str, repo: Path, text: str) -> str:
+    """`n/a` (not a fix, or no subject on the command line), `ALLOW` (has the paragraph) or the mode (BLOCK/OBSERVE)."""
+    first = subject(cmd, repo)
+    if first is None:
+        return "n/a-no-subject"
+    if not FIX_SUBJECT.match(first):
+        return "n/a"
+    if RECURRENCE_LINE.search(text):
+        return "ALLOW"
+    return os.environ.get("CCLAUDE_RECURRENCE_MODE", "BLOCK").upper()
+
+
 def main() -> int:
     data = json.loads(sys.stdin.read() or "{}")
     cmd = (data.get("tool_input") or {}).get("command") or ""
@@ -325,21 +403,31 @@ def main() -> int:
         return 0
     repo = repo_of(cmd, data.get("cwd") or os.getcwd())
     found = growth(repo, amend="--amend" in cmd, cmd=cmd)
-    justified = bool(TESTS_LINE.search(message(cmd, repo)))
+    text = message(cmd, repo)
+    justified = bool(TESTS_LINE.search(text))
     verdict = "ALLOW" if found.total <= 0 or justified else os.environ.get("CCLAUDE_TEST_GROWTH_MODE", "BLOCK").upper()
+    recurrence = recurrence_verdict(cmd, repo, text)
     log = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "test_growth_check.log"
     with log.open("a", encoding="utf-8") as out:
         out.write(f"{datetime.now().isoformat(timespec='seconds')} {verdict} repo={repo} tests={found.total:+d} "
-                  f"untracked_test_files_not_added={found.left_out} files={found.sources}\n")
-    if verdict != "BLOCK":
-        return 0
-    sys.stderr.write(
-        f"TEST GROWTH: this commit adds {found.total} test(s) ({'; '.join(found.grown[:6])}) and its message does not say why.\n"
-        "Owner rule (~/.claude/rules/coding-standards.md, section 6 Tests): first fold each new check into an existing\n"
-        "test of the same behaviour, and delete any new test that only repeats one. If tests still grow, add a line\n"
-        "to the message: `Tests: +N, <the defect each new test catches that no existing test does>`.\n"
-    )
-    return 2
+                  f"untracked_test_files_not_added={found.left_out} files={found.sources} recurrence={recurrence}\n")
+    if verdict == "BLOCK":
+        sys.stderr.write(
+            f"TEST GROWTH: this commit adds {found.total} test(s) ({'; '.join(found.grown[:6])}) and its message does not say why.\n"
+            "Owner rule (~/.claude/rules/coding-standards.md, section 6 Tests): first fold each new check into an existing\n"
+            "test of the same behaviour, and delete any new test that only repeats one. If tests still grow, add a line\n"
+            "to the message: `Tests: +N, <the defect each new test catches that no existing test does>`.\n"
+        )
+    if recurrence == "BLOCK":
+        sys.stderr.write(
+            "FIX RECURRENCE: this is a fix commit and its message has no `Recurrence:` line.\n"
+            "Owner rule (~/.claude/CLAUDE.md, Fix discipline, item 9): before choosing a fix, search for earlier\n"
+            "occurrences of the same failure (CHANGELOG, DECISIONS, `git log --grep`, the error text). If it happened\n"
+            "before, the fix goes at the cause the occurrences share, for everything that cause reaches, not only the\n"
+            "failing case. Then add to the message: `Recurrence: searched <where> for <the failure>: <earlier\n"
+            "occurrences, or none>; <the shared cause this commit removes>`.\n"
+        )
+    return 2 if "BLOCK" in (verdict, recurrence) else 0
 
 
 if __name__ == "__main__":
