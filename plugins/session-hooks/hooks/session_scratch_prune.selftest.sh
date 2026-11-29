@@ -43,8 +43,12 @@ run "$WORK/stubfail"; check "hook exits 0 when a check fails" "[ $? -eq 0 ]"
 check "failing squeue deletes nothing" "[ -d '$SLUG/$OLD' ]"
 check "failing squeue is logged as keep-all" "grep -q 'keep-all' '$LOG'"
 
-# 2. observe mode: logs would-delete, deletes nothing
+# 2. observe mode: logs would-delete, deletes nothing (guard state made here, after run 1's enforce pass)
+GS="$WORK/cfg/stop_guard_state"; mkdir -p "$GS"
+for f in "$OLD.count" "$OLD.parked" "$CUR.count" "fresh-$OLD.count"; do echo 1 > "$GS/$f"; done
+touch -d '20 days ago' "$GS/$OLD.count" "$GS/$OLD.parked" "$GS/$CUR.count"
 run "$WORK/stub" observe
+check "observe keeps old guard state" "[ -f '$GS/$OLD.count' ] && grep -q 'guard-state	2 would-delete (older than 14 days)' '$LOG'"
 check "observe deletes nothing" "[ -d '$SLUG/$OLD' ]"
 check "observe logs would-delete for the old folder" "grep -q \"$OLD	would-delete\" '$LOG'"
 
@@ -60,6 +64,10 @@ check "a folder holding a process's cwd is kept" "[ -d '$SLUG/$CWD' ]"
 check "a folder named in a queued job's batch script is kept" "[ -d '$SLUG/$SLURM' ]"
 check "a non-session folder is untouched" "[ -d '$SLUG/not-a-session' ]"
 check "a symlinked session name is not followed" "[ -L '$SLUG/$LINK' ] && [ -f '$WORK/outside/precious.txt' ]"
+check "old guard state is deleted" "[ ! -e '$GS/$OLD.count' ] && [ ! -e '$GS/$OLD.parked' ]"
+check "the current session's guard state is kept, however old" "[ -f '$GS/$CUR.count' ]"
+check "fresh guard state is kept" "[ -f '$GS/fresh-$OLD.count' ]"
+check "guard-state pruning is logged" "grep -q 'guard-state	2 deleted (older than 14 days)' '$LOG'"
 check "every run logs a summary" "[ \$(grep -c 'summary' '$LOG') -eq 2 ]"
 
 echo "session_scratch_prune selftest: $PASS passed, $FAIL failed"

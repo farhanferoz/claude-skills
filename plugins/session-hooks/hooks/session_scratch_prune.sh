@@ -27,6 +27,10 @@
 # (default) | observe (log "would-delete", delete nothing) | off;
 # CCLAUDE_SCRATCH_PRUNE_DAYS (default 2); CCLAUDE_SCRATCH_ROOT (default
 # /tmp/claude-<uid>; the self-test points it at a temporary folder).
+# ALSO (2026-11-29): ccage's Stop guard keeps one small state file per session (.count, .parked, .blockpos,
+# .injected) in $CLAUDE_CONFIG_DIR/stop_guard_state and never removes them (922 files in one config folder, 15 MB
+# over 31). Without that folder this pass does nothing. Files not changed within CCLAUDE_GUARD_STATE_DAYS (default 14) are deleted, never the
+# current session's; a resumed old session simply starts a fresh count. Logged as one 'guard-state' summary line.
 # Self-test: bash ~/.claude/hooks/session_scratch_prune.selftest.sh
 
 payload="$(cat 2>/dev/null || true)"
@@ -50,6 +54,7 @@ ROOT = os.environ.get("CCLAUDE_SCRATCH_ROOT") or f"/tmp/claude-{os.getuid()}"
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 CFG = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
 LOG = os.path.join(CFG, "session_scratch_prune.log")
+GUARD_STATE_DAYS = float(os.environ.get("CCLAUDE_GUARD_STATE_DAYS", "14"))
 
 try:
     payload = json.loads(sys.argv[1]) if sys.argv[1].strip() else {}
@@ -204,9 +209,42 @@ def main() -> None:
     log("-", "summary", f"{deleted} deleted ({freed:.1f} MB), {kept} kept, root {root}")
 
 
+def prune_guard_state() -> None:
+    """Delete the Stop guard's per-session state files older than GUARD_STATE_DAYS (never the current session's)."""
+    folder = os.path.join(CFG, "stop_guard_state")
+    if not os.path.isdir(folder) or os.path.islink(folder):
+        return
+    cutoff = time.time() - GUARD_STATE_DAYS * 86400
+    deleted = kept = 0
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            continue
+        if not os.path.isfile(path) or os.path.islink(path) or (session and name.startswith(session)) \
+                or st.st_mtime >= cutoff:
+            kept += 1
+            continue
+        if MODE == "observe":
+            deleted += 1
+            continue
+        try:
+            os.remove(path)
+            deleted += 1
+        except OSError:
+            kept += 1
+    verb = "would-delete" if MODE == "observe" else "deleted"
+    log("-", "guard-state", f"{deleted} {verb} (older than {GUARD_STATE_DAYS:g} days), {kept} kept, {folder}")
+
+
 try:
     main()
 except Exception as e:  # never break a session start
     log("-", "error", f"{type(e).__name__}: {e}")
+try:
+    prune_guard_state()
+except Exception as e:  # never break a session start
+    log("-", "error", f"guard-state {type(e).__name__}: {e}")
 PY
 exit 0
