@@ -11,7 +11,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SETTINGS = os.environ.get("PARITY_SETTINGS")
+# Default-on where a maintainer's settings exist (same reason as the standard's check below).
+_DEFAULT_SETTINGS = Path.home() / ".claude" / "settings.json"
+SETTINGS = os.environ.get("PARITY_SETTINGS") or (
+    str(_DEFAULT_SETTINGS) if _DEFAULT_SETTINGS.is_file() else None)
 
 
 def _regs(hooks: dict) -> set[tuple[str, str, str]]:
@@ -39,7 +42,12 @@ def test_plugin_wiring_matches_the_settings_wiring() -> None:
     assert not problems, "\n".join(problems)
 
 
-INSTALLED_STANDARD = os.environ.get("PARITY_STANDARD")
+# A maintainer's machine checks its installed copy by default (2026-11-29: the check was opt-in, nothing set
+# the variable, and the installed standard drifted 1,125 bytes ahead of the published one unseen); a machine
+# without one (CI, a colleague) skips.
+_DEFAULT_STANDARD = Path.home() / ".claude" / "rules" / "coding-standards.md"
+INSTALLED_STANDARD = os.environ.get("PARITY_STANDARD") or (
+    str(_DEFAULT_STANDARD) if _DEFAULT_STANDARD.is_file() else None)
 
 
 @pytest.mark.skipif(not INSTALLED_STANDARD, reason="set PARITY_STANDARD to an installed copy of the coding standard")

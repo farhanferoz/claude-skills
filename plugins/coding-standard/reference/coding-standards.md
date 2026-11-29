@@ -17,6 +17,12 @@ analysis may skip 1, 2 and 7.
    tracked settings file, or a CLI flag defaulting to today's value. Never a module constant or an override string
    written in by code. A new model, system or variant is a config change; code never branches on their names.
    Constants left in code are facts (a file format, a mathematical minimum), each commented as such.
+   **Exception to "defaulting to today's value": a measured fix that leaves results unchanged** (speed, memory,
+   launches, syncs, allocator) becomes the DEFAULT of the shared code path, for every run that path serves, in the
+   change that lands it; one whose benefit depends on size or hardware is chosen automatically (by shape from a
+   measured crossover, or by a start-up timing), never by a preset, job-script override or environment variable
+   for one problem. A harness override is the measurement, not the delivery: the fix is done when a test that
+   builds a run with no preset finds it on. A fix that changes results keeps today's default.
 4. **Types.** Closed sets are an `Enum`/`StrEnum`/`Literal`, compared as that type, never as strings (ruff
    `PLR2004` is fed back on every Python edit). Every new function is fully typed: Python type hints; TypeScript
    never `any`, with an interface for each API response.
@@ -25,7 +31,11 @@ analysis may skip 1, 2 and 7.
 6. **Performance and memory.** Vectorise: no Python loops over batch, members, leads, channels or sites (justify
    any that stay). Size peak memory from the shapes and dtypes the code builds before running on real data, and
    request that; float64 only where needed; no needless copies; chunk large arrays. An out-of-memory kill is a
-   design defect.
+   design defect. A hot path (a model or library called thousands of times: explainers, scoring, selection,
+   search loops) is profiled on one full-size unit before its first real run, time split by stage; state its call
+   pattern (calls x rows per call); set a library's batch-size and evaluation-count options explicitly, never
+   trust their defaults; per-call overhead (frames, checks, log lines) stays out of the inner call. The bar is
+   the measured best, not "fits the budget".
 7. **Tests.** One test per behaviour that can break, not per helper; fold a new check into an existing test, cut
    duplicates and tests that cannot fail (never trust-boundary, data-loss or security tests); a commit adding tests
    says why (`Tests: +N, <defect caught>`). Mutation-check new tests. Run only the change's own tests, once; any

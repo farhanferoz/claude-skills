@@ -284,7 +284,10 @@ if INLINE_MODE != "off":
     # had already reported. These two checks read the session's subagent
     # transcripts instead of trusting the claim.
     fact = check_facts(kind, text, ti, exempt)
-    if fact:
+    # A type-exempt dispatch (web-fetch stands in for the WebFetch tool; dr-* are workflow internals) is
+    # tool use, not a worker: an earlier worker's overclaim must not block it (2026-11-28 ~18:50 UTC: the
+    # overclaim check blocked a web-fetch read of a PyTorch issue, leaving no way to read a web page).
+    if fact and not (kind == "dispatch" and exempt):
         has_reason, why = False, fact
         exempt = False
     ok = exempt or has_reason
