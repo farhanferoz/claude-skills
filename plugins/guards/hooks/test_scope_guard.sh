@@ -478,6 +478,7 @@ def _segment_is_whole_suite(command, depth):
         return False
 
     # A runner IS present. Does anything after it narrow the run to a subset?
+    dirs = []
     for t in toks[runner_at + 1:]:
         if t.startswith("-"):
             continue
@@ -509,7 +510,20 @@ def _segment_is_whole_suite(command, depth):
         # `pytest tests/` must keep falling through to "everything" below.
         if base.endswith((".py", ".js", ".ts", ".jsx", ".tsx")) and is_test_path(base):
             return False
-    return True                             # bare, or only directories → everything
+        if os.path.isdir(cand):
+            dirs.append(os.path.realpath(cand))
+    # A DIRECTORY IS A SELECTION WHEN IT HOLDS LESS THAN THE SUITE (2026-11-29, workspace-sync):
+    # `pytest tools/disk-retention/tests/` (5 of 58 test files) was refused as "the WHOLE test
+    # suite". Counted on disk, never by the directory's name: `pytest tests/` holding every test
+    # file is still everything.
+    if dirs:
+        tests = suite_tests()
+        if tests:
+            inside = [t for t in tests if any(
+                os.path.realpath(os.path.join(root, t)).startswith(d + os.sep) for d in dirs)]
+            if len(inside) < len(tests):
+                return False
+    return True                             # bare, or directories holding the whole suite → everything
 
 
 def enumerate_tests(root):
@@ -530,6 +544,16 @@ def enumerate_tests(root):
                 if len(found) > MAX_TEST_FILES or out_of_budget():
                     return None
     return found
+
+
+_SUITE = []
+
+
+def suite_tests():
+    """enumerate_tests(root), walked once per call of this guard."""
+    if not _SUITE:
+        _SUITE.append(enumerate_tests(root))
+    return _SUITE[0]
 
 
 def branch_changed_files(root):
@@ -688,6 +712,10 @@ def log(tag, detail=""):
         pass                                # logging must never break a session
 
 
+UNRESOLVED_CD = []
+CMDSUB_OPEN = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*=)?\$\(")
+
+
 def effective_cwd(command, start):
     """Follow leading `cd` segments so paths resolve WHERE THE COMMAND RUNS.
 
@@ -713,6 +741,9 @@ def effective_cwd(command, start):
     here = start
     for seg in split_segments(command):
         toks = tokens_of(seg)
+        # `r=$(cd $M && <runner> ...)` keeps `$(` in its word, so the segment opens with `r=$(cd`.
+        if toks:
+            toks = [CMDSUB_OPEN.sub("", toks[0])] + toks[1:]
         if len(toks) != 2 or toks[0] != "cd":
             continue
         target = toks[1]
@@ -723,7 +754,11 @@ def effective_cwd(command, start):
         if target == "~" or target.startswith("~/"):
             target = os.path.expanduser(target)
         if any(ch in target for ch in "$*?`~"):
-            continue                        # unresolvable without executing it
+            # Unresolvable without executing it, so WHERE the command runs is unknown. Keeping the
+            # old directory judged `cd $M && pytest tests` (a mutation copy in /tmp) against the
+            # session's repo and refused it as that repo's whole suite (2026-11-29). Fail open.
+            UNRESOLVED_CD.append(target)
+            continue
         cand = target if os.path.isabs(target) else os.path.join(here, target)
         cand = os.path.normpath(cand)
         if os.path.isdir(cand):
@@ -1163,8 +1198,11 @@ if not (payload.get("tool_input") or {}).get("run_in_background"):
 if not looks_like_whole_suite(cmd):
     log("ALLOW-scoped", cmd[:80])
     sys.exit(0)
+if UNRESOLVED_CD:
+    log("ALLOW-unresolved-cd", "cd %s; %s" % (UNRESOLVED_CD[0][:40], cmd[:60]))
+    sys.exit(0)
 
-tests = enumerate_tests(root)
+tests = suite_tests()
 if not tests or len(tests) < MIN_FILES or out_of_budget():
     log("ALLOW-fewtests", "%d tests" % len(tests or []))
     sys.exit(0)
