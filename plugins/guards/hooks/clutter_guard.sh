@@ -115,9 +115,31 @@ CODE_PATTERNS = (
 )
 DATE = re.compile(r"20\d\d[-_]?\d\d([-_]?\d\d)?")
 
+#   4. Added 2026-11-29: a NEW .md named as an ongoing document may not be written
+#      into a folder whose study.json already names one (start_here). On 28-29 Nov
+#      two sessions wrote a separate "study" note and then a "recommendations" note
+#      beside the folder's ongoing map instead of extending it. Rules 1-3 check
+#      location and naming only, never "does the ongoing document already exist".
+# A file-name word marks the file as the folder's ongoing document when it is one of:
+ONGOING_DOC_WORDS = frozenset((
+    "map",              # a running map of a topic or paper set
+    "plan",             # the standing plan, extended as decisions land
+    "summary",          # a running summary of where the work stands
+    "recommendations",  # the standing list of recommendations
+    "recommendation",   # singular form of the same
+    "inventory",        # a running inventory of items
+    "review",           # a running review of the work
+    "study",            # the study's own write-up
+    "overview",         # the folder's overview
+    "roadmap",          # the forward roadmap
+))
+# A name starting with one of these says what it is (a read-out, brief or design
+# check), so it is a different kind of document and passes.
+ONGOING_DOC_EXEMPT_PREFIXES = ("read_", "brief_", "design_check")
 
-def refuse_notes(msg):
-    note("BLOCK-NOTES" if MODE == "enforce" else "OBSERVE-NOTES", fp)
+
+def refuse_notes(msg, tag="NOTES"):
+    note(("BLOCK-" if MODE == "enforce" else "OBSERVE-") + tag, fp)
     msg += ("Layout: notes/design/<programme>/<study>/ with both names saying what is "
             "investigated; the file name says what it contains; internal codes go in "
             "<study>/study.json under \"internal_labels\".\n")
@@ -126,6 +148,31 @@ def refuse_notes(msg):
         allow()
     sys.stderr.write(msg)
     sys.exit(2)
+
+
+def ongoing_document(folder, notes_root):
+    """(path, reason): the start_here file of the nearest study.json at or above
+    `folder`, stopping below `notes_root`; path is None when there is none, and
+    reason says why. Only the nearest study.json counts, so a sub-study with its
+    own study.json is judged by its own start_here."""
+    d = folder
+    while len(d) > len(notes_root) and d != notes_root:
+        sj = d + "/study.json"
+        if os.path.isfile(sj):
+            try:
+                start = json.load(open(sj)).get("start_here")
+            except (OSError, ValueError, AttributeError):
+                return None, "unreadable-study-json"
+            if not isinstance(start, str) or not start.strip():
+                return None, "no-start-here"
+            path = os.path.join(d, start.strip())
+            if not os.path.isfile(path):
+                # Also covers start_here naming the very file being written: the
+                # rule only runs for a file that does not exist yet.
+                return None, "start-here-missing"
+            return path, "has-ongoing-document"
+        d = os.path.dirname(d)
+    return None, "no-study-json"
 
 
 segs = norm.split("/")
@@ -161,6 +208,22 @@ if "notes" in segs and not os.path.exists(fp):
                     "Notes guard: study folder '%s' has no study.json. Write it first "
                     "(title, question, answer, status, plan, start_here, internal_labels, "
                     "decisions), then add content.\n" % study)
+    fname = segs[-1].lower()
+    if fname.endswith(".md") and ONGOING_DOC_WORDS & set(re.split(r"[_-]", fname[:-3])):
+        if fname.startswith(ONGOING_DOC_EXEMPT_PREFIXES):
+            note("ALLOW-ONGOING-DOC exempt-prefix", fp)
+        else:
+            existing, reason = ongoing_document(
+                "/".join(segs[:-1]), "/".join(segs[: i + 1]))
+            if existing is None:
+                note("ALLOW-ONGOING-DOC " + reason, fp)
+            else:
+                refuse_notes(
+                    "Notes guard: '%s' is named as an ongoing document, and this "
+                    "folder's ongoing document is %s; extend it (a new section or "
+                    "appendix) instead of starting a second one. A read-out, brief, "
+                    "script or figure needs a name that says so (read_, brief_, ...).\n"
+                    % (segs[-1], existing), tag="ONGOING-DOC")
 allow()
 PY
 exit $?
