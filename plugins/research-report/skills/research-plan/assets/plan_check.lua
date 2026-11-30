@@ -329,7 +329,8 @@ function Pandoc(doc)
       reference, here.max.paragraph, ref.max.paragraph, here.max.item, ref.max.item, here.max.cell, ref.max.cell))
     for _, u in ipairs(here.units) do
       if u.words > ref.max[u.kind] then
-        refuse("density", u.where, string.format("a %s of %d words, the reference's longest is %d: '%s'", u.kind,
+        local label = ({ paragraph = "a paragraph", item = "a list item", cell = "a table cell" })[u.kind]
+        refuse("density", u.where, string.format("%s of %d words, the reference's longest is %d: '%s'", label,
           u.words, ref.max[u.kind], excerpt(u.text)),
           "Cut it to its claim; caveats and numbers stay in the linked report; a review fix replaces text, never only adds")
       end
