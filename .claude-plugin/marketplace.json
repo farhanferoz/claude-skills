@@ -32,7 +32,7 @@
     },
     {
       "name": "research-report",
-      "description": "Author or revise a shareable technical note as a self-contained book chapter, enforced by a hard contract guard, a pdflatex book-chapter build, and a mandatory fresh-reader cold-read gate. Requires pandoc and a pdflatex/texlive install.",
+      "description": "Author or revise a shareable technical note as a self-contained book chapter, enforced by a hard contract guard, a pdflatex book-chapter build, and a mandatory fresh-reader cold-read gate; and write a research plan for collaborators with build-time checks and a posting guide. Requires pandoc and a pdflatex/texlive install.",
       "author": {
         "name": "Farhan Feroz"
       },

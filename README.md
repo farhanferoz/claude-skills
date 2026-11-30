@@ -96,6 +96,10 @@ and no code access can read start to finish.
 
 - **`ai-patterns`** — measures formulaic "AI writing" patterns in prose against a baseline you calibrate from your
   own writing (`scan.py`). It is not an authorship detector and must not be used as one.
+- **`research-plan`** — writes a research or paper plan that collaborators can act on. The PDF build refuses what
+  a script can decide (a number with no measure in a table, symbols for results, blank first cells, a verdict its
+  caveat undoes, undefined item ids, unlinked figure references); one fresh reader checks the rest before the
+  reviewer sees it; a posting guide covers a shared Notion workspace.
 - **`research-report`** — drafts or revises the document against a genre
   contract (no code references, every named object defined inline with its
   formula, load-bearing math derived, evidence shown as tables/figures), then

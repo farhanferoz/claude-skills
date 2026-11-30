@@ -1,0 +1,20 @@
+# Settings for plans built in one folder. Copy this file beside the plan as plan.config.yaml; build_plan.sh reads
+# it. Keep it out of any public repository when it names people or machines.
+
+# Label put after a link to a document attached beside the plan (the sharing filter's setting).
+attached-label: "(attached)"
+
+plan-check:
+  # People who may own work in a "Who" column. Others are inputs, named in the work. Omit to skip the check.
+  who: [Ann, Ben, both, to agree]
+  # Phrases a reader cannot pin down, with what to say instead.
+  banned:
+    our GPU: <the machine's name>
+    our GPUs: <the machines' names>
+  # Allowed verdict labels in a "Verdict" column. Omit to check only that a verdict survives its caveat.
+  verdict-labels: [Works everywhere, Fails, Unproven, Partial repair, Not general, Mixed]
+  # Required sections, in order (a heading starts with each). The default is shown.
+  sections: [Words used, What we have learned, Plan at a glance, Decisions]
+  max-lessons: 6
+  # Plan item ids, as a Lua pattern. The default matches A1, B3, N2.
+  id-pattern: "^%u%d$"
