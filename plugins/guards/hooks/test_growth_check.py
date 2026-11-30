@@ -22,7 +22,7 @@ tree (it over-counts rather than misses). A merge in progress is skipped (its te
 Fix recurrence (owner, 2026-11-29: "No point finding a problem doing a temporary fix which recurs again"; "Is there a
 gap in our process?"): a commit whose subject is a fix (`fix:`, `fix(scope):`, `fix!:`, or a plain `Fix`/`Fixes`/
 `Fixed`) must carry a `Recurrence:` line of at least three words: what was searched for the same failure, what earlier
-occurrences it found (or none), and the shared cause the commit removes. The Isambard home quota failed jobs three
+occurrences it found (or none), and the shared cause the commit removes. A cluster home quota failed jobs three
 times (15 Nov, 29 Nov twice) because each fix patched that day's job only. The subject is read from the first
 -m/--message value, a -F/--file message file, or a `-F -` heredoc; a commit that gives none on its command line
 (editor, -C/-c reuse, --no-edit, --fixup) is not checked, and logged so.
