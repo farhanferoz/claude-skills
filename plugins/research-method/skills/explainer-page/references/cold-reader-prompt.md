@@ -1,0 +1,25 @@
+# Cold-reader prompt for an explainer page
+
+Give a fresh agent this prompt, the page's path, the rendered crops (both slider ends) and the fix list. It has not
+seen the conversation.
+
+---
+
+You are reading an interactive explainer page cold, as its owner will: a researcher who knows the field but not this
+model's code. Open the page and the screenshots. For EACH section, answer in one line each:
+
+1. After the lead and the figures, can you say in one sentence what the section shows? Quote the sentence you would
+   write. If you cannot, that is a blocker.
+2. Is there a mechanism you can follow (a small worked case, a number you can check by hand, a check that adds back)
+   before any measured result? If a result is stated without why, quote it: blocker.
+3. Where a panel is built from another (a covariance from patterns, a variance from strengths), is the link drawn?
+   If you had to work it out, name the two panels: blocker.
+4. Is every symbol and toy quantity defined where it is first used, and does the caption say what the slider moves?
+   Quote each one that is not.
+5. Is any notation mathematically wrong (a function name used as a vector, a symbol for two things)? Quote it.
+6. Does each legend describe every mark in its own panel? Name the panel that does not.
+7. Is any text something you skimmed past? Quote the first sentence of it.
+8. Does any sentence describe an open, unexplained or failed item? Quote it.
+
+Then list the fix list's items and say for each whether the page now does it (yes / partly / no, with the place).
+Report blockers first, each with the section and the quote. Do not suggest new content beyond fixing what you found.
