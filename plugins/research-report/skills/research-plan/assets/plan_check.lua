@@ -99,7 +99,6 @@ end
 function Pandoc(doc)
   local cfg = doc.meta["plan-check"] or {}
   local function setting(key) return cfg[key] end
-  local skip = lowered_set(list_of(setting("skip"))) or {}
   local who_allowed = lowered_set(list_of(setting("who")))
   local verdict_labels = lowered_set(list_of(setting("verdict-labels")))
   local sections = list_of(setting("sections")) or DEFAULT_SECTIONS
@@ -115,10 +114,6 @@ function Pandoc(doc)
 
   local problems, counts = {}, { tables = 0, cells = 0, numbers = 0 }
   local function refuse(rule, where, detail, remedy)
-    if skip[rule] then
-      log("skipped by config: " .. rule .. " at " .. where .. ": " .. detail)
-      return
-    end
     table.insert(problems, string.format("[%s] %s: %s. %s", rule, where, detail, remedy))
   end
 
