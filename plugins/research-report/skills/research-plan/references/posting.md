@@ -51,5 +51,5 @@ trash keeps it restorable. Record the cause in the plan rules (rule 26 came from
 
 ## Asking the workspace owner
 
-The reviewer sends the messages. Draft them in two or three sentences, the ask only: what is wrong, the change you
+The reviewer sends the messages. Draft them as the ask only: what is wrong, the change you
 propose, what happens once it is done.

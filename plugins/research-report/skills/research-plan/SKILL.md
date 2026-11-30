@@ -37,7 +37,7 @@ Copy this checklist and track it:
 - [ ] 5. **Cold read, before the reviewer sees it** (rule 24): a fresh subagent with `references/cold-reader-prompt.md`,
   given the PDF and `.plan_review/<plan>.numbers.md`, writing to `.plan_review/coldread_<n>.md`. Fix every blocker
   and rebuild. One read per version; a second only after the first read's blockers are fixed.
-- [ ] 6. **Hand over:** full paths, PDF first, and one line on what changed. For each review comment, fix the
+- [ ] 6. **Hand over:** full paths, PDF first, and what changed. For each review comment, fix the
   instance and, in the same turn, add its class to `references/plan-rules.md`, and to `assets/plan_check.lua` with
   a fixture in `scripts/selftest.sh` when a script can decide it.
 - [ ] 7. **Post only on the reviewer's go,** following `references/posting.md`.

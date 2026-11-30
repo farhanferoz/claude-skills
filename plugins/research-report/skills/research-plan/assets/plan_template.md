@@ -7,7 +7,7 @@ the results.>
 
 ## Words used in this plan
 
-<One sentence linking the report's existing diagrams of the systems and the models.>
+<The link to the report's existing diagrams of the systems and the models.>
 
 | Term | Meaning |
 |---|---|
@@ -18,16 +18,16 @@ the results.>
 
 <Optional status figure.>
 
-**Figure 1.** <What it shows, in one line; never its legend again.>
+**Figure 1.** <What it shows; never its legend again.>
 
 ## What we have learned
 
-1. **<Lesson stated as a claim.>** <One or two sentences, linked to the evidence.>
+1. **<Lesson stated as a claim.>** <Its evidence: the key number and the link; caveats stay in the report.>
 2. **<...>**
 
 ## Plan at a glance
 
-<One sentence: part A completes the study we have, part B adds new work, part C is optional; numbers give the
+<What the parts are: part A completes the study we have, part B adds new work, part C is optional; numbers give the
 order within each part.>
 
 **A. Complete the study we have**
@@ -58,7 +58,7 @@ order within each part.>
 
 ## Ideas from the literature
 
-<One sentence: what each idea is compared against and on which measures.>
+<What each idea is compared against, and on which measures.>
 
 | Idea, model | <Measure 1> | <Measure 2> | Verdict |
 |---|---|---|---|

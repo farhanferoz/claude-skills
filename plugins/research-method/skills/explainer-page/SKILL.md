@@ -23,7 +23,7 @@ Copy this checklist and track it:
 - [ ] 0. **Record the request** in the project's work list, and open a fix list file beside the page
   (`<page>_fix_list.md`). Every owner question about the page goes there the moment it is asked, with the section,
   the time from the clock (`date -u`) and the answer.
-- [ ] 1. **Agree each section's message in writing**, one sentence each, before drawing, and again for every section
+- [ ] 1. **Agree each section's message in writing**, the one claim the section makes, before drawing, and again for every section
   added later. "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask.
 - [ ] 2. **One section first.** Build one section to the full standard, have the owner read it, then the rest.
   If the owner is away, build the one section and stop; never hand over a whole page built unread.
@@ -36,7 +36,7 @@ Copy this checklist and track it:
 - [ ] 6. **Independent cold read after every rewrite**, before the owner sees it: a fresh agent with
   `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix its blockers and look again.
 - [ ] 7. **Hand over**: the page's full path, the word table, what changed, and what the cold read found.
-- [ ] 8. **Owner's questions while reading**: answer in chat in a few lines, log the question to the fix list, and
+- [ ] 8. **Owner's questions while reading**: answer in chat, the answer first, log the question to the fix list, and
   put the answer into the page (two plain sentences beside the figure, a worked number, a visual link). Batch the
   fixes if the owner asks for one pass after all questions. An answer given only in chat is not done.
 - [ ] 9. **Dependencies**: the page's README lists the decisions and result files it depends on; when one changes,
@@ -47,11 +47,11 @@ Copy this checklist and track it:
 | Slot | What it holds | Density held to the reference |
 |---|---|---|
 | Heading | the question the section answers | |
-| Lead | two sentences: what the section shows and what to look at | its longest paragraph |
+| Lead | what the section shows and where to look, nothing else | its longest paragraph |
 | Equation | the formula as the code builds it, with the code's location found at build time | maths not counted |
-| Symbols | folded (`<details>`), one line each, every symbol and every toy quantity (input, slider, bump) defined at first use | its longest table cell, each entry |
+| Symbols | folded (`<details>`), each entry the symbol's meaning only, every symbol and every toy quantity (input, slider, bump) defined at first use | its longest table cell, each entry |
 | Mechanism panel | the smallest toy case in the order the code computes, one worked number a reader can check by hand, and a check that adds back | |
-| Measured panels | only after the mechanism; each with a two-line caption saying what is drawn and what the slider moves, over what range | its longest paragraph, each caption |
+| Measured panels | only after the mechanism; each with a caption saying what is drawn and what the slider moves, over what range, nothing else | its longest paragraph, each caption |
 | Links between panels | where a panel is built from another, the link is drawn: shared colours per component, a decomposition that adds up, hover arithmetic | |
 | Takeaway | the one thing to keep | its longest paragraph |
 

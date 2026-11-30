@@ -59,4 +59,4 @@ it, add it to `plan_check.lua` with a fixture in `scripts/selftest.sh` and see t
 | 24 | Read the rendered output cold against these rules before handing it back: one round, not five. | "How many iterations do we have to do on this?" | step 5 |
 | 25 | Nothing is posted as the reviewer without their go on that exact content; the collaborator is never gated. | Posting is sharing in their name. | you |
 | 26 | Before saying where something will land in a shared workspace, read the workspace as it is now: which database each board shows, and whether it is filtered. | A board on every project page turned out to be one shared, unfiltered list, so tasks posted for one project showed on all of them. | you (`references/posting.md`) |
-| 27 | Messages to the collaborator are two or three sentences: the ask only. | A paragraph-long request was cut back to three lines before it was sent. | you |
+| 27 | Messages to the collaborator carry the ask only: what is wrong, the change proposed, what happens once it is done. | A paragraph-long request was cut back to three lines before it was sent. | you |
