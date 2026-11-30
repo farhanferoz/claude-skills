@@ -28,6 +28,20 @@ local EXCERPT = 70
 local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 local function excerpt(s) s = trim(s); return #s > EXCERPT and (s:sub(1, EXCERPT) .. "...") or s end
 
+-- True when `phrase` occurs in `lower` as whole words: no letter or digit just before or after it, so the banned
+-- "our gpu" is found in "on our gpu," but not inside "four gpus".
+local function has_whole_phrase(lower, phrase)
+  local start = 1
+  while true do
+    local i, j = lower:find(phrase, start, true)
+    if not i then return false end
+    local before, after = lower:sub(i - 1, i - 1), lower:sub(j + 1, j + 1)
+    if i == 1 then before = "" end
+    if not before:match("%w") and not after:match("%w") then return true end
+    start = i + 1
+  end
+end
+
 -- A config value as a list of strings. pandoc 3 gives a YAML list as a "List" and a scalar as "Inlines"
 -- (itself a list of words), so the type, not the shape, tells them apart.
 local function list_of(value)
@@ -144,7 +158,7 @@ function Pandoc(doc)
     end
     local lower = text:lower()
     for phrase, replacement in pairs(banned) do
-      if lower:find(phrase, 1, true) then
+      if has_whole_phrase(lower, phrase) then
         refuse("banned-phrase", where, "'" .. phrase .. "'", "Say '" .. replacement .. "'")
       end
     end

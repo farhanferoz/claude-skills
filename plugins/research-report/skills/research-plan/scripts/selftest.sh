@@ -101,6 +101,12 @@ expect_refused undefined-id undefined-id \
 expect_refused unlinked-reference unlinked \
   "sed -i 's/^2. No remedy works everywhere./2. No remedy works everywhere, as Figure 5 shows./' \"\$file\""
 expect_refused banned-phrase banned "sed -i 's/Train the 64x64 models/Train the 64x64 models on our GPU/' \"\$file\""
+# A banned phrase is matched as whole words: "four GPUs" holds "our GPU" inside a word and must pass (30 Nov: the
+# latent plan's "4 GH200s" had to be written round this false refusal).
+skeleton > "$TMP/whole_word.md"; sed -i 's/Train the 64x64 models/Train the 64x64 models on four GPUs/' "$TMP/whole_word.md"
+run "$TMP/whole_word.md"
+if [ "$code" -eq 0 ]; then echo "ok: a banned phrase inside a longer word passes"
+else echo "FAIL: 'four GPUs' was refused as the banned 'our GPU'"; echo "$err" | tail -2; fail=1; fi
 expect_refused sections sections "sed -i 's/^## Plan at a glance/## Running and next/' \"\$file\""
 expect_refused lessons lessons \
   "sed -i 's/^2. No remedy works everywhere./2. b.\n3. c.\n4. d.\n5. e.\n6. f.\n7. g./' \"\$file\""
