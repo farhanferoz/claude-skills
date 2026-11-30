@@ -42,6 +42,19 @@ Tuning knobs:
 local TARGET = 0.96
 local CAP = 80
 local FLOOR = 0.04
+-- A table estimated at most this many text lines is kept whole: \keepspace (defined in
+-- book_chapter.tex) moves it to the next page rather than split it. Longer tables may
+-- split, as they must. 2026-11-30: a 3-row table split 2 + 1 across pages.
+local KEEP_WHOLE_LINES = 30
+-- The rules above, below and under the header take about this many lines of height.
+local RULE_LINES = 2
+-- Characters a full-measure line of TABLE text holds (tables are set \small, a step
+-- below body type). Measured 2026-11-30 on the shared-note build (10pt body): ~130 a
+-- line; 110 leaves room for column padding. CAP above stays the conservative figure
+-- for the no-mid-word floor; this one estimates how many lines a header or a table takes.
+local TABLE_CAP = 110
+-- A paragraph this short just before a table introduces it, and moves with it.
+local LEAD_IN_CHARS = 200
 
 -- Strip math markup so a cell is measured at ~its on-page glyph width.
 local function clean(cell)
@@ -83,6 +96,47 @@ local function scan(rows, natural, word)
   end
 end
 
+-- A header longer than its column wraps; left to LaTeX it leaves one orphan word on
+-- the second line (2026-11-30, owner: "table headings badly formatted"). Break it
+-- instead at the space nearest its middle, so it reads as two balanced lines.
+local function balance_header(cell, frac)
+  local blk = cell.contents[1]
+  if #cell.contents ~= 1 or not (blk.t == 'Plain' or blk.t == 'Para') then return end
+  local total = disp_len(cell)
+  if total <= frac * TABLE_CAP then return end
+  local best, best_gap, seen = nil, math.huge, 0
+  for i, el in ipairs(blk.content) do
+    if el.t == 'Space' then
+      local gap = math.abs(seen - total / 2)
+      if gap < best_gap then best, best_gap = i, gap end
+      seen = seen + 1
+    else
+      local n = pandoc.utils.stringify(el)
+      seen = seen + ((utf8 and utf8.len(n)) or #n)
+    end
+  end
+  if best then blk.content[best] = pandoc.LineBreak() end
+end
+
+-- Rows of text the table takes, from each cell's length over its column's width.
+local function estimated_lines(tbl, w)
+  local function rows_lines(rows)
+    local n = 0
+    for _, row in ipairs(rows) do
+      local tallest = 1
+      for j, cell in ipairs(row.cells) do
+        local per_line = math.max(w[j] * TABLE_CAP, 1)
+        tallest = math.max(tallest, math.ceil(disp_len(cell) / per_line))
+      end
+      n = n + tallest
+    end
+    return n
+  end
+  local n = rows_lines(tbl.head.rows) + RULE_LINES
+  for _, body in ipairs(tbl.bodies) do n = n + rows_lines(body.head) + rows_lines(body.body) end
+  return n
+end
+
 function Table(tbl)
   local ncol = #tbl.colspecs
   if ncol == 0 then return nil end
@@ -120,5 +174,56 @@ function Table(tbl)
   end
 
   for j = 1, ncol do tbl.colspecs[j][2] = w[j] end
+  for _, row in ipairs(tbl.head.rows) do
+    for j, cell in ipairs(row.cells) do balance_header(cell, w[j]) end
+  end
   return tbl
 end
+
+-- Lines a heading or lead-in paragraph takes, or nil if it is not one (a long
+-- paragraph is not a lead-in and may stay on the page before).
+local function lead_in_lines(blk)
+  if blk.t == 'Header' then return 3 end
+  if blk.t == 'Para' or blk.t == 'Plain' then
+    local n = #pandoc.utils.stringify(blk)
+    if n <= LEAD_IN_CHARS then return math.ceil(n / TABLE_CAP) + 1 end
+  end
+  return nil
+end
+
+-- Keep each short table whole, together with the heading or lead-in line above it:
+-- \keepspace goes BEFORE the lead-in, so the two move to the next page as one
+-- (2026-11-30: keeping the table alone left "C. Optional" and "A. Complete ..."
+-- stranded at the foot of the page before).
+local function keep_with_lead_in(blocks)
+  if not FORMAT:match('latex') then return nil end
+  local out, changed = pandoc.List(), false
+  for _, blk in ipairs(blocks) do
+    if blk.t == 'Table' then
+      local w = {}
+      for j, spec in ipairs(blk.colspecs) do w[j] = (type(spec[2]) == 'number') and spec[2] or (1 / #blk.colspecs) end
+      local lines = estimated_lines(blk, w)
+      if lines <= KEEP_WHOLE_LINES then
+        local at = #out + 1
+        -- The block just above, if it is a heading or lead-in; above a lead-in
+        -- paragraph, its heading too (never a second paragraph).
+        for k = 1, 2 do
+          local prev = out[at - 1]
+          local extra = prev and lead_in_lines(prev)
+          if not extra or (k == 2 and prev.t ~= 'Header') then break end
+          lines, at = lines + extra, at - 1
+          if prev.t == 'Header' then break end
+        end
+        out:insert(at, pandoc.RawBlock('latex', string.format('\\keepspace{%d\\baselineskip}', lines)))
+        changed = true
+      end
+    end
+    out:insert(blk)
+  end
+  return changed and out or nil
+end
+
+return {
+  { Table = Table },
+  { Blocks = keep_with_lead_in },
+}

@@ -757,4 +757,25 @@ else
   echo "FAIL: an edit after the number check did not mark it stale"; fail=1
 fi
 
+# --- tables: a short table moves whole with its lead-in; a long header breaks evenly --
+# 2026-11-30, owner: "table headings badly formatted" -- a 3-row table split 2 + 1 across
+# pages, a header wrapped with one orphan word, and keeping the table alone stranded its
+# heading at the page foot. A long table must still be allowed to split.
+mkdir -p "$TMP/r13"
+{ printf 'Body.\n\n**C. Optional**\n\n| Model | Notes | Validation gain in the last quarter, %% of total gain |\n|---|---|--:|\n'
+  printf '| a | %s | 1 |\n| b | short | 2 |\n\nGap.\n\n| Long | table |\n|---|---|\n' "$(printf 'a long note that takes most of the width %.0s' 1 2 3)"
+  for i in $(seq 1 40); do printf '| row %s | x |\n' "$i"; done; } > "$TMP/r13/t.md"
+tables_ok() {
+  local tex; tex="$(pandoc "$TMP/r13/t.md" -t latex --lua-filter "$1" 2>/dev/null)"
+  [ "$(printf '%s\n' "$tex" | grep -c 'keepspace')" -eq 1 ] || return 1
+  printf '%s\n' "$tex" | grep -A2 'keepspace' | grep -q 'C. Optional' || return 1
+  printf '%s\n' "$tex" | grep -B3 'C. Optional' | grep -q 'Body' && return 1
+  printf '%s\n' "$tex" | grep -q 'last\\\\' || printf '%s\n' "$tex" | grep -q 'quarter,\\\\' || return 1
+}
+if tables_ok "$SKILL/assets/auto_table_widths.lua"; then
+  echo "ok: a short table is kept whole with its lead-in, a long one may split, a long header breaks evenly"
+else
+  echo "FAIL: table keep-whole or header balancing missing from auto_table_widths.lua"; fail=1
+fi
+
 [ "$fail" -eq 0 ] && { echo "SELFTEST: pass"; exit 0; } || { echo "SELFTEST: FAIL"; exit 1; }
