@@ -20,6 +20,9 @@ model's code. Open the page and the screenshots. For EACH section, answer in one
 6. Does each legend describe every mark in its own panel? Name the panel that does not.
 7. Is any text something you skimmed past? Quote the first sentence of it.
 8. Does any sentence describe an open, unexplained or failed item? Quote it.
+9. Is anything shown unfaithfully: a special case presented as the general model (a parameter set to 0 and not said),
+   what an arm was trained to presented as what it can express, a comparison or slider opening at a state that hides
+   where each arm is at its best, or a score or mean whose object (which form, averaged over what) is unnamed? Quote it.
 
 Then list the fix list's items and say for each whether the page now does it (yes / partly / no, with the place).
 Report blockers first, each with the section and the quote. Do not suggest new content beyond fixing what you found.

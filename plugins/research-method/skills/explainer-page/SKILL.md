@@ -5,14 +5,16 @@ description: >-
   or method works, section by section, with equations, toy examples, sliders and measured results, for the owner's
   own understanding. Use when asked to make a walkthrough, demo, explainer or visual explanation of a model, a loss,
   a covariance form or an algorithm; when the owner asks questions while reading one; and before any rewrite of one.
-  Built from the covariance-forms explainer (26-30 Nov 2026): 24 owner corrections in three classes, text volume,
-  missing mechanism, and unexplained links between panels. Use figure-workflow for each figure's own rules.
+  Built from the covariance-forms explainer (26-30 Nov 2026): owner corrections in four classes, text volume,
+  missing mechanism, unexplained links between panels, and figures unfaithful to what they name. Use figure-workflow
+  for each figure's own rules.
 ---
 
 # Explainer page
 
-An explainer page fails in three ways, all seen on its first use: sections grow into paragraphs, a section shows a
-result without the mechanism behind it, and a panel built from another panel is drawn with no visible link. Each
+An explainer page fails in four ways, all seen on its first use: sections grow into paragraphs, a section shows a
+result without the mechanism behind it, a panel built from another panel is drawn with no visible link, and a figure
+or sentence misstates what it names (a special case shown as the general model, a claim the numbers do not bear). Each
 rule below exists because the owner had to ask; the evidence, with quotes and times, is in `references/rules.md`.
 Each figure also follows the figure-workflow skill (legend per panel, every mark in it, message first).
 
@@ -24,17 +26,23 @@ Copy this checklist and track it:
   (`<page>_fix_list.md`). Every owner question about the page goes there the moment it is asked, with the section,
   the time from the clock (`date -u`) and the answer.
 - [ ] 1. **Agree each section's message in writing**, the one claim the section makes, before drawing, and again for every section
-  added later. "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask.
+  added later. "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask. Where a
+  section compares arms (two forms, two settings), write down too what each arm is in general and what the page sets
+  it to (a parameter at 0 is a special case, said on the page), where each arm is at its best, and what the opening
+  view of every slider shows (`references/rules.md`, rule 17).
 - [ ] 2. **One section first.** Build one section to the full standard, have the owner read it, then the rest.
   If the owner is away, build the one section and stop; never hand over a whole page built unread.
 - [ ] 3. **Write each section in the template** (below). The mechanism comes before any measured result.
 - [ ] 4. **Build with the checks on**: numbers read from result files, the parts adding back where a sum is shown,
   code citations found at build time, and `assets/explainer_budget.py`'s density check against the reference, printing the whole page's
-  word table at every build. Break it once on a new page and see the build refuse it.
+  word table at every build. Every claim the prose makes about the page's numbers (a comparison, a best-at, a sum
+  and its parts, a law) is computed and asserted by the build, so the build refuses when it stops holding. Break it
+  once on a new page and see the build refuse it.
 - [ ] 5. **Render and look at the whole page** after every change, at both slider ends, every section, not only the
   one changed (headless Chromium; `references/rules.md`, rule 14).
 - [ ] 6. **Independent cold read after every rewrite**, before the owner sees it: a fresh agent with
-  `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix its blockers and look again.
+  `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix each blocker at its cause (a result
+  without its cause on the page is explained or cut, never relabelled) and look again.
 - [ ] 7. **Hand over**: the page's full path, the word table, what changed, and what the cold read found.
 - [ ] 8. **Owner's questions while reading**: answer in chat, the answer first, log the question to the fix list, and
   put the answer into the page (two plain sentences beside the figure, a worked number, a visual link). Batch the
@@ -50,8 +58,8 @@ Copy this checklist and track it:
 | Lead | what the section shows and where to look, nothing else | its longest paragraph |
 | Equation | the formula as the code builds it, with the code's location found at build time | maths not counted |
 | Symbols | folded (`<details>`), each entry the symbol's meaning only, every symbol and every toy quantity (input, slider, bump) defined at first use | its longest table cell, each entry |
-| Mechanism panel | the smallest toy case in the order the code computes, one worked number a reader can check by hand, and a check that adds back | |
-| Measured panels | only after the mechanism; each with a caption saying what is drawn and what the slider moves, over what range, nothing else | its longest paragraph, each caption |
+| Mechanism panel | the smallest toy case in the order the code computes, one worked number a reader can check by hand from formulas on the page, and a check that adds back | |
+| Measured panels | only after the mechanism, each quantity drawn once on the page; each with a caption saying what is drawn and what the slider moves, over what range, nothing else | its longest paragraph, each caption |
 | Links between panels | where a panel is built from another, the link is drawn: shared colours per component, a decomposition that adds up, hover arithmetic | |
 | Takeaway | the one thing to keep | its longest paragraph |
 
