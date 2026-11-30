@@ -11,13 +11,15 @@ number with its sentence to `numbers-out` when set, and stops the build naming e
 ]]
 
 local S = pandoc.utils.stringify
+-- The density measure lives once, in density.lua beside this filter (the explainer-page budget uses it too).
+local density = dofile((PANDOC_SCRIPT_FILE or ""):match("^(.*[/\\])") .. "density.lua")[1]
+local word_count = density.word_count
 
 local function log(msg) io.stderr:write("plan_check: " .. msg .. "\n") end
 
 -- Defaults, each overridable from the config.
 local DEFAULT_SECTIONS = { "Words used", "What we have learned", "Plan at a glance", "Decisions" }
 local DEFAULT_LESSONS_HEADING = "What we have learned"
-local DEFAULT_MAX_LESSONS = 6
 local DEFAULT_ID_PATTERN = "^%u%d$"  -- plan item ids such as A1, B3, N2
 local DEFAULT_GLYPHS = { "✓", "✔", "✗", "✘", "≈" }  -- symbols that stood in for words and read as noise
 -- fact: a verdict that its own caveat undoes ("works ... one system only")
@@ -117,7 +119,8 @@ function Pandoc(doc)
   local verdict_labels = lowered_set(list_of(setting("verdict-labels")))
   local sections = list_of(setting("sections")) or DEFAULT_SECTIONS
   local lessons_heading = setting("lessons-heading") and S(setting("lessons-heading")) or DEFAULT_LESSONS_HEADING
-  local max_lessons = setting("max-lessons") and tonumber(S(setting("max-lessons"))) or DEFAULT_MAX_LESSONS
+  local max_lessons = setting("max-lessons") and tonumber(S(setting("max-lessons"))) or nil  -- else the reference's
+  local reference = setting("reference") and S(setting("reference")) or nil
   local id_pattern = setting("id-pattern") and S(setting("id-pattern")) or DEFAULT_ID_PATTERN
   local glyphs = list_of(setting("glyphs")) or DEFAULT_GLYPHS
   local banned = {}
@@ -312,13 +315,44 @@ function Pandoc(doc)
     end
   end
 
-  -- Lessons: a few long-term ones, not a list of per-system results.
+  -- Density: no paragraph, list item or table cell longer than the longest of its kind in the reference plan the
+  -- reviewer approved (config `reference`). Length is not judged: a plan with more items may be longer.
+  local here = density.measure(doc)
+  if reference then
+    local base = (PANDOC_STATE.input_files[1] or ""):match("^(.*[/\\])") or ""
+    local path = reference:sub(1, 1) == "/" and reference or (base .. reference)
+    local fh = io.open(path, "r")
+    if not fh then error("plan_check: the reference plan '" .. path .. "' cannot be read; fix `reference` in the config") end
+    local ref = density.measure(pandoc.read(fh:read("a"), "markdown"))
+    fh:close()
+    log(string.format("density against %s: longest paragraph %d (reference %d), list item %d (%d), cell %d (%d)",
+      reference, here.max.paragraph, ref.max.paragraph, here.max.item, ref.max.item, here.max.cell, ref.max.cell))
+    for _, u in ipairs(here.units) do
+      if u.words > ref.max[u.kind] then
+        refuse("density", u.where, string.format("a %s of %d words, the reference's longest is %d: '%s'", u.kind,
+          u.words, ref.max[u.kind], excerpt(u.text)),
+          "Cut it to its claim; caveats and numbers stay in the linked report; a review fix replaces text, never only adds")
+      end
+    end
+    if not max_lessons then  -- the reference's own count of lessons
+      for heading, n in pairs(ref.items_in) do
+        if heading:sub(1, #lessons_heading) == lessons_heading:lower() then max_lessons = n end
+      end
+    end
+  else
+    log(string.format("density NOT checked (no `reference` in the config; name a plan the reviewer approved): longest " ..
+      "paragraph %d, list item %d, cell %d", here.max.paragraph, here.max.item, here.max.cell))
+  end
+
+  -- Lessons: a few long-term ones, not a list of per-system results. The count comes from the config's
+  -- `max-lessons`, else from the reference plan; with neither it is not checked (logged).
+  if not max_lessons then log("lesson count NOT checked (no `max-lessons` and no reference)") end
   for i, block in ipairs(doc.blocks) do
     if block.t == "Header" and trim(S(block.content)):lower():sub(1, #lessons_heading) == lessons_heading:lower() then
       for k = i + 1, #doc.blocks do
         local b = doc.blocks[k]
         if b.t == "Header" then break end
-        if (b.t == "OrderedList" or b.t == "BulletList") and #b.content > max_lessons then
+        if max_lessons and (b.t == "OrderedList" or b.t == "BulletList") and #b.content > max_lessons then
           refuse("lessons", lessons_heading, #b.content .. " lessons",
             "Keep at most " .. max_lessons .. " long-term lessons; single-system results stay in the linked report")
         end

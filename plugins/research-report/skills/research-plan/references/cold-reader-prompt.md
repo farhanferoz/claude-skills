@@ -27,6 +27,10 @@ Judge it as the collaborator who has to act on it would. Report only these failu
    that decides it.
 8. **Presentation**: a table split across pages, a heading that wraps badly, maths that does not render, text too
    small to read.
+9. **Padding**: a sentence, caveat or table cell the collaborator would skim past, a number the linked report
+   already carries, a lesson longer than its claim. Quote it and say what to cut. Every fix you propose must
+   say what it replaces or cuts: no part of the plan may be denser than the approved reference plan, and a fix
+   that only adds text is not a fix.
 
 Write your findings to `<findings path>` in this form, and reply with one line giving the path and the number of
 blockers:

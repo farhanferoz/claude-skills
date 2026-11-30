@@ -29,8 +29,8 @@ Copy this checklist and track it:
   If the owner is away, build the one section and stop; never hand over a whole page built unread.
 - [ ] 3. **Write each section in the template** (below). The mechanism comes before any measured result.
 - [ ] 4. **Build with the checks on**: numbers read from result files, the parts adding back where a sum is shown,
-  code citations found at build time, and `assets/explainer_budget.py`'s word budgets, printing the whole page's
-  word table at every build. Break the budget once on a new page and see the build refuse it.
+  code citations found at build time, and `assets/explainer_budget.py`'s density check against the reference, printing the whole page's
+  word table at every build. Break it once on a new page and see the build refuse it.
 - [ ] 5. **Render and look at the whole page** after every change, at both slider ends, every section, not only the
   one changed (headless Chromium; `references/rules.md`, rule 14).
 - [ ] 6. **Independent cold read after every rewrite**, before the owner sees it: a fresh agent with
@@ -44,26 +44,30 @@ Copy this checklist and track it:
 
 ## The section template
 
-| Slot | What it holds | Budget (words, prose only) |
+| Slot | What it holds | Density held to the reference |
 |---|---|---|
 | Heading | the question the section answers | |
-| Lead | two sentences: what the section shows and what to look at | 45 |
+| Lead | two sentences: what the section shows and what to look at | its longest paragraph |
 | Equation | the formula as the code builds it, with the code's location found at build time | maths not counted |
-| Symbols | folded (`<details>`), one line each, every symbol and every toy quantity (input, slider, bump) defined at first use | 18 each, 120 in all |
+| Symbols | folded (`<details>`), one line each, every symbol and every toy quantity (input, slider, bump) defined at first use | its longest table cell, each entry |
 | Mechanism panel | the smallest toy case in the order the code computes, one worked number a reader can check by hand, and a check that adds back | |
-| Measured panels | only after the mechanism; each with a two-line caption saying what is drawn and what the slider moves, over what range | 35 a caption |
+| Measured panels | only after the mechanism; each with a two-line caption saying what is drawn and what the slider moves, over what range | its longest paragraph, each caption |
 | Links between panels | where a panel is built from another, the link is drawn: shared colours per component, a decomposition that adds up, hover arithmetic | |
-| Takeaway | the one thing to keep | 35 |
-| Section total | every slot together, so a cut slot cannot spill into another | 250 |
+| Takeaway | the one thing to keep | its longest paragraph |
 
 Notation: a symbol names one object. A function name is never a vector (write c_k with entries
 (c_k)_i = √(2/n) cos(2πki/n), never cos_k), and a reviewer's renaming is checked against the mathematics before it is
 applied.
 
-## Using the budget check
+## Using the density check
 
-`assets/explainer_budget.py` holds `Section`, `Budget`, `check_page` and `word_table`. A builder turns each of its
-sections into a `Section` and calls `check_page` before writing the page; a page with a reason for other caps passes
-its own `Budget`. Tests: `python3 -m pytest scripts/test_explainer_budget.py -q` (seconds; each case is a failure
-seen on the first page). The build refuses with every section and slot over budget and the remedy; the remedy is
-always to cut or show the idea in a panel, never to move text to another slot.
+There are no typed word limits: a page may have more sections, symbols and figures. What it may not be is denser
+than a document the owner approved (the reference): no lead, caption, takeaway or block of extra text longer than
+the reference's longest paragraph, and no symbol entry longer than its longest table cell. The reference is a
+setting of the builder (a CLI flag or a named setting, never typed into the check); until the owner approves an
+explainer page, the project's approved plan serves, and an approved page then becomes the reference for the next.
+
+`assets/explainer_budget.py` holds `Budget.from_reference(path)`, `Section`, `check_page(sections, budget)` and
+`word_table(sections, budget)`. The reference is measured by `density.lua` (research-report plugin,
+research-plan/assets), the measure the plan checker uses, run through pandoc. With no reference the table says so
+and nothing is refused. Tests: `python3 -m pytest scripts/test_explainer_budget.py -q` (seconds, needs pandoc).

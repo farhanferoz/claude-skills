@@ -58,7 +58,8 @@ which drops Internal sources and refuses private links). It changes nothing in t
 | `unlinked-reference` | Figure N, Table N or Appendix X named without a link |
 | `banned-phrase` | a phrase from the config, with what to say instead |
 | `sections` | the required sections missing or out of order |
-| `lessons` | more lessons than the config allows |
+| `lessons` | more lessons than the config's `max-lessons`, or the reference plan's count; with neither, not checked (logged) |
+| `density` | a paragraph, list item or table cell longer than the longest of its kind in the reference plan the reviewer approved (config `reference`); the lesson count above the reference's (or `max-lessons`). Length itself is never judged: a plan with more items may be longer |
 
 It also writes every number with its sentence to `.plan_review/<plan>.numbers.md`, for the cold read. Proof that
 each rule can fail: `bash scripts/selftest.sh` (every rule has a fixture from a real review comment).

@@ -16,6 +16,7 @@ plan-check:
   banned:
     our GPU: the named machine
 EOF
+echo "  reference: reference.md" >> "$TMP/config.yaml"
 
 # The skeleton every fixture shares; a fixture adds one defect to it.
 skeleton() {
@@ -62,6 +63,11 @@ The direct model is 10.82 times the simulator's fine-scale spread.
 EOF
 }
 
+# The reference plan the density rule measures against (as the reviewer's approved plan is in real use).
+roomy() { printf 'word %.0s' $(seq "$1"); }
+skeleton > "$TMP/reference.md"
+sed -i "s/^2. No remedy works everywhere./2. No remedy works everywhere $(roomy 20)./; s/| Score the three trained models |/| Score the three trained models $(roomy 10) |/; s/^The direct model is 10.82 times the simulator's fine-scale spread./& $(roomy 30)/" "$TMP/reference.md"
+
 run() {  # run FILE -> sets out/err/code
   err="$(pandoc "$1" -t markdown --lua-filter "$SHARE" --lua-filter "$CHECK" --metadata-file "$TMP/config.yaml" \
     -M "numbers-out=$TMP/numbers.md" 2>&1 >/dev/null)"; code=$?
@@ -107,6 +113,19 @@ skeleton > "$TMP/whole_word.md"; sed -i 's/Train the 64x64 models/Train the 64x6
 run "$TMP/whole_word.md"
 if [ "$code" -eq 0 ]; then echo "ok: a banned phrase inside a longer word passes"
 else echo "FAIL: 'four GPUs' was refused as the banned 'our GPU'"; echo "$err" | tail -2; fail=1; fi
+# Density (30 Nov: a plan fixed after a cold read doubled, each fix adding a caveat; the reviewer: "we can have much
+# longer plans. But still not text heavy"). No typed limits: every paragraph, list item and cell is held to the
+# longest of its kind in a reference plan; a longer plan of crisp items passes.
+many() { printf 'word %.0s' $(seq "$1"); }
+expect_refused density long-lesson "sed -i \"s/^2. No remedy works everywhere./2. No remedy works everywhere $(many 40)./\" \"\$file\""
+expect_refused density long-cell "sed -i \"s/| Score the three trained models |/| Score the three trained models $(many 25) |/\" \"\$file\""
+expect_refused density long-paragraph "sed -i \"s/^The direct model is 10.82 times the simulator's fine-scale spread./& $(many 60)/\" \"\$file\""
+skeleton > "$TMP/longer.md"
+for i in $(seq 40); do sed -i "s/^| B1 | Score the three trained models/| C$i | Score run $i |  Ann | 1 GPU-hour | nothing |\n&/" "$TMP/longer.md"; done
+sed -i "s/^## Decisions/$(for i in $(seq 30); do printf 'A short point number %s.\\n\\n' "$i"; done)## Decisions/" "$TMP/longer.md"
+run "$TMP/longer.md"
+if [ "$code" -eq 0 ]; then echo "ok: a much longer plan of crisp items passes"
+else echo "FAIL: a longer plan of crisp items was refused"; echo "$err" | tail -3; fail=1; fi
 expect_refused sections sections "sed -i 's/^## Plan at a glance/## Running and next/' \"\$file\""
 expect_refused lessons lessons \
   "sed -i 's/^2. No remedy works everywhere./2. b.\n3. c.\n4. d.\n5. e.\n6. f.\n7. g./' \"\$file\""

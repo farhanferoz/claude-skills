@@ -15,6 +15,11 @@ plan-check:
   verdict-labels: [Works everywhere, Fails, Unproven, Partial repair, Not general, Mixed]
   # Required sections, in order (a heading starts with each). The default is shown.
   sections: [Words used, What we have learned, Plan at a glance, Decisions]
-  max-lessons: 6
+  # A plan the reviewer approved, relative to this plan's folder. No paragraph, list item or table cell may be
+  # longer than the longest of its kind there, and the lesson count is held to its count. Without it, density is
+  # only printed, not checked. There are no typed word limits: a plan with more items may be longer.
+  reference: <approved_plan.md>
+  # Optional: a lesson count to hold to instead of the reference's.
+  # max-lessons: <n>
   # Plan item ids, as a Lua pattern. The default matches A1, B3, N2.
   id-pattern: "^%u%d$"

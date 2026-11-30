@@ -1,6 +1,6 @@
 """Tests for explainer_budget: each case is a failure seen on the covariance-forms explainer (Nov 2026).
 
-Run: python3 -m pytest scripts/test_explainer_budget.py -q   (from the skill folder; seconds)
+Run: python3 -m pytest scripts/test_explainer_budget.py -q   (from the skill folder; seconds; needs pandoc)
 """
 
 import sys
@@ -11,7 +11,17 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
 from explainer_budget import Budget, BudgetError, Section, check_page, prose_words, word_table  # noqa: E402
 
-WORDS = " ".join(["word"] * 10)
+
+def words(n: int) -> str:
+    return " ".join(["word"] * n)
+
+
+@pytest.fixture
+def budget(tmp_path: Path) -> Budget:
+    """A reference whose longest paragraph and cell are known: 30 and 8 words (plus its row label)."""
+    ref = tmp_path / "approved.md"
+    ref.write_text(f"# Approved\n\n{words(30)}\n\n| Term | Meaning |\n|---|---|\n| T | {words(8)} |\n")
+    return Budget.from_reference(ref)
 
 
 def section(**kw: object) -> Section:
@@ -21,34 +31,31 @@ def section(**kw: object) -> Section:
     return Section(**{**base, **kw})
 
 
-def test_a_short_section_passes_and_maths_is_not_prose() -> None:
-    check_page([section(lead=r"The covariance \(\Sigma = M M^\top + D\) of the next step, shown as a map.")])
+def test_the_reference_is_measured_by_the_shared_density_module(budget: Budget) -> None:
+    longest_paragraph, longest_cell = 30, 8  # what the fixture's reference holds
+    assert (budget.paragraph, budget.cell) == (longest_paragraph, longest_cell)
+
+
+def test_a_crisp_page_passes_however_many_sections_and_maths_is_not_prose(budget: Budget) -> None:
+    check_page([section(title=f"{k}. A section") for k in range(40)], budget)  # length is not a fault
     prose_left = 3  # "and", "bold", "done": maths, tags and the entity are not words
     assert prose_words(r"\(\Sigma = M M^\top\) and $a_k$ <b>bold</b> &amp; done") == prose_left
 
 
-def test_an_over_long_lead_is_refused_and_named() -> None:
-    with pytest.raises(BudgetError, match=r"7\. The dial: lead has 60 words, cap 45"):
-        check_page([section(title="7. The dial", lead=" ".join([WORDS] * 6))])
+def test_a_lead_denser_than_the_reference_is_refused_and_named(budget: Budget) -> None:
+    with pytest.raises(BudgetError, match=r"7\. The dial: lead has 31 words; the reference's longest paragraph is 30"):
+        check_page([section(title="7. The dial", lead=words(31))], budget)
 
 
-def test_text_moved_from_the_lead_into_the_symbols_is_still_refused() -> None:
-    # 27-30 Nov, row 7: a 60-word cap on its lead moved the text into a 171-word symbol list (12 entries of about 14
-    # words) and two captions of 58 and 76 words; every symbol entry stayed under its own cap.
-    entry = " ".join(["word"] * 13)
-    moved = section(lead=" ".join(["word"] * 40), symbols=[(f"s{i}", entry) for i in range(12)],
-                    captions=[" ".join(["word"] * 58), " ".join(["word"] * 76)])
+def test_text_moved_into_a_symbol_or_caption_is_still_refused(budget: Budget) -> None:
+    # 27-30 Nov, row 7: a cap on its lead moved the text into long symbol entries and captions of 58 and 76 words.
+    moved = section(lead="Short lead.", symbols=[("c", words(14))], captions=[words(58), words(76)])
     with pytest.raises(BudgetError) as err:
-        check_page([moved])
-    assert "symbols has" in str(err.value) and "total has" in str(err.value)
-    assert "longest caption" in str(err.value)
+        check_page([moved], budget)
+    assert "symbol c has 15 words" in str(err.value) and "caption 2 has 76 words" in str(err.value)
 
 
-def test_the_budget_is_per_page_configurable() -> None:
-    long_lead = section(lead=" ".join([WORDS] * 6))
-    check_page([Section(**{**long_lead.__dict__, "budget": Budget(lead=80, section_total=400)})])
-
-
-def test_the_word_table_lists_every_section() -> None:
-    table = word_table([section(), section(title="10. Why the fit and the scores disagree")])
-    assert "3. The patterns" in table and "10. Why the fit" in table and "total" in table.splitlines()[0]
+def test_without_a_reference_nothing_is_refused_and_the_table_says_so() -> None:
+    check_page([section(lead=words(500))], None)
+    table = word_table([section(), section(title="10. Why the fit and the scores disagree")], None)
+    assert table.startswith("NO REFERENCE") and "10. Why the fit" in table
