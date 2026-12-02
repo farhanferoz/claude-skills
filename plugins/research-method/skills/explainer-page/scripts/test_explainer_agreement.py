@@ -18,7 +18,8 @@ OBJECTIVES = (
     '| 3 | Compare with a fourth model | "what about boosted trees" | not shown: no stored runs | |\n\n'
 )
 HEAD = "## Accepted by the owner\n\n| What | Owner's words | Time (UTC) |\n|---|---|---|\n"
-AGREED = HEAD + '| objectives | "1 and 2 approved" | 2026-12-02 10:50 |\n'
+UNSKETCHED = HEAD + '| objectives | "1 and 2 approved" | 2026-12-02 10:50 |\n'
+AGREED = UNSKETCHED + '| toys sketch | "yes, that picture" | 2026-12-02 10:55 |\n'
 
 
 def agreement(tmp_path: Path, text: str) -> Agreement:
@@ -41,6 +42,7 @@ def test_no_objectives_file_is_refused(tmp_path: Path) -> None:
     [
         (OBJECTIVES + HEAD, "has not accepted the objectives"),
         (AGREED, "no rows"),
+        (OBJECTIVES + UNSKETCHED, "section 'toys': the owner has not accepted its sketch"),
         (OBJECTIVES.replace('"start with description of toy"', "the toys") + AGREED, "objective 1: no quoted words"),
         (OBJECTIVES.replace("| toys |", "| |") + AGREED, "objective 1: name the section"),
         (OBJECTIVES.replace("not shown: no stored runs", "not shown:") + AGREED, "objective 3: name the section"),
@@ -64,7 +66,7 @@ def test_a_section_that_serves_no_objective_is_refused(tmp_path: Path) -> None:
 def test_a_second_section_waits_until_the_first_is_accepted(tmp_path: Path) -> None:
     with pytest.raises(AgreementError, match="toys, curves all wait for the owner"):
         check_agreement(["toys", "curves"], agreement(tmp_path, OBJECTIVES + AGREED))
-    accepted = OBJECTIVES + AGREED + '| toys | "good, go on" | 2026-12-02 12:10 |\n'
+    accepted = OBJECTIVES + AGREED + '| toys | "good, go on" | 2026-12-02 12:10 |\n| curves sketch | "yes" | 2026-12-02 12:12 |\n'
     check_agreement(["toys", "curves"], agreement(tmp_path, accepted))
     assert '"good, go on" (2026-12-02 12:10)' in agreement_table(["toys", "curves"], agreement(tmp_path, accepted))
 

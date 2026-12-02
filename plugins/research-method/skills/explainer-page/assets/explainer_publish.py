@@ -1,0 +1,70 @@
+"""Publishing an explainer page: the folder the owner views changes only by `publish`, after an independent read.
+
+Cold reads were a written rule, and four of five versions of the two-stage page (2 Dec 2026) reached the owner without
+one. A reader's report names the page it read by fingerprint and lists every point, one line each:
+
+    page: 3f2a9c...
+    - [open] the dashed curve is not explained
+    - [fixed] the symbol s is undefined
+    - [owner] the caption is long: "fine as it is"
+
+or the line `no points`. A report on another version, or with an open point, is refused. The check cannot tell whether
+a report is honest, so `publish` prints it.
+
+    python explainer_publish.py DRAFT_DIR SERVED_DIR REPORT
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import shutil
+import sys
+from pathlib import Path
+
+#: The file that marks a folder as the one the owner views (a format fact).
+MARKER = ".published"
+_POINT = re.compile(r"^- \[(\w+)\] (.+)$", re.M)
+STATES = {"open", "fixed", "owner"}
+
+
+class PublishError(ValueError):
+    """The page may not reach the owner as it stands."""
+
+
+def fingerprint(folder: Path) -> str:
+    """The page's identity: the hash of its index.html."""
+    return hashlib.sha256((folder / "index.html").read_bytes()).hexdigest()[:16]
+
+
+def check_draft(out: Path) -> None:
+    """Refuse to build straight into a folder the owner views."""
+    if (out / MARKER).exists():
+        raise PublishError(f"{out} is the folder the owner views: build into a draft folder, have it read, then publish it")
+
+
+def report_problems(text: str, page: str) -> list[str]:
+    """Why a reader's report does not clear the page with fingerprint `page`."""
+    points = _POINT.findall(text)
+    out = [] if re.search(rf"^page: {page}$", text, re.M) else [f"it does not name this page (page: {page}): have this version read"]
+    out += [] if points or re.search(r"^no points$", text, re.M) else ["it lists no points and does not say 'no points'"]
+    out += [f"unknown state [{s}]: {p}" for s, p in points if s not in STATES]
+    out += [f"open: {p}" for s, p in points if s == "open"]
+    return out + [f"the owner's words are not quoted: {p}" for s, p in points if s == "owner" and not re.search(r'"[^"]+"', p)]
+
+
+def publish(draft: Path, served: Path, report: Path) -> None:
+    """Copy the read draft over the folder the owner views."""
+    text = report.read_text() if report.exists() else ""
+    problems = report_problems(text, fingerprint(draft))
+    if problems:
+        raise PublishError(f"{report} does not clear {draft}:\n  " + "\n  ".join(problems))
+    print(f"reader's report {report}:\n{text}")
+    shutil.copytree(draft, served, dirs_exist_ok=True)
+    (served / MARKER).write_text(f"{fingerprint(draft)} {report}\n")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:  # noqa: PLR2004 - the command's three arguments
+        raise SystemExit(__doc__)
+    publish(*(Path(a) for a in sys.argv[1:]))

@@ -37,22 +37,24 @@ Copy this checklist and track it:
   section compares arms (two forms, two settings), write down too what each arm is in general and what the page sets
   it to (a parameter at 0 is a special case, said on the page), where each arm is at its best, and what the opening
   view of every slider shows (`references/rules.md`, rule 17).
-- [ ] 2. **One section first, enforced by the build.** The builder calls `check_agreement` before drawing (below): it
-  refuses a page whose objectives are not accepted, and a second section until the one before it was accepted in the
-  owner's own words. A complaint is an answer to the section's message, not an acceptance, and never makes an earlier
-  agreed step obsolete. If the owner is away, build the one section and stop. Draft into a folder of its own; the one
-  the owner is viewing is replaced only after the cold read (step 6).
+- [ ] 2. **Sketch, then one section, enforced by the build.** Send a rough picture of the section (text is enough) and
+  record the owner's acceptance of it. The builder calls `check_agreement` before drawing (below): it refuses a page
+  whose objectives are not accepted, a section without an accepted sketch, and a second section until the one before
+  it was accepted in the owner's own words. A complaint is an answer to the section's message, not an acceptance, and never makes an earlier
+  agreed step obsolete. If the owner is away, build the one section and stop.
 - [ ] 3. **Write each section in the template** (below). The mechanism comes before any measured result.
-- [ ] 4. **Build with the checks on**: numbers read from result files, the parts adding back where a sum is shown,
+- [ ] 4. **Build with the checks on**, into a draft folder: `check_defined` (every symbol, curve, mark and axis letter is
+  defined, and used), numbers read from result files, the parts adding back where a sum is shown,
   code citations found at build time, and `assets/explainer_budget.py`'s density check against the reference, printing the whole page's
   word table at every build. Every claim the prose makes about the page's numbers (a comparison, a best-at, a sum
   and its parts, a law) is computed and asserted by the build, so the build refuses when it stops holding. Break it
   once on a new page and see the build refuse it.
 - [ ] 5. **Render and look at the whole page** after every change, at both slider ends, every section, not only the
   one changed (headless Chromium; `references/rules.md`, rule 14).
-- [ ] 6. **Independent cold read after every rewrite**, before the owner sees it: a fresh agent with
-  `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix each blocker at its cause (a result
-  without its cause on the page is explained or cut, never relabelled) and look again.
+- [ ] 6. **Independent cold read of every version the owner will see**: a fresh agent with
+  `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix every point it raises, "minor" ones too,
+  at its cause (a result without its cause on the page is explained or cut, never relabelled), then have the fixed
+  version read. `assets/explainer_publish.py DRAFT SERVED REPORT` is the only way into the folder the owner views.
 - [ ] 7. **Hand over**: the objectives table with the section that meets each, the page's full path, the word table, what changed, and what the cold read found.
 - [ ] 8. **Owner's questions while reading**: answer in chat, the answer first, log the question to the fix list, and
   put the answer into the page (two plain sentences beside the figure, a worked number, a visual link). Batch the
@@ -84,6 +86,14 @@ applied.
 the module. The builder prints `agreement_table` at every build, so every sentence recorded as the owner's is shown
 back to them; the check cannot tell whether a quoted sentence was really said. A refusal is answered by asking the
 owner, never by editing the file to pass. Tests: `python3 -m pytest scripts/test_explainer_agreement.py -q`.
+
+## Using the definition check and publishing
+
+`assets/explainer_defined.py` holds `check_defined(title, blocks, words, names, axes, marks)`: the section's equations
+as TeX lines, its figures' trace names and axis titles, and `marks`, the printed list of what each drawn thing is. It
+cannot judge whether a definition is clear; the reader does. The builder calls `check_draft(out)` of
+`assets/explainer_publish.py` first, so it cannot write into the owner's folder. Tests: `scripts/test_explainer_defined.py`,
+`scripts/test_explainer_publish.py`.
 
 ## Using the density check
 

@@ -14,8 +14,8 @@ model's code. Open the page and the screenshots. For EACH section, answer in one
    before any measured result? If a result is stated without why, quote it: blocker.
 3. Where a panel is built from another (a covariance from patterns, a variance from strengths), is the link drawn?
    If you had to work it out, name the two panels: blocker.
-4. Is every symbol and toy quantity defined where it is first used, and does the caption say what the slider moves?
-   Quote each one that is not.
+4. Point at every symbol, curve, kind of mark, axis and number in turn and say what it is, using only the words beside
+   it (not the folded list). Name each one you had to guess. Does the caption say what the slider moves?
 5. Is any notation mathematically wrong (a function name used as a vector, a symbol for two things)? Quote it.
 6. Does each legend describe every mark in its own panel? Name the panel that does not.
 7. Is any text something you skimmed past? Quote the first sentence of it.
@@ -25,4 +25,6 @@ model's code. Open the page and the screenshots. For EACH section, answer in one
    where each arm is at its best, or a score or mean whose object (which form, averaged over what) is unnamed? Quote it.
 
 Then list the fix list's items and say for each whether the page now does it (yes / partly / no, with the place).
-Report blockers first, each with the section and the quote. Do not suggest new content beyond fixing what you found.
+Write the report as a file whose first line is `page: <fingerprint>` (given with the page), then one line per point,
+however small: `- [open] <section>: <what, with the quote>`, blockers first. For a point an earlier report raised, check
+it on this version and write `- [fixed]` or `- [open]`. With no point at all write `no points`. Do not suggest new content beyond fixing what you found.

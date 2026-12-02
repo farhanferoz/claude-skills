@@ -17,6 +17,7 @@ draws anything. The agreement is one Markdown file beside the page, with two tab
     | What | Owner's words | Time (UTC) |
     |---|---|---|
     | objectives | "1 & 2 approved" | 2026-12-02 10:50 |
+    | toys sketch | "yes, that picture" | 2026-12-02 10:55 |
     | toys | "good, go on" | 2026-12-02 12:10 |
 
 The check reads the file; it cannot tell whether a quoted sentence was really said. `agreement_table` prints every
@@ -32,6 +33,8 @@ from pathlib import Path
 
 #: The acceptance that has to exist before any section is drawn (a format fact).
 OBJECTIVES = "objectives"
+#: A section's agreed picture is accepted under its name with this ending, before the section is drawn (a format fact).
+SKETCH = " sketch"
 #: How a row says its objective is deliberately not on the page, with the reason after the colon (a format fact).
 NOT_SHOWN = re.compile(r"^not shown:?", re.I)
 #: The owner's own words are recorded as a quotation (a format fact).
@@ -105,13 +108,18 @@ class Agreement:
         out += [f"'{k}' is marked accepted without the owner's quoted words" for k in unquoted]
         served = {s for o in self.objectives for s in o.sections}
         out += [f"section '{s}' serves no objective in the table" for s in sections if s.lower() not in served]
-        known = served | {OBJECTIVES}
+        known = served | {OBJECTIVES} | {f"{s}{SKETCH}" for s in served}
         out += [
             f"'{k}' is marked accepted but is not a section named in the objectives table"
             for k in self.accepted
             if k not in known
         ]
         waiting = [s for s in sections if s.lower() not in self.accepted]
+        out += [
+            f"section '{s}': the owner has not accepted its sketch: send a rough one, record their words as '{s.lower()}{SKETCH}'"
+            for s in waiting
+            if f"{s.lower()}{SKETCH}" not in self.accepted
+        ]
         if len(waiting) > 1:
             out.append(
                 f"sections {', '.join(waiting)} all wait for the owner: draw one, have it accepted in their own words, then draw the next"
