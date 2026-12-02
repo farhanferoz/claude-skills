@@ -12,7 +12,8 @@ description: >-
 
 # Explainer page
 
-An explainer page fails in four ways, all seen on its first use: sections grow into paragraphs, a section shows a
+An explainer page fails in five ways, all seen in use: it is drawn before the owner's objectives are listed and agreed
+(the page looks like an approved one and answers none of them), sections grow into paragraphs, a section shows a
 result without the mechanism behind it, a panel built from another panel is drawn with no visible link, and a figure
 or sentence misstates what it names (a special case shown as the general model, a claim the numbers do not bear). Each
 rule below exists because the owner had to ask; the evidence, with quotes and times, is in `references/rules.md`.
@@ -25,13 +26,22 @@ Copy this checklist and track it:
 - [ ] 0. **Record the request** in the project's work list, and open a fix list file beside the page
   (`<page>_fix_list.md`). Every owner question about the page goes there the moment it is asked, with the section,
   the time from the clock (`date -u`) and the answer.
+- [ ] 0b. **Objectives table, agreed before any drawing.** List everything the owner asked the page to do, from
+  their own messages (read the transcript, not memory), one row each, in the agreement file beside the page: number,
+  objective, their quoted words, the section that meets it (or `not shown: <reason>`), and the picture planned for it.
+  Send the table, then record their acceptance, quoted with its time. Before planning a picture, check in the stored
+  files that its data exist for the toy and setting named: a joined table can hide an older run that has them.
+  The style of an approved page is not its content: what it explained was agreed first, term by term.
 - [ ] 1. **Agree each section's message in writing**, the one claim the section makes, before drawing, and again for every section
   added later. "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask. Where a
   section compares arms (two forms, two settings), write down too what each arm is in general and what the page sets
   it to (a parameter at 0 is a special case, said on the page), where each arm is at its best, and what the opening
   view of every slider shows (`references/rules.md`, rule 17).
-- [ ] 2. **One section first.** Build one section to the full standard, have the owner read it, then the rest.
-  If the owner is away, build the one section and stop; never hand over a whole page built unread.
+- [ ] 2. **One section first, enforced by the build.** The builder calls `check_agreement` before drawing (below): it
+  refuses a page whose objectives are not accepted, and a second section until the one before it was accepted in the
+  owner's own words. A complaint is an answer to the section's message, not an acceptance, and never makes an earlier
+  agreed step obsolete. If the owner is away, build the one section and stop. Draft into a folder of its own; the one
+  the owner is viewing is replaced only after the cold read (step 6).
 - [ ] 3. **Write each section in the template** (below). The mechanism comes before any measured result.
 - [ ] 4. **Build with the checks on**: numbers read from result files, the parts adding back where a sum is shown,
   code citations found at build time, and `assets/explainer_budget.py`'s density check against the reference, printing the whole page's
@@ -43,7 +53,7 @@ Copy this checklist and track it:
 - [ ] 6. **Independent cold read after every rewrite**, before the owner sees it: a fresh agent with
   `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix each blocker at its cause (a result
   without its cause on the page is explained or cut, never relabelled) and look again.
-- [ ] 7. **Hand over**: the page's full path, the word table, what changed, and what the cold read found.
+- [ ] 7. **Hand over**: the objectives table with the section that meets each, the page's full path, the word table, what changed, and what the cold read found.
 - [ ] 8. **Owner's questions while reading**: answer in chat, the answer first, log the question to the fix list, and
   put the answer into the page (two plain sentences beside the figure, a worked number, a visual link). Batch the
   fixes if the owner asks for one pass after all questions. An answer given only in chat is not done.
@@ -66,6 +76,14 @@ Copy this checklist and track it:
 Notation: a symbol names one object. A function name is never a vector (write c_k with entries
 (c_k)_i = √(2/n) cos(2πki/n), never cos_k), and a reviewer's renaming is checked against the mathematics before it is
 applied.
+
+## Using the agreement check
+
+`assets/explainer_agreement.py` holds `Agreement.load(path)`, `check_agreement(sections, agreement)` and
+`agreement_table(sections, agreement)`. The file's two tables ("Objectives", "Accepted by the owner") are described in
+the module. The builder prints `agreement_table` at every build, so every sentence recorded as the owner's is shown
+back to them; the check cannot tell whether a quoted sentence was really said. A refusal is answered by asking the
+owner, never by editing the file to pass. Tests: `python3 -m pytest scripts/test_explainer_agreement.py -q`.
 
 ## Using the density check
 

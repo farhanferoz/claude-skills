@@ -1,0 +1,75 @@
+"""Tests for explainer_agreement: each refusal is a step that was skipped on the two-stage page (2 Dec 2026).
+
+Run: python3 -m pytest scripts/test_explainer_agreement.py -q   (from the skill folder; under a second)
+"""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
+from explainer_agreement import Agreement, AgreementError, agreement_table, check_agreement  # noqa: E402
+
+OBJECTIVES = (
+    "## Objectives\n\n| # | Objective | Owner's words | Section | Picture |\n|---|---|---|---|---|\n"
+    '| 1 | Show the toys | "start with description of toy" | toys | three panels |\n'
+    '| 2 | Show the curves | "show the probability curves" | curves | one panel per toy |\n'
+    '| 3 | Compare with a fourth model | "what about boosted trees" | not shown: no stored runs | |\n\n'
+)
+HEAD = "## Accepted by the owner\n\n| What | Owner's words | Time (UTC) |\n|---|---|---|\n"
+AGREED = HEAD + '| objectives | "1 and 2 approved" | 2026-12-02 10:50 |\n'
+
+
+def agreement(tmp_path: Path, text: str) -> Agreement:
+    path = tmp_path / "objectives.md"
+    path.write_text("# Page objectives\n\n" + text)
+    return Agreement.load(path)
+
+
+def test_a_page_with_agreed_objectives_and_one_waiting_section_is_allowed(tmp_path: Path) -> None:
+    check_agreement(["toys"], agreement(tmp_path, OBJECTIVES + AGREED))
+
+
+def test_no_objectives_file_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(AgreementError, match="does not exist"):
+        Agreement.load(tmp_path / "missing.md")
+
+
+@pytest.mark.parametrize(
+    ("text", "says"),
+    [
+        (OBJECTIVES + HEAD, "has not accepted the objectives"),
+        (AGREED, "no rows"),
+        (OBJECTIVES.replace('"start with description of toy"', "the toys") + AGREED, "objective 1: no quoted words"),
+        (OBJECTIVES.replace("| toys |", "| |") + AGREED, "objective 1: name the section"),
+        (OBJECTIVES.replace("not shown: no stored runs", "not shown:") + AGREED, "objective 3: name the section"),
+        (OBJECTIVES + HEAD + "| objectives | fine | 2026-12-02 10:50 |\n", "'objectives' is marked accepted without"),
+        (
+            OBJECTIVES + AGREED + '| toyz | "good" | 2026-12-02 12:10 |\n',
+            "'toyz' is marked accepted but is not a section",
+        ),
+    ],
+)
+def test_an_agreement_that_is_not_complete_is_refused_and_named(tmp_path: Path, text: str, says: str) -> None:
+    with pytest.raises(AgreementError, match=says):
+        check_agreement(["toys"], agreement(tmp_path, text))
+
+
+def test_a_section_that_serves_no_objective_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(AgreementError, match="section 'extra' serves no objective"):
+        check_agreement(["extra"], agreement(tmp_path, OBJECTIVES + AGREED))
+
+
+def test_a_second_section_waits_until_the_first_is_accepted(tmp_path: Path) -> None:
+    with pytest.raises(AgreementError, match="toys, curves all wait for the owner"):
+        check_agreement(["toys", "curves"], agreement(tmp_path, OBJECTIVES + AGREED))
+    accepted = OBJECTIVES + AGREED + '| toys | "good, go on" | 2026-12-02 12:10 |\n'
+    check_agreement(["toys", "curves"], agreement(tmp_path, accepted))
+    assert '"good, go on" (2026-12-02 12:10)' in agreement_table(["toys", "curves"], agreement(tmp_path, accepted))
+
+
+def test_the_table_shows_what_is_waiting_and_what_is_not_shown(tmp_path: Path) -> None:
+    table = agreement_table(["toys"], agreement(tmp_path, OBJECTIVES + AGREED))
+    assert "toys                         WAITING for the owner" in table
+    assert "not shown (no stored runs)" in table
