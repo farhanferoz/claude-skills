@@ -29,6 +29,7 @@ def folders(tmp_path: Path) -> tuple[Path, Path, Path]:
         ("- [open] the dashed curve is not explained", "open: the dashed curve"),
         ("- [minor] legend colour", "unknown state"),
         ("- [owner] long caption", "not quoted"),
+        ("- [small] legend colour", "no fix is named"),
         ("", "does not say 'no points'"),
     ],
 )
@@ -54,3 +55,17 @@ def test_a_clear_report_publishes_that_page_and_no_later_one(folders: tuple[Path
     (draft / "index.html").write_text("changed after the read")
     with pytest.raises(PublishError, match="does not name this page"):
         publish(draft, served, report)
+
+
+def test_a_small_fix_after_the_read_needs_no_second_read_but_an_open_point_does(folders: tuple[Path, Path, Path]) -> None:
+    draft, served, report = folders
+    read = f"page: {fingerprint(draft)}\n"
+    (draft / "index.html").write_text("small fix")
+    now = f"fixed as: {fingerprint(draft)}\n"
+    for text, says in [(read + now, "does not name this page"), (read + now + "- [small] pale => darkened\n- [open] lost", "open: lost"), (now + "- [small] pale => darkened\n", "does not name")]:
+        report.write_text(text)
+        with pytest.raises(PublishError, match=says):
+            publish(draft, served, report)
+    report.write_text(read + now + "- [small] pale => darkened\n")
+    publish(draft, served, report)
+    assert (served / "index.html").read_text() == "small fix"

@@ -26,5 +26,6 @@ model's code. Open the page and the screenshots. For EACH section, answer in one
 
 Then list the fix list's items and say for each whether the page now does it (yes / partly / no, with the place).
 Write the report as a file whose first line is `page: <fingerprint>` (given with the page), then one line per point,
-however small: `- [open] <section>: <what, with the quote>`, blockers first. For a point an earlier report raised, check
-it on this version and write `- [fixed]` or `- [open]`. With no point at all write `no points`. Do not suggest new content beyond fixing what you found.
+however small: `- [open] <section>: <what, with the quote>` for a blocker (a reader cannot follow the section, or something
+on it is wrong), `- [small] ...` for the rest, blockers first. For a point an earlier report raised, check
+it on this version and write `- [fixed]` or repeat it. With no point at all write `no points`. Do not suggest new content beyond fixing what you found.

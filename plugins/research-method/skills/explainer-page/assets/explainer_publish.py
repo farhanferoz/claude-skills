@@ -5,11 +5,13 @@ one. A reader's report names the page it read by fingerprint and lists every poi
 
     page: 3f2a9c...
     - [open] the dashed curve is not explained
+    - [small] the legend swatch is too pale => darkened it
     - [fixed] the symbol s is undefined
     - [owner] the caption is long: "fine as it is"
 
-or the line `no points`. A report on another version, or with an open point, is refused. The check cannot tell whether
-a report is honest, so `publish` prints it.
+or the line `no points`. An [open] point needs another read. A [small] one (the reader's word) needs only its fix, after
+`=>`; the author then adds `fixed as: <fingerprint>`, the version after those fixes. The check cannot tell whether a
+report is honest or a fix is small, so `publish` prints both.
 
     python explainer_publish.py DRAFT_DIR SERVED_DIR REPORT
 """
@@ -25,7 +27,7 @@ from pathlib import Path
 #: The file that marks a folder as the one the owner views (a format fact).
 MARKER = ".published"
 _POINT = re.compile(r"^- \[(\w+)\] (.+)$", re.M)
-STATES = {"open", "fixed", "owner"}
+STATES = {"open", "small", "fixed", "owner"}
 
 
 class PublishError(ValueError):
@@ -46,7 +48,10 @@ def check_draft(out: Path) -> None:
 def report_problems(text: str, page: str) -> list[str]:
     """Why a reader's report does not clear the page with fingerprint `page`."""
     points = _POINT.findall(text)
-    out = [] if re.search(rf"^page: {page}$", text, re.M) else [f"it does not name this page (page: {page}): have this version read"]
+    small = [p for s, p in points if s == "small"]
+    read = re.search(rf"^page: {page}$", text, re.M) or (small and re.search(rf"^fixed as: {page}$", text, re.M) and re.search(r"^page: \w+$", text, re.M))
+    out = [] if read else [f"it does not name this page (page: {page}): have this version read"]
+    out += [f"no fix is named after '=>': {p}" for p in small if not re.search(r"=> *\S", p)]
     out += [] if points or re.search(r"^no points$", text, re.M) else ["it lists no points and does not say 'no points'"]
     out += [f"unknown state [{s}]: {p}" for s, p in points if s not in STATES]
     out += [f"open: {p}" for s, p in points if s == "open"]

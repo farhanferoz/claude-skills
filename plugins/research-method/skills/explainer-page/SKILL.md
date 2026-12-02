@@ -53,8 +53,9 @@ Copy this checklist and track it:
   one changed (headless Chromium; `references/rules.md`, rule 14).
 - [ ] 6. **Independent cold read of every version the owner will see**: a fresh agent with
   `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix every point it raises, "minor" ones too,
-  at its cause (a result without its cause on the page is explained or cut, never relabelled), then have the fixed
-  version read. `assets/explainer_publish.py DRAFT SERVED REPORT` is the only way into the folder the owner views.
+  at its cause (a result without its cause on the page is explained or cut, never relabelled). After a blocker the
+  fixed version is read again; a small fix only is listed in the report (owner, 2 Dec 2026: "if the changes are minor or
+  simple enough then why do we need a fresh read?"). `assets/explainer_publish.py DRAFT SERVED REPORT` is the only way into the folder the owner views.
 - [ ] 7. **Hand over**: the objectives table with the section that meets each, the page's full path, the word table, what changed, and what the cold read found.
 - [ ] 8. **Owner's questions while reading**: answer in chat, the answer first, log the question to the fix list, and
   put the answer into the page (two plain sentences beside the figure, a worked number, a visual link). Batch the
