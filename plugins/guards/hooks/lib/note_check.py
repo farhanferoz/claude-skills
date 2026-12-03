@@ -124,6 +124,27 @@ def hard_wraps(text: str) -> list[Finding]:
     return found
 
 
+def unwrap(text: str) -> str:
+    """The text with every hard wrap joined: each paragraph and list item on one line (for GitHub and Obsidian, which show
+    every newline inside a paragraph as a break). Unlike hard_wraps, a line ending a sentence is joined too; blocks
+    (headings, tables, list items, quotes, HTML, images, fences, display maths) and intended breaks are kept."""
+    lines = text.split("\n")
+    out: list[str] = []
+    joinable = False  # the last line written is prose that a following continuation line may join
+    for (_, prose), line in zip(_prose_lines(text), lines, strict=True):
+        if not prose.strip():
+            out.append(line)
+            joinable = False
+            continue
+        if joinable and not _BLOCK_START.match(line):
+            out[-1] = out[-1].rstrip() + " " + line.strip()
+        else:
+            out.append(line)
+        last = out[-1]
+        joinable = not (_SELF_CONTAINED.match(last) or last.endswith(("  ", "\\")) or last.rstrip().endswith("<br>"))
+    return "\n".join(out)
+
+
 def math_fences(text: str) -> list[Finding]:
     """```math fences: GitHub renders them as equations, Obsidian as grey code. Use $$ ... $$ on their own lines."""
     return [Finding(Kind.MATH_FENCE, n, "```math fence; write the equation between $$ lines")
@@ -349,7 +370,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--page-width", type=int, default=DEFAULT_PAGE_WIDTH_PX, help="page width in CSS px")
     ap.add_argument("--min-pt", type=float, default=DEFAULT_MIN_TEXT_PT, help="smallest acceptable figure text")
     ap.add_argument("--no-figures", action="store_true", help="skip the figure text check")
+    ap.add_argument("--unwrap", action="store_true", help="write each note with its hard wraps joined (one line per paragraph) in place of checking")
     args = ap.parse_args(argv)
+    if args.unwrap:
+        for note in args.notes:
+            with open(note) as f:
+                text = f.read()
+            fixed = unwrap(text)
+            if " ".join(fixed.split()) != " ".join(text.split()):
+                raise RuntimeError("%s: unwrapping changed more than line breaks; fix unwrap() before using it on this file" % note)
+            with open(note, "w") as f:
+                f.write(fixed)
+            print("%s: %d -> %d lines" % (note, text.count("\n"), fixed.count("\n")))
+        return 0
     status = 0
     for note in args.notes:
         try:
