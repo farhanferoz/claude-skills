@@ -280,7 +280,9 @@ prompt-cache state and, in a project with a `RESUME.md`, its open plan items. It
 
 ### research-method
 
-Procedures for research work, each written from a real failure: **`figure-workflow`** (from agreeing a figure's
+Procedures for research work, each written from a real failure: **`explainer-page`** (an interactive HTML page that
+teaches how a model or method works, section by section: objectives agreed first, one section at a time, each
+figure and sentence checked against what it names), **`figure-workflow`** (from agreeing a figure's
 message to rendered, checked output), **`methodology-review`** (reviewing a research programme's set-up and rigour),
 **`training-change-checks`** (minutes of checks before hours of training after a change to how a model trains), and
 **`ground-before-summarizing`** (resolve claims against source notes, with
