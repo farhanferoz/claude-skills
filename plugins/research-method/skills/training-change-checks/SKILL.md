@@ -1,16 +1,59 @@
 ---
 name: training-change-checks
-description: Use before a change to how a model trains gets its first long training run — a new or changed loss, parameterisation (a multiplier, scale head, reparameterised variance), normaliser or centring, bound or clamp, optimiser or schedule — and before building a second fix for a training failure. Also use when choosing a toy or benchmark to validate such a change. Checks the update training actually applies, each building block's dynamics, and a short stress run on the hardest real cases, in minutes, before hours of training.
+description: Use when a training run fails, stalls or misses its prediction and the cause must be found; when planning the next run of such an investigation or reporting one to the owner; before a change to how a model trains gets its first long run (a new or changed loss, parameterisation, normaliser or centring, bound or clamp, optimiser or schedule); before building a second fix for a training failure; and when choosing a toy or benchmark to validate such a change.
 ---
 
 # Training change checks
 
 ## Overview
-A change to how a model trains meets its hardest case in minutes before it gets hours. A long run that
-fails costs hours and reports only that it failed; these checks say why, before the run. A long run is
-never a change's first test.
+A training failure is solved by analysis on the smallest problem that keeps its mechanism, not by a search of
+settings; and a change to how a model trains meets its hardest case in minutes before it gets hours. A long run
+that fails costs hours and reports only that it failed. A long run is never a change's first test.
 
-## The checks (before the first long run; a failed check is fixed first)
+## Diagnosing a training failure: the analysis loop
+Before each step, write the one question it answers and the plan item it serves. Anything else that comes up goes
+on the list, not into a run.
+
+1. **Facts from the records.** Every number or claim about a past run comes from a record opened now (its result
+   files, the findings note), cited. Memory is not a source.
+2. **Reduce and derive.** Take the smallest problem that keeps the mechanism (sizes known, noise known, labels
+   told where they are not the question) and derive how it trains: the gradient or the flow, with a prediction in
+   numbers. List the derivation's assumptions in the findings note, each with a status (open, held, broken).
+3. **Review before building.** Test a design or a theory against stored data, or in seconds on a small case,
+   before code is built or a job runs. A design is not "established" until that check has run.
+4. **Plan each run on paper, in the note, before it runs:** what the analysis says; what the run changes and what
+   it holds fixed; what you look for; the prediction in numbers; what you do with each possible result; why this
+   is the cheapest run that answers it. No run without one. One run per question in flight; no chain of probes
+   before the cause is analysed.
+5. **Isolate.** List the pieces that can fail and make one exact at a time (the true noise, a fresh network, a
+   fixed gate, the labels told); see whether the rest works. An exact piece is a diagnostic, never a candidate.
+6. **Measure the floor first.** Before chasing an error down, measure the limit nothing can beat (the noise; the
+   routing limit with the answer told). The target is the room above it; a result at the floor is finished.
+7. **Record against the prediction at once:** each prediction held or failed, per seed, numbers from the record.
+8. **Trace a failed prediction; do not judge the direction.** Find, from the data, which assumption broke, before
+   any recommendation; the next step tests that piece. A direction is dropped only when its theory is shown
+   wrong, never on one end-to-end comparison. What worked stays the baseline until a replacement is shown on the
+   same setup.
+9. **A cause is a candidate until its check has run.** Name the rival causes and the observation that tells them
+   apart; run the cheapest discriminating check first; write "candidate" until then. Scale the effort to what the
+   answer changes: one bad seed on an arm that otherwise held does not reopen the arm.
+10. **Extend only once solved.** Move to the larger problem (more networks, kinds, dimensions, the real model)
+    after the smaller one is solved, by a design built to generalise; one change from the last step.
+
+Project facts (the assumptions table, the findings note, the run index, their paths) live in the project; this
+skill holds the method.
+
+## Reporting it to the owner
+- Answer the question asked in the first line, with its number (yes, no, or partly, and in which setting). Then
+  stop or ask; propose new work only after the answer, and none when told only to answer.
+- Describe a setup by what the model is told and what it learns, in words the owner uses; no label the owner has
+  not defined.
+- Answer "why" with the equation or gradient written out and one worked example with numbers.
+- Length: the answer, the numbers that carry it (a small table if needed) and at most one next step, in about
+  ten lines. Give the mechanism only when the owner asks why; otherwise one line saying where it is written.
+- One step per message. The derivation goes in the note; the message gives its result.
+
+## The checks (before the first long run of a training change; a failed check is fixed first)
 1. **Measure the update, not the objective.** Training follows the gradient of the training loss through
    everything between the network's output and the loss as it runs in training mode: batch statistics
    with their gradient, running averages, clamps and soft bounds, stop-gradients, train/eval branches,
@@ -50,9 +93,14 @@ never a change's first test.
 - A mechanism argued from the objective (the score, the likelihood) with no reading of the update
 - A toy pass cited for a case whose stressor the toy lacks
 - A third fix for the same symptom
+- "The results say drop X" or "settle on Y" after one comparison, with the failed prediction untraced
+- A cause written as fact before its check has run
+- A run whose purpose you cannot state as the decision it changes; a second probe launched before the first is read
+- A piece the plan did not ask for (a prior, a loss term, more networks, the next phase)
+- An answer the owner has had to ask for twice
 
-## Why (a research project, 20 Nov 2026)
-Three multiplier problems in a row (the amplitude, then the pattern sizes, then a new per-point scale)
+## Why
+(A research project, 20 Nov 2026.) Three multiplier problems in a row (the amplitude, then the pattern sizes, then a new per-point scale)
 were each answered by a fix tested with a training run of 45 minutes to 7 hours; each fix failed or moved
 the problem. The probes that explained them took one to two minutes each. The last fix added a per-point
 scale to own the noise of one very noisy training trajectory; its pattern sizes still ran to the guard in
@@ -64,3 +112,15 @@ z = 11.5). That construction sat under every multiplier from the day it was buil
 was checked on vary 3.8 and 2.0 nats in one-step change across windows against the failing system's 7.4;
 a toy that carried the stressor (10.7) existed and was not used. Evidence: a research project's notes
 `notes/design/rank_ladder/arfc_paper_runs/multiplier_drift/read_multiplier_drift.md`; DECISIONS D394, D396.
+
+(A second research project, 5-6 Dec 2026: a gate routing rows to networks of different sizes, trained jointly.) 42 runs and
+analysis steps and 207 owner messages were read from the session records. Before the owner asked for analysis
+first, 2 of 16 runs had a prediction written before they ran; probes ran in chains and in parallel before a
+cause was analysed, and one four-job chain measured the cause (12.5% of rows carrying 92% of the error) only
+after two jobs. After it, 18 of 25 runs had a written prediction, and every held prediction came from a reduced
+problem with one piece made exact. The owner's 39 corrections: explanations that could not be followed (the
+largest group), a direction dropped on one result ("You're making a very hasty decision"; "We learn something.
+We don't throw it away"), search before analysis ("Think about the problem first"), questions left unanswered,
+complexity added without warrant, steps beyond the one asked ("I didn't mean that we should try more networks
+just yet"). Evidence: `analysis_process/` of that project's build reports (owner_messages.md, runs.md,
+patterns.md).
