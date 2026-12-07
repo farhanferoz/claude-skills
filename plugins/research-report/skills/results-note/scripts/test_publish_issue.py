@@ -26,6 +26,8 @@ def test_internal_sources_dropped_and_code_above_refused() -> None:
     assert "/home/me" not in body
     with pytest.raises(pi.NoteRefusedError, match="job number"):
         pi.build_body("# T\n\nRan as job 1234567.\n\n## Internal sources\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)
+    identifiers = "arXiv:physics/0605197, doi:10.1080/0015198X.2026.1, papers.cfm?abstract_id=6615698.\n"
+    assert "0605197" in pi.build_body(identifiers, Path("."), pi.INTERNAL_CODE_RES, _no_upload)  # published identifiers are not job numbers
 
 
 def test_project_pattern_adds_to_the_shared_list() -> None:

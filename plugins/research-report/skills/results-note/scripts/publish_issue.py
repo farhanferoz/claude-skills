@@ -50,9 +50,10 @@ INTERNAL_CODE_RES: dict[str, re.Pattern[str]] = {
     "absolute path": re.compile(r"(?<![\w./~-])(?:/home/|/mnt/|/scratch/|/projects/|/lus/|~/)"),
     # A decision code such as D519; "3D" and "D-day" are not.
     "decision code": re.compile(r"\bD\d{2,4}\b"),
-    # A Slurm job number: exactly seven digits, not inside a longer number, a
-    # decimal; a comma-grouped figure such as 1,000,000 has no seven-digit run.
-    "job number": re.compile(r"(?<![\d.])\d{7}(?!\d)(?!\.\d)"),
+    # A Slurm job number: exactly seven digits standing alone. Not inside a longer number or a decimal (a comma-grouped
+    # figure such as 1,000,000 has no seven-digit run), and not part of an identifier: after a letter, '/', ':', '=' or '-'
+    # (arXiv:physics/0605197, a URL's ...?id=6615698) or before a letter (a DOI's 0015198X).
+    "job number": re.compile(r"(?<![\w./:=-])\d{7}(?![\w])(?!\.\d)"),
 }
 # Fact: the endpoint GitHub's web editor uses for issue attachments. It is undocumented; the same call worked for
 # PNG figures on 2026-10-09. content_type is the image's MIME type.
