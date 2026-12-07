@@ -101,9 +101,12 @@ and no code access can read start to finish.
   caveat undoes, undefined item ids, unlinked figure references); one fresh reader checks the rest before the
   reviewer sees it; a posting guide covers a shared Notion workspace.
 - **`results-note`** — writes a results note as a GitHub issue or repository note: figures and tables carry the
-  results, prose stays short, maths stays rigorous. Bundles the base authoring standard and `publish_issue.py`,
-  which drops the internal-sources section, refuses internal codes, uploads local images, checks GitHub's own render
-  of the maths, and creates or edits the issue (a dry run first, `--publish` only after the reader's go).
+  results, prose stays short, maths stays rigorous. Bundles the base authoring standard, the shape of a scoping
+  issue, the procedure for a set of notes (one item first, a request ledger checked by `ledger_check.py`, the
+  decisions of pages the reader already accepted), and `publish_issue.py`, which drops the internal-sources section,
+  refuses internal codes, broken maths, two equations in one display, a project's banned terms and references a
+  reader cannot follow, uploads local images, checks GitHub's own render of the maths, writes the reader's copy, and
+  creates or edits the issue (a dry run first, `--publish` only after the reader's go).
 - **`research-report`** — drafts or revises the document against a genre
   contract (no code references, every named object defined inline with its
   formula, load-bearing math derived, evidence shown as tables/figures), then

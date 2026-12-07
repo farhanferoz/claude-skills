@@ -5,18 +5,23 @@ Steps, in order:
 
 1. Drop the note's ``## Internal sources`` section and refuse any internal code left above it.
    Refuse a backslash before punctuation inside maths (``\\,``, ``\\{``), which GitHub's Markdown would eat.
+   Refuse two relations joined in one display (``a = b \\qquad c = d``): each equation gets its own ``$$`` block.
+   Refuse a project's banned terms (``--banned-terms FILE``), naming the word to write instead.
+   Refuse a reference with no link, a link to a site's front page or a personal page, and the word "homepage".
 2. Join hard wraps (``note_check.unwrap``) so GitHub shows each paragraph as one.
 3. Upload every local image link (cached by content hash) and swap in the returned URL; refuse a local link to
    anything but an image.
 4. Render the body with GitHub's Markdown renderer and refuse a code block, italics inside maths, or a ``$$`` left
    unrendered; print the formula counts.
 5. Dry run (default): write ``body.md`` and ``rendered.html``; uploads nothing (images get placeholder URLs).
+   ``--reading-copy FILE``: also write the reader's copy (pandoc HTML, figures embedded, maths as MathML) and refuse
+   it unless every ``$$`` block came out as display maths.
    ``--publish``: upload, then create the issue or replace its body, and with ``--parent`` attach it as a sub-issue.
 
 Usage::
 
     publish_issue.py NOTE.md --repo OWNER/NAME (--issue N | --title TITLE) [--labels a,b] [--parent N]
-                     [--out DIR] [--internal-pattern REGEX ...] [--publish]
+                     [--out DIR] [--internal-pattern REGEX ...] [--banned-terms FILE] [--reading-copy FILE] [--publish]
 """
 
 from __future__ import annotations
@@ -73,9 +78,22 @@ ESCAPED_IN_MATH_RE = re.compile(r"\\[!-/:-@\[-`{-~]")
 DISPLAY_MATH_RE = re.compile(r"\$\$(.+?)\$\$", re.DOTALL)
 INLINE_MATH_RE = re.compile(r"(?<![\\$])\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)")
 # Fact: the classes GitHub's renderer puts on the elements it will typeset as maths.
+# Facts of LaTeX: the spacing commands and words that join two relations in one display, and the relation signs.
+DISPLAY_JOINER_RE = re.compile(r"\\q?quad\b|\\text\{\s*(?:and|or|where)\s*\}")
+RELATION_RE = re.compile(r"(?<![<>!=\\])=(?!=)|\\(?:le|leq|ge|geq|approx|neq|equiv)\b|(?<!\\)[<>]")
+# Facts of Markdown and of the web: a references heading, a list item, and the pages that are never the cited work
+# itself (a site's front page, a person's or a group's page).
+REFERENCES_HEADING_RE = re.compile(r"^(?:#{1,6}\s*\**|\*\*)\s*references\b", re.IGNORECASE)
+HEADING_RE = re.compile(r"^(?:#{1,6}\s|\*\*[^*]+\*\*[.:]?\s*$)")  # a Markdown heading, or a bold label alone on its line
+LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+URL_RE = re.compile(r"https?://([^/\s)>]+)(/[^\s)>]*)?")
+PERSONAL_PAGE_RE = re.compile(r"^/(?:~[^/]+|(?:people|faculty|staff|person|members?|homepage)(?:/[^/.]+)?)/?$", re.IGNORECASE)
+HOMEPAGE_WORD_RE = re.compile(r"\bhome ?page\b", re.IGNORECASE)
 INLINE_MATH_CLASS = "js-inline-math"
 DISPLAY_MATH_CLASS = "js-display-math"
 PLACEHOLDER_URL = "https://example.invalid/uploaded/{name}"
+# Fact: the tag pandoc's --mathml writer opens each display formula with.
+PANDOC_DISPLAY_MATH = '<math display="block"'
 
 
 @dataclass(frozen=True)
@@ -122,14 +140,7 @@ def math_spans(text: str) -> list[tuple[int, int]]:
     Fenced code and code spans are blanked first (offsets kept), then display maths, so ``$`` inside either is not read
     as a formula mark.
     """
-    lines, fenced = [], False
-    for line in text.split("\n"):
-        if line.lstrip().startswith(("```", "~~~")):
-            fenced = not fenced
-            lines.append(" " * len(line))
-        else:
-            lines.append(" " * len(line) if fenced else CODE_SPAN_RE.sub(_blank, line))
-    masked = "\n".join(lines)
+    masked = _masked_code(text)
     display = [(m.start(1), m.end(1)) for m in DISPLAY_MATH_RE.finditer(masked)]
     inline = [(m.start(1), m.end(1)) for m in INLINE_MATH_RE.finditer(DISPLAY_MATH_RE.sub(_blank, masked))]
     return sorted(display + inline)
@@ -153,6 +164,107 @@ def refuse_markdown_escapes_in_maths(text: str) -> None:
             + "\n  ".join(hits)
         )
         raise NoteRefusedError(msg)
+
+
+def _line_of(text: str, offset: int) -> int:
+    return text.count("\n", 0, offset) + 1
+
+
+def refuse_joined_equations(text: str) -> None:
+    """Raise ``NoteRefusedError`` for a display that holds two relations joined by ``\\quad``, ``\\qquad`` or a word.
+
+    A display is cut at each joiner; two or more pieces holding a relation sign mean two equations on one line, which
+    a reader takes as one. A chain ``a = b = c`` has no joiner and passes.
+    """
+    hits = []
+    for match in DISPLAY_MATH_RE.finditer(_masked_code(text)):
+        pieces = DISPLAY_JOINER_RE.split(match.group(1))
+        if sum(bool(RELATION_RE.search(piece)) for piece in pieces) > 1:
+            hits.append(f"line {_line_of(text, match.start())}: {' '.join(match.group(1).split())[:70]!r}")
+    if hits:
+        msg = "two equations in one display; give each its own $$ block (a condition such as k = 1..K goes in the text):\n  " + "\n  ".join(hits)
+        raise NoteRefusedError(msg)
+
+
+@dataclass(frozen=True)
+class BannedTerm:
+    """A project's banned word or phrase and the word to write instead."""
+
+    pattern: re.Pattern[str]
+    replacement: str
+
+
+def load_banned_terms(path: Path) -> list[BannedTerm]:
+    """The terms in ``path``: one ``REGEX => replacement`` per line; blank lines and lines starting with ``#`` are skipped.
+
+    Matching ignores case. Raises ``ValueError`` naming a line without ``=>``.
+    """
+    terms = []
+    for number, line in enumerate(path.read_text().splitlines(), start=1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if "=>" not in line:
+            msg = f"{path}:{number}: write each banned term as 'REGEX => replacement'"
+            raise ValueError(msg)
+        pattern, replacement = (part.strip() for part in line.split("=>", 1))
+        terms.append(BannedTerm(re.compile(pattern, re.IGNORECASE), replacement))
+    return terms
+
+
+def _masked_code(text: str) -> str:
+    """``text`` with fenced code and code spans blanked, offsets kept."""
+    lines, fenced = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            lines.append(" " * len(line))
+        else:
+            lines.append(" " * len(line) if fenced else CODE_SPAN_RE.sub(_blank, line))
+    return "\n".join(lines)
+
+
+def _prose(text: str) -> str:
+    """``text`` with code, maths and link targets blanked, offsets kept: what a reader reads as words."""
+    masked = list(_masked_code(text))
+    for start, end in math_spans(text):
+        masked[start:end] = " " * (end - start)
+    prose = "".join(masked)
+    return re.sub(r"\]\([^)]*\)", _blank, URL_RE.sub(_blank, prose))
+
+
+def refuse_banned_terms(text: str, terms: list[BannedTerm]) -> None:
+    """Raise ``NoteRefusedError`` listing each banned term in the prose of ``text`` (not in code, maths or URLs)."""
+    prose = _prose(text)
+    hits = [
+        f"line {_line_of(text, m.start())}: {m.group(0)!r} -> write {term.replacement!r}"
+        for term in terms
+        for m in term.pattern.finditer(prose)
+    ]
+    if hits:
+        raise NoteRefusedError("banned terms of this project:\n  " + "\n  ".join(sorted(hits, key=lambda h: int(h.split()[1][:-1]))))
+
+
+def refuse_indirect_references(text: str) -> None:
+    """Raise ``NoteRefusedError`` for a reference without a link, a link to a front page or a person's page, and "homepage".
+
+    A reader should reach the cited paper, dataset or page in one click: a reference list item (under a References
+    heading) must hold a link, and no link may point at a site's front page or at a person's or group's page.
+    """
+    hits = []
+    in_references = False
+    for number, line in enumerate(_masked_code(text).split("\n"), start=1):
+        if HEADING_RE.match(line):
+            in_references = bool(REFERENCES_HEADING_RE.match(line))
+        elif in_references and LIST_ITEM_RE.match(line) and not URL_RE.search(line):
+            hits.append(f"line {number}: a reference with no link; link the paper itself (DOI, arXiv or publisher page)")
+        for url in URL_RE.finditer(line):
+            path = url.group(2) or "/"
+            if path == "/" or PERSONAL_PAGE_RE.match(path):
+                hits.append(f"line {number}: {url.group(0)!r} is a front page or a person's page; link the paper, dataset or page itself")
+    prose = _prose(text)
+    hits += [f"line {_line_of(text, m.start())}: 'homepage'; name and link the page itself" for m in HOMEPAGE_WORD_RE.finditer(prose)]
+    if hits:
+        raise NoteRefusedError("links a reader cannot follow to the source:\n  " + "\n  ".join(hits))
 
 
 def internal_patterns(extra: list[str] | None) -> dict[str, re.Pattern[str]]:
@@ -294,15 +406,52 @@ def render_markdown(body: str, repo: str) -> str:
     return subprocess.run(["gh", "api", "markdown", "--input", "-"], input=request, capture_output=True, text=True, check=True).stdout
 
 
-def build_body(note_text: str, base_dir: Path, patterns: dict[str, re.Pattern[str]], uploader: Callable[[Path], str]) -> str:
-    """The issue body: shareable text, no internal codes, hard wraps joined, local images uploaded."""
-    text = shareable_text(note_text)
+def check_text(text: str, patterns: dict[str, re.Pattern[str]], terms: list[BannedTerm]) -> None:
+    """Every refusal that reads the shareable ``text`` itself, before anything is uploaded or rendered."""
     try:
         refuse_internal_codes(text, patterns)
     except ValueError as refusal:
         raise NoteRefusedError(str(refusal)) from refusal
     refuse_markdown_escapes_in_maths(text)
+    refuse_joined_equations(text)
+    refuse_banned_terms(text, terms)
+    refuse_indirect_references(text)
+
+
+def build_body(
+    note_text: str, base_dir: Path, patterns: dict[str, re.Pattern[str]], uploader: Callable[[Path], str], terms: list[BannedTerm] | None = None
+) -> str:
+    """The issue body: shareable text that passes ``check_text``, hard wraps joined, local images uploaded."""
+    text = shareable_text(note_text)
+    check_text(text, patterns, terms or [])
     return rewrite_images(note_check.unwrap(text), base_dir, uploader).rstrip() + "\n"
+
+
+def write_reading_copy(note_text: str, base_dir: Path, out_html: Path) -> int:
+    """Write the reader's copy of the shareable text (pandoc HTML, figures embedded, maths as MathML); return its display count.
+
+    Raises ``NoteRefusedError`` unless every ``$$`` block outside code became display maths (a blank line inside a
+    block, or a command pandoc cannot convert, leaves it as text): the failure of a reading copy sent with its maths
+    broken (seen 2026-12-07).
+    """
+    text = note_check.unwrap(shareable_text(note_text))
+    expected = len(DISPLAY_MATH_RE.findall(_masked_code(text)))
+    title = next((line.lstrip("# ").strip() for line in text.splitlines() if line.startswith("# ")), out_html.stem)
+    command = ["pandoc", "-f", "markdown", "-t", "html5", "--mathml", "--standalone", "--embed-resources", f"--resource-path={base_dir}", "--metadata", f"title={title}"]
+    try:
+        page = subprocess.run(command, input=text, capture_output=True, text=True, check=True).stdout
+    except FileNotFoundError as missing:
+        msg = "pandoc is needed for the reading copy: install it (apt install pandoc) or leave out --reading-copy"
+        raise NoteRefusedError(msg) from missing
+    found = page.count(PANDOC_DISPLAY_MATH)
+    if found != expected:
+        msg = (
+            f"the reading copy shows {found} of {expected} display formulas as maths: put each $$ on its own line with a blank line before and "
+            "after the block and none inside it, and use only TeX commands MathML knows (pandoc names the formula it could not convert)"
+        )
+        raise NoteRefusedError(msg)
+    out_html.write_text(page)
+    return found
 
 
 def post_issue(repo: str, body_file: Path, *, issue: int | None, title: str | None, labels: list[str]) -> dict[str, object]:
@@ -339,6 +488,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--parent", type=int, help="issue number to attach the issue to as a sub-issue")
     parser.add_argument("--out", type=Path, help="folder for body.md and rendered.html (default: a new temporary folder)")
     parser.add_argument("--internal-pattern", action="append", metavar="REGEX", help="an internal-code pattern to refuse; repeatable; added to the shared list")
+    parser.add_argument("--banned-terms", type=Path, help="a project's file of 'REGEX => replacement' lines; each match in the prose is refused")
+    parser.add_argument("--reading-copy", type=Path, help="also write the reader's copy here (pandoc HTML), refused if any display formula is broken")
     parser.add_argument("--upload-cache", type=Path, default=DEFAULT_UPLOAD_CACHE, help="JSON cache of uploads keyed by content hash")
     parser.add_argument("--publish", action="store_true", help="upload, then create or edit the issue (default: dry run)")
     return parser.parse_args(argv)
@@ -363,7 +514,11 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = args.out or Path(tempfile.mkdtemp(prefix="results-note-"))
     out_dir.mkdir(parents=True, exist_ok=True)
     try:
-        body = build_body(note.read_text(), note.parent, patterns, uploader)
+        terms = load_banned_terms(args.banned_terms) if args.banned_terms else []
+        body = build_body(note.read_text(), note.parent, patterns, uploader, terms)
+        if args.reading_copy:
+            shown = write_reading_copy(note.read_text(), note.parent, args.reading_copy)
+            print(f"[publish_issue] reading copy: {args.reading_copy} ({shown} display formulas)")
         (out_dir / "body.md").write_text(body)
         rendered = render_markdown(body, args.repo)
         (out_dir / "rendered.html").write_text(rendered)

@@ -101,3 +101,58 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     assert "Wrapped line." in body
     assert "https://example.invalid/uploaded/a.png" in body
     assert "/home/x" not in body
+
+
+def test_two_equations_in_one_display_refused_and_a_chain_allowed() -> None:
+    with pytest.raises(pi.NoteRefusedError, match="line 3: two equations|two equations"):
+        pi.refuse_joined_equations("# T\n\n$$\n\\hat y = \\sum_k p_k m_k \\qquad \\hat s^2 = \\sum_k p_k v_k\n$$\n")
+    with pytest.raises(pi.NoteRefusedError, match="two equations"):
+        pi.refuse_joined_equations("$$R_K \\ge R_\\infty \\quad J_f = E[(f'/f)^2]$$\n")
+    pi.refuse_joined_equations("$$\nh_1 \\le h_2 \\le h_3 = c \\quad\n$$\n\n$$\nP(y \\le q_k) = F(\\alpha_k - \\eta)\n$$\n")  # one relation chain each
+    pi.refuse_joined_equations("Code `$$a = 1 \\quad b = 2$$` is not maths.\n")
+
+
+def test_banned_terms_refused_in_prose_with_their_replacement(tmp_path: Path) -> None:
+    terms_file = tmp_path / "terms.txt"
+    terms_file.write_text("# project names\ntwo[- ]stage => regression by classification (RBC)\nplain network => feed-forward network (FFN)\n")
+    terms = pi.load_banned_terms(terms_file)
+    with pytest.raises(pi.NoteRefusedError, match=r"line 3: 'Two-stage' -> write 'regression by classification \(RBC\)'"):
+        pi.refuse_banned_terms("# T\n\nTwo-stage beats the plain network.\n", terms)
+    pi.refuse_banned_terms("Config `two_stage_base.yaml`, link [x](https://h.org/two-stage) and $a_{two stage}$.\n", terms)
+    (tmp_path / "bad.txt").write_text("two-stage\n")
+    with pytest.raises(ValueError, match="REGEX => replacement"):
+        pi.load_banned_terms(tmp_path / "bad.txt")
+
+
+@pytest.mark.parametrize(
+    ("text", "fragment"),
+    [
+        ("## References\n\n- Gu S, Kelly B, Xiu D (2020). Empirical asset pricing via machine learning.\n", "line 3: a reference with no link"),
+        ("**References.**\n- Cont R (2001). Empirical properties of asset returns.\n", "line 2: a reference with no link"),
+        ("Data on [the site](https://www.nber.org/).\n", "front page"),
+        ("See [his page](https://dachxiu.chicagobooth.edu/people/dacheng-xiu) for data.\n", "person's page"),
+        ("| Gu, Kelly and Xiu | Dacheng Xiu's homepage |\n", "'homepage'"),
+    ],
+)
+def test_references_must_reach_the_source(text: str, fragment: str) -> None:
+    with pytest.raises(pi.NoteRefusedError, match=fragment):
+        pi.refuse_indirect_references(text)
+
+
+def test_direct_references_allowed() -> None:
+    pi.refuse_indirect_references(
+        "## References\n\n- Gu S et al. (2020). [Empirical asset pricing](https://doi.org/10.1093/rfs/hhaa009).\n"
+        "- [Paper PDF](https://www.math.nyu.edu/~avellane/AvellanedaLeeStatArb20090616.pdf)\n\n## Next\n\n- an item with no link\n"
+    )
+
+
+def test_reading_copy_refused_when_a_display_breaks(tmp_path: Path) -> None:
+    good = "# T\n\nText with `$$` in code.\n\n$$\na = 1\n$$\n\nand $b$.\n"
+    assert pi.write_reading_copy(good, tmp_path, tmp_path / "good.html") == 1
+    assert '<math display="block"' in (tmp_path / "good.html").read_text()
+    broken = "# T\n\n$$\na = 1\n\nb = 2\n$$\n"  # a blank line inside a display ends it
+    with pytest.raises(pi.NoteRefusedError, match="0 of 1 display formulas"):
+        pi.write_reading_copy(broken, tmp_path, tmp_path / "broken.html")
+    assert not (tmp_path / "broken.html").exists()
+    with pytest.raises(pi.NoteRefusedError, match="1 of 2 display formulas"):
+        pi.write_reading_copy("# T\n\n$$\na = 1\n$$\n\n$$\n\\badmacro{x}\n$$\n", tmp_path, tmp_path / "macro.html")
