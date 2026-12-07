@@ -49,7 +49,7 @@ In this order:
    issue N, and `--labels a,b` to label it.
 
 What the script does, in order: drops `## Internal sources`; refuses internal codes (absolute paths, decision codes,
-job numbers; add patterns with `--internal-pattern REGEX`, repeatable, which replaces the default list); joins hard
+job numbers; a project adds its own with `--internal-pattern REGEX`, repeatable); joins hard
 wraps; uploads each local image and swaps in the returned URL (a dry run uploads nothing and shows placeholders);
 renders the body with GitHub's own Markdown renderer and refuses on a code block, on italics inside maths, or on a
 `$$` left unrendered.

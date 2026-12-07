@@ -53,8 +53,6 @@ INTERNAL_CODE_RES: dict[str, re.Pattern[str]] = {
     # A Slurm job number: exactly seven digits, not inside a longer number, a
     # decimal; a comma-grouped figure such as 1,000,000 has no seven-digit run.
     "job number": re.compile(r"(?<![\d.])\d{7}(?!\d)(?!\.\d)"),
-    # A Turing-box job such as "Turing 135".
-    "Turing job": re.compile(r"\bTuring \d{3}(?!\d)"),
 }
 # Fact: the endpoint GitHub's web editor uses for issue attachments. It is undocumented; the same call worked for
 # PNG figures on 2026-10-09. content_type is the image's MIME type.
@@ -103,6 +101,11 @@ def refuse_internal_codes(text: str, patterns: dict[str, re.Pattern[str]] = INTE
     if hits:
         msg = "internal codes in the shareable text; for each, move it under ## Internal sources:\n  " + "\n  ".join(hits)
         raise ValueError(msg)
+
+
+def internal_patterns(extra: list[str] | None) -> dict[str, re.Pattern[str]]:
+    """The shared internal-code patterns plus a project's own (``--internal-pattern``), which add to them."""
+    return {**INTERNAL_CODE_RES, **{f"pattern {p!r}": re.compile(p) for p in extra or []}}
 
 
 def _gh(*args: str) -> str:
@@ -230,8 +233,13 @@ def check_render(rendered: str) -> RenderCounts:
 
 
 def render_markdown(body: str, repo: str) -> str:
-    """GitHub's own rendering of ``body`` (gfm mode, in the context of ``repo``)."""
-    return _gh("api", "markdown", "-f", "mode=gfm", "-f", f"context={repo}", "-f", f"text={body}")
+    """GitHub's own rendering of ``body`` (gfm mode, in the context of ``repo``).
+
+    The request goes on standard input: one command-line argument over 128 KiB is refused by the kernel (measured
+    2026-12-07: 120,000 bytes passed, 140,000 failed with "Argument list too long").
+    """
+    request = json.dumps({"text": body, "mode": "gfm", "context": repo})
+    return subprocess.run(["gh", "api", "markdown", "--input", "-"], input=request, capture_output=True, text=True, check=True).stdout
 
 
 def build_body(note_text: str, base_dir: Path, patterns: dict[str, re.Pattern[str]], uploader: Callable[[Path], str]) -> str:
@@ -277,7 +285,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--labels", default="", help="comma-separated labels; on an existing issue they replace its labels")
     parser.add_argument("--parent", type=int, help="issue number to attach the issue to as a sub-issue")
     parser.add_argument("--out", type=Path, help="folder for body.md and rendered.html (default: a new temporary folder)")
-    parser.add_argument("--internal-pattern", action="append", metavar="REGEX", help="an internal-code pattern to refuse; repeatable; replaces the default list")
+    parser.add_argument("--internal-pattern", action="append", metavar="REGEX", help="an internal-code pattern to refuse; repeatable; added to the shared list")
     parser.add_argument("--upload-cache", type=Path, default=DEFAULT_UPLOAD_CACHE, help="JSON cache of uploads keyed by content hash")
     parser.add_argument("--publish", action="store_true", help="upload, then create or edit the issue (default: dry run)")
     return parser.parse_args(argv)
@@ -287,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run the steps in the module docstring; 1 on a refusal."""
     args = parse_args(argv)
     note = args.note.resolve()
-    patterns = {f"pattern {p!r}": re.compile(p) for p in args.internal_pattern} if args.internal_pattern else INTERNAL_CODE_RES
+    patterns = internal_patterns(args.internal_pattern)
     cache = json.loads(args.upload_cache.read_text()) if args.upload_cache.exists() else {}
     if args.publish:
         repo_id = _gh("api", f"repos/{args.repo}", "--jq", ".id").strip()

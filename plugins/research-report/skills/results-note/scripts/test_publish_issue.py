@@ -3,7 +3,6 @@
 Run: python3 -m pytest plugins/research-report/skills/results-note -q   (under a second)
 """
 
-import re
 import sys
 from pathlib import Path
 
@@ -29,11 +28,12 @@ def test_internal_sources_dropped_and_code_above_refused() -> None:
         pi.build_body("# T\n\nRan as job 1234567.\n\n## Internal sources\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)
 
 
-def test_custom_internal_pattern_replaces_default_list() -> None:
-    patterns = {"ticket": re.compile(r"\bTKT-\d+\b")}
+def test_project_pattern_adds_to_the_shared_list() -> None:
+    patterns = pi.internal_patterns([r"\bTKT-\d+\b"])
     with pytest.raises(pi.NoteRefusedError, match="TKT-12"):
         pi.build_body("See TKT-12.\n", Path("."), patterns, _no_upload)
-    assert "1234567" in pi.build_body("Job 1234567.\n", Path("."), patterns, _no_upload)
+    with pytest.raises(pi.NoteRefusedError, match="job number"):
+        pi.build_body("Job 1234567.\n", Path("."), patterns, _no_upload)
 
 
 def test_local_images_rewritten_through_uploader(tmp_path: Path) -> None:
