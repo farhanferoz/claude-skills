@@ -35,6 +35,7 @@ def test_internal_sources_dropped_and_code_above_refused() -> None:
     [
         ("# T\n\n$$\na = b\\, c\n$$\n", r"line 4: '\\\\,'"),
         ("# T\n\nThe set $\\{x\\}$ here.\n", r"line 3: '\\\\\{'"),
+        ("# T\n\nText\n$$w = -\\,\\eta$$\n", r"line 4: '\\\\,'"),
     ],
 )
 def test_markdown_escapes_in_maths_refused(note: str, fragment: str) -> None:

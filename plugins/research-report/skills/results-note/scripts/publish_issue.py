@@ -68,8 +68,10 @@ CODE_SPAN_RE = re.compile(r"(`[^`]*`)")
 # Fact: CommonMark lets a backslash escape any ASCII punctuation, and GitHub applies that inside $...$ and $$...$$ too
 # (rendered 2026-12-07: \, \{ \} \; \\ \| \! \: all lost their backslash), so such a TeX command changes silently.
 ESCAPED_IN_MATH_RE = re.compile(r"\\[!-/:-@\[-`{-~]")
-INLINE_MATH_RE = re.compile(r"(?<!\$)\$(?!\$)([^$\n]+?)\$(?!\$)")
-DISPLAY_MATH_FENCE = "$$"
+# Facts of GitHub's maths syntax: display maths between $$ marks (on their own lines or not), inline maths between
+# single $ marks on one line; a $ after a backslash is a literal dollar.
+DISPLAY_MATH_RE = re.compile(r"\$\$(.+?)\$\$", re.DOTALL)
+INLINE_MATH_RE = re.compile(r"(?<![\\$])\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)")
 # Fact: the classes GitHub's renderer puts on the elements it will typeset as maths.
 INLINE_MATH_CLASS = "js-inline-math"
 DISPLAY_MATH_CLASS = "js-display-math"
@@ -110,26 +112,40 @@ def refuse_internal_codes(text: str, patterns: dict[str, re.Pattern[str]] = INTE
         raise ValueError(msg)
 
 
+def _blank(match: re.Match[str]) -> str:
+    return re.sub(r"[^\n]", " ", match.group(0))
+
+
+def math_spans(text: str) -> list[tuple[int, int]]:
+    """Start and end offsets in ``text`` of each formula's contents, display and inline, outside code.
+
+    Fenced code and code spans are blanked first (offsets kept), then display maths, so ``$`` inside either is not read
+    as a formula mark.
+    """
+    lines, fenced = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            lines.append(" " * len(line))
+        else:
+            lines.append(" " * len(line) if fenced else CODE_SPAN_RE.sub(_blank, line))
+    masked = "\n".join(lines)
+    display = [(m.start(1), m.end(1)) for m in DISPLAY_MATH_RE.finditer(masked)]
+    inline = [(m.start(1), m.end(1)) for m in INLINE_MATH_RE.finditer(DISPLAY_MATH_RE.sub(_blank, masked))]
+    return sorted(display + inline)
+
+
 def refuse_markdown_escapes_in_maths(text: str) -> None:
     """Raise ``NoteRefusedError`` listing each backslash before ASCII punctuation inside maths in ``text``.
 
     GitHub's Markdown eats that backslash before the maths is typeset, so ``\\,`` prints a comma and ``\\{`` a bare
-    brace. Fenced code and code spans are skipped; line numbers are those of the note.
+    brace. Line numbers are those of the note.
     """
-    hits: list[str] = []
-    fenced = display = False
-    for number, line in enumerate(text.splitlines(), start=1):
-        stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            fenced = not fenced
-            continue
-        if fenced:
-            continue
-        if stripped == DISPLAY_MATH_FENCE:
-            display = not display
-            continue
-        spans = [line] if display else [m.group(1) for part in CODE_SPAN_RE.split(line)[::2] for m in INLINE_MATH_RE.finditer(part)]
-        hits += [f"line {number}: {m.group(0)!r}" for span in spans for m in ESCAPED_IN_MATH_RE.finditer(span)]
+    hits = [
+        f"line {text.count(chr(10), 0, m.start()) + 1}: {m.group(0)!r}"
+        for start, end in math_spans(text)
+        for m in ESCAPED_IN_MATH_RE.finditer(text, start, end)
+    ]
     if hits:
         msg = (
             "GitHub drops the backslash of these inside maths: write \\, \\; \\: as a plain space and drop \\!, write \\{ \\} as "
