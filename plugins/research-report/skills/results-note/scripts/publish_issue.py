@@ -4,6 +4,7 @@
 Steps, in order:
 
 1. Drop the note's ``## Internal sources`` section and refuse any internal code left above it.
+   Refuse a backslash before punctuation inside maths (``\\,``, ``\\{``), which GitHub's Markdown would eat.
 2. Join hard wraps (``note_check.unwrap``) so GitHub shows each paragraph as one.
 3. Upload every local image link (cached by content hash) and swap in the returned URL; refuse a local link to
    anything but an image.
@@ -64,6 +65,11 @@ IMAGE_CONTENT_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "imag
 IMAGE_LINK_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)((?:\s+\"[^\"]*\")?)\)")
 PLAIN_LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 CODE_SPAN_RE = re.compile(r"(`[^`]*`)")
+# Fact: CommonMark lets a backslash escape any ASCII punctuation, and GitHub applies that inside $...$ and $$...$$ too
+# (rendered 2026-12-07: \, \{ \} \; \\ \| \! \: all lost their backslash), so such a TeX command changes silently.
+ESCAPED_IN_MATH_RE = re.compile(r"\\[!-/:-@\[-`{-~]")
+INLINE_MATH_RE = re.compile(r"(?<!\$)\$(?!\$)([^$\n]+?)\$(?!\$)")
+DISPLAY_MATH_FENCE = "$$"
 # Fact: the classes GitHub's renderer puts on the elements it will typeset as maths.
 INLINE_MATH_CLASS = "js-inline-math"
 DISPLAY_MATH_CLASS = "js-display-math"
@@ -102,6 +108,35 @@ def refuse_internal_codes(text: str, patterns: dict[str, re.Pattern[str]] = INTE
     if hits:
         msg = "internal codes in the shareable text; for each, move it under ## Internal sources:\n  " + "\n  ".join(hits)
         raise ValueError(msg)
+
+
+def refuse_markdown_escapes_in_maths(text: str) -> None:
+    """Raise ``NoteRefusedError`` listing each backslash before ASCII punctuation inside maths in ``text``.
+
+    GitHub's Markdown eats that backslash before the maths is typeset, so ``\\,`` prints a comma and ``\\{`` a bare
+    brace. Fenced code and code spans are skipped; line numbers are those of the note.
+    """
+    hits: list[str] = []
+    fenced = display = False
+    for number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if stripped == DISPLAY_MATH_FENCE:
+            display = not display
+            continue
+        spans = [line] if display else [m.group(1) for part in CODE_SPAN_RE.split(line)[::2] for m in INLINE_MATH_RE.finditer(part)]
+        hits += [f"line {number}: {m.group(0)!r}" for span in spans for m in ESCAPED_IN_MATH_RE.finditer(span)]
+    if hits:
+        msg = (
+            "GitHub drops the backslash of these inside maths: write \\, \\; \\: as a plain space and drop \\!, write \\{ \\} as "
+            "\\lbrace \\rbrace and \\| as \\Vert or \\parallel, and give each line of a multi-line display its own $$ block:\n  "
+            + "\n  ".join(hits)
+        )
+        raise NoteRefusedError(msg)
 
 
 def internal_patterns(extra: list[str] | None) -> dict[str, re.Pattern[str]]:
@@ -250,6 +285,7 @@ def build_body(note_text: str, base_dir: Path, patterns: dict[str, re.Pattern[st
         refuse_internal_codes(text, patterns)
     except ValueError as refusal:
         raise NoteRefusedError(str(refusal)) from refusal
+    refuse_markdown_escapes_in_maths(text)
     return rewrite_images(note_check.unwrap(text), base_dir, uploader).rstrip() + "\n"
 
 

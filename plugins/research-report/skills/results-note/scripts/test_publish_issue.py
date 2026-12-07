@@ -30,6 +30,20 @@ def test_internal_sources_dropped_and_code_above_refused() -> None:
     assert "0605197" in pi.build_body(identifiers, Path("."), pi.INTERNAL_CODE_RES, _no_upload)  # published identifiers are not job numbers
 
 
+@pytest.mark.parametrize(
+    ("note", "fragment"),
+    [
+        ("# T\n\n$$\na = b\\, c\n$$\n", r"line 4: '\\\\,'"),
+        ("# T\n\nThe set $\\{x\\}$ here.\n", r"line 3: '\\\\\{'"),
+    ],
+)
+def test_markdown_escapes_in_maths_refused(note: str, fragment: str) -> None:
+    with pytest.raises(pi.NoteRefusedError, match=fragment):
+        pi.build_body(note, Path("."), pi.INTERNAL_CODE_RES, _no_upload)
+    allowed = "Code `$a\\,b$` stays, $\\sum_k x_k$ is maths, and a price is \\$5.\n"
+    assert "\\sum_k" in pi.build_body(allowed, Path("."), pi.INTERNAL_CODE_RES, _no_upload)
+
+
 def test_project_pattern_adds_to_the_shared_list() -> None:
     patterns = pi.internal_patterns([r"\bTKT-\d+\b"])
     with pytest.raises(pi.NoteRefusedError, match="TKT-12"):

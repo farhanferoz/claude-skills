@@ -49,8 +49,8 @@ In this order:
    issue N, and `--labels a,b` to label it.
 
 What the script does, in order: drops `## Internal sources`; refuses internal codes (absolute paths, decision codes,
-job numbers; a project adds its own with `--internal-pattern REGEX`, repeatable); joins hard
-wraps; uploads each local image and swaps in the returned URL (a dry run uploads nothing and shows placeholders);
+job numbers; a project adds its own with `--internal-pattern REGEX`, repeatable); refuses a backslash before
+punctuation inside maths (below); joins hard wraps; uploads each local image and swaps in the returned URL (a dry run uploads nothing and shows placeholders);
 renders the body with GitHub's own Markdown renderer and refuses on a code block, on italics inside maths, or on a
 `$$` left unrendered.
 
@@ -59,6 +59,11 @@ renders the body with GitHub's own Markdown renderer and refuses on a code block
 Display maths is `$$` on its own lines with a blank line before and after; inline maths is `$...$`. Never a
 ` ```math ` fence (a guard refuses it in every `.md`). The render check is the proof, not this rule: the dry run's
 `rendered.html` must show the formulas as math elements.
+
+GitHub applies Markdown's backslash escapes inside maths, so `\,` prints a comma, `\{` a bare brace and `\\` a
+single backslash (seen 2026-12-07). Write a thin space as a plain space, `\{ \}` as `\lbrace \rbrace`, `\|` as
+`\Vert` or `\parallel`, and each line of a multi-line display as its own `$$` block. The script refuses the
+escapes with their line numbers.
 
 ## Files
 
