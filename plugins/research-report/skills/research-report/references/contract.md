@@ -5,7 +5,8 @@ an experiment — is written as a **self-contained book chapter**: a reader with
 to the codebase and no memory of this work can read it start to finish and follow every
 step.
 
-This is the report-specific layer. It sits **on top of** `notes/research/DOC_STANDARD.md`
+This is the report-specific layer. It sits **on top of**
+`../../results-note/references/doc_standard.md`
 (source-first, snapshot integrity, math-as-math, figures, tables) and adds the nine rules
 below. It does not restate the base standard.
 
@@ -67,7 +68,7 @@ formula is not enough.
   and say what each term means.
 
 ### 5. Math is typeset as math
-Inherited from `DOC_STANDARD.md` §4b: formulas in LaTeX math, display math for anything
+Inherited from `../../results-note/references/doc_standard.md` §4b: formulas in LaTeX math, display math for anything
 load-bearing, ASCII LaTeX inside `$...$`, never a formula inside a code span.
 
 ### 6. Cite real sources — only where they earn it
@@ -210,7 +211,7 @@ the hard guards are.
 - A small expression — a single symbol or a short relation — may stay inline.
 - Any **important or long** equation (a definition, a loss, a bound, an SDE, anything
   load-bearing) is set on its **own line as display math**, apart from the prose. When in
-  doubt, display it. (This is the firm reading of DOC_STANDARD §4b.)
+  doubt, display it. (This is the firm reading of §4b of `../../results-note/references/doc_standard.md`.)
 
 ---
 
