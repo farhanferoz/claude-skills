@@ -47,6 +47,7 @@ GLYPH_MIN_FILL = 0.12      # ink share of a glyph's box; thinner shapes are line
 GLYPH_MAX_FILL = 0.9       # fuller shapes are markers or filled patches
 GLYPHS_PER_LINE = 3        # a text line needs this many glyphs on one baseline
 MIXED_LINE_RATIO = 1.25    # tallest over shortest glyph of a line holding capitals or ascenders and x-height letters
+PUNCTUATION_SHARE = 0.5    # glyphs under this share of a line's tallest are punctuation (x-height/cap 0.75)
 
 
 class Kind(StrEnum):
@@ -291,10 +292,23 @@ def smallest_text_px(image_path: str) -> float | None:
                 break
         else:
             lines.append([g])
-    # Glyphs on one baseline (descenders are excluded by the shared bottom edge). In a line holding both
-    # lowercase letters and capitals, digits or ascenders, the tallest glyph is the cap height and the shortest the
-    # x-height; those mixed lines tell which heights in this image are cap heights and which x-heights.
-    spans = [[x[3] for x in line] for line in lines if len(line) >= GLYPHS_PER_LINE]
+    return line_ems([[x[3] for x in line] for line in lines if len(line) >= GLYPHS_PER_LINE])
+
+
+def line_ems(lines: list[list[int]]) -> float | None:
+    """The smallest em (px) of text lines given as their glyphs' heights on one baseline, or None if none.
+
+    In a line holding both lowercase letters and capitals, digits or ascenders, the tallest glyph is the cap height
+    and the shortest the x-height; those mixed lines tell which heights in this image are cap heights and which
+    x-heights. Glyphs under PUNCTUATION_SHARE of a line's tallest (a colon's dot, a comma, a hyphen) are left out:
+    they are neither, and one of them made a line of x-height letters read as mixed, its letters as a cap height,
+    and every lowercase-only word of that size as capitals (8 Dec 2026: 11 pt figure text measured as 8.2 pt).
+    """
+    spans = []
+    for h in lines:
+        letters = [x for x in h if x >= PUNCTUATION_SHARE * max(h)]
+        if len(letters) >= GLYPHS_PER_LINE:
+            spans.append(letters)
     mixed = [h for h in spans if max(h) >= MIXED_LINE_RATIO * min(h)]
     caps = {max(h) for h in mixed}
     x_heights = {min(h) for h in mixed}
