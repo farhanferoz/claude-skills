@@ -37,6 +37,8 @@ run 2 "six failures inside one retry loop's output: reminder at once" s2 PostToo
 run 0 "a single failure counts once, not twice (ERROR line + Code line)" s3 PostToolUse "$(az_cap ddd r4)"
 run 2 "the repeat arrives as a failed call (PostToolUseFailure error text)" s3 PostToolUseFailure "" "Exit code 1
 $(az_cap eee r5)"
+run 0 "two calls in ONE command with the same client error count once (2026-12-08 NoRegion)" s13 PostToolUse "aws: [ERROR]: An error occurred (NoRegion): You must specify a region.
+aws: [ERROR]: An error occurred (NoRegion): You must specify a region."
 run 0 "one AWS error: quiet" s4 PostToolUse "$AWS_ERR"
 run 2 "AWS error repeated: reminder" s4 PostToolUse "$AWS_ERR"
 run 0 "two different codes once each: quiet" s5 PostToolUse "$(az_cap f r6)
@@ -52,8 +54,8 @@ REPEAT_ERROR_THRESHOLD=3 run 0 "threshold is a setting: 2 of 3 is quiet" s9 Post
 run 0 "a local Python traceback repeated is NOT counted (debugging, not an outside error)" s10 PostToolUse "$(printf 'Traceback (most recent call last):\n  File "x.py", line 1\nKeyError: 1\n'; printf 'Traceback (most recent call last):\n  File "x.py", line 1\nKeyError: 1\n')"
 run 0 "a local server's HTTP 500 twice is NOT counted" s12 PostToolUse "HTTP/1.1 500 Internal Server Error
 HTTP/1.1 500 Internal Server Error"
-run 2 "a repeated JSON error body" s11 PostToolUse '{"error": {"code": "InvalidAuthenticationTokenTenant", "message": "x"}}
-{"error": {"code": "InvalidAuthenticationTokenTenant", "message": "y"}}'
+run 0 "a JSON error body once" s11 PostToolUse '{"error": {"code": "InvalidAuthenticationTokenTenant", "message": "x"}}'
+run 2 "the JSON error body again in a later call" s11 PostToolUse '{"error": {"code": "InvalidAuthenticationTokenTenant", "message": "y"}}'
 
 grep -q '"decision":"allow"' "$WORK/repeat_error_guard.log" && ok "allow decisions are logged" || bad "no allow line in the log"
 grep -q '"decision":"reset"' "$WORK/repeat_error_guard.log" && ok "resets are logged" || bad "no reset line in the log"

@@ -13,7 +13,8 @@ every further output that shows it gets the reminder. A WebSearch or WebFetch ca
 session's codes.
 
 Settings (environment, defaults = the values in force): REPEAT_ERROR_THRESHOLD (2),
-REPEAT_ERROR_STATE_DIR (<config dir>/state/repeat_error), REPEAT_ERROR_KEEP_HOURS (48).
+REPEAT_ERROR_LOOP_MIN (3: copies inside one output that count as a retry loop), REPEAT_ERROR_STATE_DIR
+(<config dir>/state/repeat_error), REPEAT_ERROR_KEEP_HOURS (48).
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ SUGGESTION = re.compile(r"\b((?:Try|Consider|Use|Please use|Retry with|Switch to
 @dataclass(frozen=True)
 class Settings:
     threshold: int
+    loop_min: int
     state_dir: Path
     keep_hours: float
 
@@ -48,6 +50,7 @@ class Settings:
         config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
         return Settings(
             threshold=int(os.environ.get("REPEAT_ERROR_THRESHOLD", "2")),
+            loop_min=int(os.environ.get("REPEAT_ERROR_LOOP_MIN", "3")),
             state_dir=Path(os.environ.get("REPEAT_ERROR_STATE_DIR") or config / "state" / "repeat_error"),
             keep_hours=float(os.environ.get("REPEAT_ERROR_KEEP_HOURS", "48")),
         )
@@ -111,7 +114,9 @@ class Tracker:
             return []
         counts = self._load()
         for sig, n in found.items():
-            counts[sig] = counts.get(sig, 0) + n
+            # Within ONE call, fewer than loop_min copies are one failure seen once (two commands in a
+            # line missing the same setting, 2026-12-08), not a retry loop.
+            counts[sig] = counts.get(sig, 0) + (n if n >= self.settings.loop_min else 1)
         self._save(counts)
         due = [s for s in found if counts[s] >= self.settings.threshold]
         return sorted(due, key=lambda s: -counts[s])
