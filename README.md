@@ -291,8 +291,10 @@ Procedures for research work, each written from a real failure: **`explainer-pag
 teaches how a model or method works, section by section: objectives agreed first, one section at a time, each
 figure and sentence checked against what it names), **`figure-workflow`** (from agreeing a figure's
 message to rendered, checked output), **`methodology-review`** (reviewing a research programme's set-up and rigour),
-**`training-change-checks`** (minutes of checks before hours of training after a change to how a model trains), and
-**`ground-before-summarizing`** (resolve claims against source notes, with
+**`training-change-checks`** (minutes of checks before hours of training after a change to how a model trains),
+**`literature-screen`** (a literature screen run as a small systematic review: protocol first, candidates from
+Semantic Scholar or OpenAlex with snowballing, abstracts only to drop, verdicts only from full-text quotes that a
+script finds in the papers), and **`ground-before-summarizing`** (resolve claims against source notes, with
 [corpus-search](https://github.com/farhanferoz/corpus-search), before writing a summary).
 
 ```
