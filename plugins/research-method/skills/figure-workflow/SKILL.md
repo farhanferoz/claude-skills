@@ -93,6 +93,11 @@ and what did).
 
 ## 4. Files and hand-over
 
+- **A mechanical audit runs before any figure is written**, where the project's figure library has one (e.g. a
+  `save()` that refuses overlapping text, two lines of one colour in one panel, text past a slide's edge). A
+  refusal is fixed, never bypassed. Then check the rendered figure against section 2 item by item, not by
+  impression (owner 2026-12-08, after three such defects reached one deck in an evening: "Do you actually look
+  at the figure?").
 - `figures/` (with `final/` for approved ones) separate from `artefacts/`; content names, dated.
 - Render and look at every view before handing over: open the PNG; for HTML take a headless
   screenshot of each state (headline, full, each setup).
