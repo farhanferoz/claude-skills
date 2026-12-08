@@ -20,6 +20,16 @@ checks every default-branch candidate the worktree could start from
 the call is refused with the command that makes a worktree from the current
 branch. Every decision, allows included, is appended to
 ``agent_worktree_base_guard.log`` in the Claude config directory (last 500 lines).
+
+Claude Code's ``worktree.baseRef`` setting (``"head"``: branch from the current
+local HEAD; default ``"fresh"``: from the remote default branch) removes the
+stale base at its source, so the call passes whenever the effective value is
+``"head"`` (read from the config directory's settings.json, then the repository's
+.claude/settings.json and .claude/settings.local.json, later files winning).
+Since 2026-12-08 it is set for every cage, so isolation is the normal route.
+The refusal names ``<repo>/.claude/worktrees/<task>``: that folder is never
+synced, while the sibling path this message used to suggest put every worker
+checkout through Syncthing (~28,000 deletions a day, worktree_location_guard.sh).
 """
 
 from __future__ import annotations
@@ -60,6 +70,20 @@ def _log(line: str) -> None:
         pass
 
 
+def _base_ref(top: str) -> str | None:
+    """The effective ``worktree.baseRef``: user settings, then project, then local."""
+    root = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    value = None
+    for path in (Path(root) / "settings.json", Path(top) / ".claude" / "settings.json",
+                 Path(top) / ".claude" / "settings.local.json"):
+        try:
+            ref = (json.loads(path.read_text()).get("worktree") or {}).get("baseRef")
+        except (OSError, ValueError, AttributeError):
+            continue
+        value = ref if ref is not None else value
+    return value
+
+
 def _bases(top: str) -> list[str]:
     """The default-branch candidates that exist in this repository."""
     found: list[str] = []
@@ -87,6 +111,9 @@ def main() -> int:
         _log(f"PASS not a git repository ({cwd}): {name}")
         return 0
     branch = _git(top, "rev-parse", "--abbrev-ref", "HEAD") or "HEAD"
+    if _base_ref(top) == "head":
+        _log(f"PASS {top} {branch}: worktree.baseRef=head starts the worktree from HEAD: {name}")
+        return 0
     behind = []
     for base in _bases(top):
         count = _git(top, "rev-list", "--count", f"{base}..HEAD")
@@ -97,14 +124,14 @@ def main() -> int:
         return 0
     worst_base, worst = max(behind, key=lambda item: item[1])
     _log(f"BLOCK {top} {branch}: {worst_base} lacks {worst} commits: {name}")
-    repo = Path(top).name
     sys.stderr.write(
         f"Blocked: worktree isolation starts the worker from {worst_base}, which lacks "
         f"{worst} commit(s) of {branch}.\n"
         "Measured 2026-11-21: a worker built on origin/main 110 commits behind its branch; "
         "its tests passed on stale code and the change conflicted on the real branch.\n"
-        "DO INSTEAD: make the worktree from the current branch and give the worker its path:\n"
-        f"  git -C {top} worktree add -b <task-branch> {Path(top).parent}/{repo}-<task> {branch}\n"
+        "DO INSTEAD, either set worktree.baseRef to \"head\" in settings.json (isolation then starts "
+        "from HEAD), or make the worktree from the current branch and give the worker its path:\n"
+        f"  git -C {top} worktree add -b <task-branch> {top}/.claude/worktrees/<task> {branch}\n"
         "then dispatch WITHOUT isolation, with a first step in the brief:\n"
         f"  git merge-base --is-ancestor $(git -C {top} rev-parse HEAD) HEAD || stop and report\n"
         "If this block is wrong for this repository, say so and ask.\n"

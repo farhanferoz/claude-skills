@@ -24,6 +24,14 @@ check() {  # name, expected exit, payload
 }
 check "branch ahead of origin/main, worktree isolation -> block" 2 "$(payload "$T/repo" '"isolation": "worktree"')"
 check "branch ahead, no isolation -> allow" 0 "$(payload "$T/repo" '"subagent_type": "task-worker"')"
+refusal="$(payload "$T/repo" '"isolation": "worktree"' | python3 "$GUARD" 2>&1)"
+grep -qF "$T/repo/.claude/worktrees/<task>" <<<"$refusal" \
+  && echo "ok   refusal names <repo>/.claude/worktrees" || { echo "FAIL refusal lacks <repo>/.claude/worktrees"; fail=1; }
+printf '{"worktree": {"baseRef": "head"}}' > "$CLAUDE_CONFIG_DIR/settings.json"
+check "branch ahead, worktree.baseRef=head in user settings -> allow" 0 "$(payload "$T/repo" '"isolation": "worktree"')"
+mkdir -p "$T/repo/.claude"; printf '{"worktree": {"baseRef": "fresh"}}' > "$T/repo/.claude/settings.local.json"
+check "project-local baseRef=fresh overrides user head -> block" 2 "$(payload "$T/repo" '"isolation": "worktree"')"
+rm -f "$CLAUDE_CONFIG_DIR/settings.json" "$T/repo/.claude/settings.local.json"
 git -C "$T/repo" checkout -q main
 check "on main level with origin/main, worktree isolation -> allow" 0 "$(payload "$T/repo" '"isolation": "worktree"')"
 check "not a git repository -> allow" 0 "$(payload "$T" '"isolation": "worktree"')"
@@ -31,7 +39,7 @@ REAL="${WORKTREE_GUARD_REAL_REPO:-}"  # optional: a real repository where the co
 if [ -d "$REAL/.git" ] && [ "$(git -C "$REAL" rev-list --count origin/main..HEAD 2>/dev/null || echo 0)" -gt 0 ]; then
   check "the real repository (where the complaint came from) -> block" 2 "$(payload "$REAL" '"isolation": "worktree"')"
 fi
-for want in BLOCK "PASS no worktree isolation" "PASS $T/repo main" "PASS not a git repository"; do
+for want in BLOCK "worktree.baseRef=head" "PASS no worktree isolation" "PASS $T/repo main" "PASS not a git repository"; do
   grep -q "$want" "$CLAUDE_CONFIG_DIR/agent_worktree_base_guard.log" \
     && echo "ok   log has '$want'" || { echo "FAIL log lacks '$want'"; fail=1; }
 done
