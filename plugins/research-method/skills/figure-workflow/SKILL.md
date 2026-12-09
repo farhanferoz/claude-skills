@@ -16,6 +16,25 @@ Every rule below exists because the owner had to ask for it. Sources, with quote
 the owner's two lessons notes of 2026-09-29 and 2026-10-19, kept in a private research repository (what did not work,
 and what did).
 
+## 0. The contract and the cold read (owner 2026-12-09, after two days of figures sent back)
+
+"This has to stop ... We need to fix the process once and for all." Every round of 8-9 Dec had one cause: the
+figure was designed at drawing time and judged by its drawer. So a figure reaches the owner only through these
+three steps, in order, owner present or away:
+
+1. **Look up before designing.** Search the brief, DECISIONS, the plan and earlier notes or GitHub notes for this
+   figure's agreed message and design (`grep -rn` the figure's subject). An agreed design is reused, not
+   re-invented; an agreed figure list is carried into the deck, so no rebuild drops one silently (9 Dec: the
+   latent-versus-ambient figure was redrawn twice in a new design while the brief named the GitHub note's).
+2. **Write the contract before drawing:** one-sentence message, taken from the recorded result (the ruling or
+   measured number, never the drawing), and its source (ruling, owner's quoted words, brief item). If the owner
+   asks for the best case only, the contract says which windows or systems qualify and why, from the data.
+3. **Cold read before showing.** An independent reader (a fresh agent; never the drawer) opens only the image,
+   writes its take-away and every confusion, then compares with the contract and the CSV, and ends
+   `VERDICT <file>: PASS|FAIL sha256=<image hash>`. A FAIL is fixed and read again; the owner sees only PASS.
+   In autocast the deck builder enforces this (`autocast.figures.deck`: `contracts:` in the deck spec; it refuses
+   a figure without a contract, without a PASS read of its current bytes, or a contracted figure left off).
+
 ## 1. Before drawing
 
 1. **Inventory.** If the figure compares models or arms, first give a table: name, one-sentence
