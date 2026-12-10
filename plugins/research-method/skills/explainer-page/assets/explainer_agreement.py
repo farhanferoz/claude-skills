@@ -253,6 +253,19 @@ def _tables(text: str) -> dict[str, list[list[str]]]:
     return out
 
 
+def _rows_under(text: str, heading: str) -> list[list[str]]:
+    """The pipe rows under the `#` heading `heading` whose first cell is `heading`, with or without a header row above them."""
+    rows, under = [], False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            under = line.lstrip("# ").strip().lower() == heading
+        elif under and line.lstrip().startswith("|"):
+            cells = [c.replace("\\|", "|").strip() for c in _CELL.split(line.strip().strip("|"))]
+            if cells[0].lower() == heading:
+                rows.append(cells)
+    return rows
+
+
 #: The row of the "Standard" table that names the page the written page is held to (a format fact).
 STANDARD = "standard"
 
@@ -266,7 +279,7 @@ def standard_page(agreement: Path) -> tuple[Path, str]:
     if not agreement.exists():
         msg = f"{agreement} does not exist: list the owner's objectives there before drawing (explainer-page step 0)"
         raise AgreementError(msg)
-    rows = [r for r in _tables(agreement.read_text()).get(STANDARD, []) if r and r[0].strip().lower() == STANDARD]
+    rows = _rows_under(agreement.read_text(), STANDARD)
     remedy = "record the page the owner named as the standard, with their words, as a row `| standard | <page> | \"<their words>\" | <time> |` under '## Standard'"
     if not rows or len(rows[0]) < 3 or not rows[0][1].strip():  # noqa: PLR2004 - what, page, owner's words
         msg = f"{agreement} names no standard page for the written page: {remedy}"

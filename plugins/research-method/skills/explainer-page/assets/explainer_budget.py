@@ -155,8 +155,10 @@ _NEVER_SHOWN = frozenset({"script", "style", "template", "noscript"})
 _DRAWING = frozenset({"path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "image", "use"})
 _TITLES = frozenset({"h1", "h6"})
 _CELLS = frozenset({"td", "th", "caption"})
-#: KaTeX writes each formula twice: as MathML and as these glyph spans, which are maths, not prose (a format fact).
-_MATHS_GLYPHS = "katex-html"
+#: KaTeX writes each formula as MathML and as aria-hidden glyph spans, all maths, not prose; a katex-display is display maths
+#: (a format fact: KaTeX's class names).
+_MATHS_CLASSES = frozenset({"katex", "katex-html", "katex-mathml", "katex-display"})
+_MATHS_DISPLAY = "katex-display"
 #: Plotly layout keys that hold controls and defaults, not text a reader sees with nothing moved (a format fact).
 _PLOT_CONTROLS = frozenset({"updatemenus", "sliders", "template"})
 #: How a figure is drawn by a Plotly page: Plotly.newPlot("<div id>", data, layout, ...) (a format fact).
@@ -400,12 +402,14 @@ class _PageReader(HTMLParser):
             return
         entry = _Open(tag, a.get("data-slot"))
         self._stack.append(entry)
-        glyphs = _MATHS_GLYPHS in (a.get("class") or "").split()
-        if tag == "math" or glyphs or self._math_depth:
-            if tag == "math" or glyphs:
+        classes = (a.get("class") or "").split()
+        maths = tag == "math" or a.get("aria-hidden") == "true" or not _MATHS_CLASSES.isdisjoint(classes)
+        if maths or self._math_depth:
+            if maths:
                 entry.role = _Role.MATH
                 if not self._math_depth:
-                    self._math_block, self._math_text = tag == "math" and (a.get("display") or "").lower() == "block", False
+                    block = tag == "math" and (a.get("display") or "").lower() == "block"
+                    self._math_block, self._math_text = block or _MATHS_DISPLAY in classes, False
                 self._math_depth += 1
         elif self._mode is not None:
             self._start_inside(entry, a)

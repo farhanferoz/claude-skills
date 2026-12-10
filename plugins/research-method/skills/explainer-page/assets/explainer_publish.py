@@ -13,11 +13,11 @@ or the line `no points`. An [open] point needs another read. A [small] one (the 
 `=>`; the author then adds `fixed as: <fingerprint>`, the version after those fixes. The check cannot tell whether a
 report is honest or a fix is small, so `publish` prints both.
 
-    python explainer_publish.py DRAFT_DIR SERVED_DIR REPORT
+    python explainer_publish.py DRAFT_DIR SERVED_DIR REPORT AGREEMENT
 
-The written page is checked again here (10 Dec 2026): the builder writes `standard.txt` into the draft, one line, the path
-of the page the owner named as the standard, and `publish` refuses a draft without it or whose index.html breaks
-`explainer_budget.check_written` against that page.
+The written page is checked again here (10 Dec 2026): `publish` reads the page the owner named as the standard from the
+agreement file (`explainer_agreement.standard_page`, never from a file the builder writes) and refuses when the agreement
+names none or the draft's index.html breaks `explainer_budget.check_written` against it.
 """
 
 from __future__ import annotations
@@ -28,10 +28,9 @@ import shutil
 import sys
 from pathlib import Path
 
+from explainer_agreement import AgreementError, standard_page
 from explainer_budget import BudgetError, Standard, check_written
 
-#: The file in a draft that names the standard page its written text is held to (a format fact).
-STANDARD_FILE = "standard.txt"
 #: The file that marks a folder as the one the owner views (a format fact).
 MARKER = ".published"
 _POINT = re.compile(r"^- \[(\w+)\] (.+)$", re.M)
@@ -66,22 +65,19 @@ def report_problems(text: str, page: str) -> list[str]:
     return out + [f"the owner's words are not quoted: {p}" for s, p in points if s == "owner" and not re.search(r'"[^"]+"', p)]
 
 
-def written_problem(draft: Path) -> str | None:
-    """Why the draft's written page may not be published: no standard named, or the text breaks the standard; None when it holds."""
-    named = draft / STANDARD_FILE
-    if not named.exists() or not named.read_text().strip():
-        return (f"{named} is missing or empty: the builder writes the path of the page the owner named as the standard there "
-                "(recorded in the agreement file with their words), and the written page is held to it")
+def written_problem(draft: Path, agreement: Path) -> str | None:
+    """Why the draft's written page may not be published: the agreement names no standard, or the text breaks it; None when it holds."""
     try:
-        check_written((draft / "index.html").read_text(), Standard.from_page(Path(named.read_text().strip())))
-    except BudgetError as e:
+        page, _ = standard_page(agreement)
+        check_written((draft / "index.html").read_text(), Standard.from_page(page))
+    except (AgreementError, BudgetError) as e:
         return str(e)
     return None
 
 
-def publish(draft: Path, served: Path, report: Path) -> None:
+def publish(draft: Path, served: Path, report: Path, agreement: Path) -> None:
     """Copy the read draft over the folder the owner views, once its written page holds the standard and a reader's report clears it."""
-    if problem := written_problem(draft):
+    if problem := written_problem(draft, agreement):
         raise PublishError(f"{draft} may not be published:\n  {problem}")
     text = report.read_text() if report.exists() else ""
     problems = report_problems(text, fingerprint(draft))
@@ -93,6 +89,6 @@ def publish(draft: Path, served: Path, report: Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:  # noqa: PLR2004 - the command's three arguments
+    if len(sys.argv) != 5:  # noqa: PLR2004 - the command's four arguments
         raise SystemExit(__doc__)
     publish(*(Path(a) for a in sys.argv[1:]))

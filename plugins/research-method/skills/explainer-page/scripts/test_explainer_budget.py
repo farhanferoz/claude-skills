@@ -144,3 +144,12 @@ def test_plot_text_is_read_from_the_figure_json_and_hover_text_is_not(standard: 
     with pytest.raises(BudgetError, match="figure text of 41 words"):
         check_written(html_page(call), standard)
     assert "fig text" in written_table([section], standard)
+
+
+def test_katex_glyph_text_and_aria_hidden_text_are_maths_and_a_katex_display_is_display_maths() -> None:
+    glyphs = f'<span class="katex-html">{words(30)}<svg><path d="M0 0"/></svg></span>'
+    inline = f'<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span>{glyphs}</span>'
+    display = f'<span class="katex-display"><span class="katex"><span class="katex-mathml"><math display="block"><mi>y</mi></math></span>{glyphs}</span></span>'
+    body = f'<p data-slot="step">{words(4)} {inline} {words(4)}</p>{display}<p data-slot="step">{words(2)}</p><p aria-hidden="true">{words(9)}</p>'
+    [section] = measure_page(html_page(body))
+    assert (section.runs, section.equations, section.figures) == ([8, 2], 1, 0)  # the glyphs are no words and no drawing; inline maths does not break

@@ -135,6 +135,8 @@ def test_the_standard_page_is_read_with_the_owners_words_and_refused_when_not_re
     path = tmp_path / "objectives.md"
     path.write_text(OBJECTIVES + AGREED + STANDARD + '| standard | pages/arfc.html | "a pretty good one" | 2026-12-10 18:56 |\n')
     assert standard_page(path) == (tmp_path / "pages/arfc.html", '"a pretty good one"')
+    path.write_text("## Standard\n\n| standard | pages/arfc.html | \"good\" | 2026-12-10 18:56 |\n")  # a table without its header row is read too
+    assert standard_page(path)[1] == '"good"'
     for text in (OBJECTIVES + AGREED, OBJECTIVES + STANDARD, OBJECTIVES + STANDARD + "| standard | pages/arfc.html | fine | 2026-12-10 18:56 |\n"):
         path.write_text(text)
         with pytest.raises(AgreementError, match="record the page the owner named as the standard, with their words"):

@@ -127,13 +127,18 @@ The written page is checked, not only the slot objects the builder fills: the sl
 text or plot text, and a check that reads only them passed sections of 478 to 968 words (10 Dec 2026). There are no typed
 word limits, and no section-total bar either (the owner: "don't replace those with hard-coded values. They don't work as
 well. Every demo is different."). Every threshold is measured from the standard: the page the owner named as the
-standard of density, recorded in the agreement file under `## Standard` with their quoted words
+standard of density, recorded in the agreement file under `## Standard` with their quoted words (10 Dec 2026, verbatim:
+"We do not have text wall. But we use text when explanation is required. The demo we did for ARFC, that autocast private
+did for ARFC, is a pretty good one. The demo that we did for classification by regression or regression by classification
+is a pretty good one. But I think we can do much better.": the check limits density, runs and slots, never the amount of
+explanation a section carries)
 (`explainer_agreement.standard_page`; the build and the publish refuse when it is absent). A page may have more
 sections, symbols and figures; what it may not be is denser than the standard.
 
 `assets/explainer_budget.py` holds `measure_page(html)`, `Standard.from_page(path)`, `check_written(html, standard)` and
 `written_table(sections, standard)`. The check reads the rendered HTML, what a reader sees with nothing moved, hovered or
-unfolded: it leaves out folds (`<details>`), hidden elements, scripts and maths, and counts prose, table cells and plot
+unfolded: it leaves out folds (`<details>`), hidden elements, scripts and maths (MathML, KaTeX's `katex` spans and
+anything `aria-hidden`; a `katex-display` is a display equation), and counts prose, table cells and plot
 text (titles, annotations, legend names from the Plotly JSON, svg text). It refuses, naming the section and the
 block's first words:
 
@@ -151,8 +156,9 @@ block's first words:
 Section totals are printed by `written_table` at every build (prose, table, plot text and folded words, longest run, blocks
 over the paragraph) and never refused. The remedy is the same each time: cut the block to its claim; move numbers to hover
 or the section's Numbers and provenance fold; split a wall only where a figure, table or equation shows the next step. The
-builder writes the standard page's path into `standard.txt` of the draft, and `explainer_publish.publish` re-runs the
-check on the draft's `index.html` against it, so a draft without it, or that fails it, is not published.
+`explainer_publish.publish(draft, served, report, agreement)` reads the standard from the agreement file (never from a
+file the builder writes) and re-runs the check on the draft's `index.html` against it, so a draft whose agreement names
+no standard, or that fails the check, is not published.
 
 The older slot objects (`Budget.from_reference`, `Section`, `check_page`, `word_table`) stay for builders that fill
 slots from strings; `Budget` measures a Markdown or pandoc-readable reference with `density.lua` (research-report plugin,
