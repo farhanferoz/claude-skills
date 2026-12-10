@@ -15,6 +15,14 @@ report is honest or a fix is small, so `publish` prints both.
 
     python explainer_publish.py DRAFT_DIR SERVED_DIR REPORT AGREEMENT
 
+Besides the points, the report carries, for every `<h2 id>` of the draft, a `read <id>:` line, a `glance <id>:` line (the
+section's step of the story, written from its opening-view crop alone) and an `answer <id> <n>:` line, and one
+`fix <n>: yes|no|outside <section>, <place>` line for every item of the fix list beside the agreement file. A `no`, a
+`partly`, a missing line or an `outside` naming a section of this draft is refused (10 Dec 2026).
+
+A draft carries one banner element (`draft_banner`), which `publish` strips from the served copy, and every section of it
+has the owner's acceptance or a clearing review in their absence in the agreement file.
+
 The written page is checked again here (10 Dec 2026): `publish` reads the page the owner named as the standard from the
 agreement file (`explainer_agreement.standard_page`, never from a file the builder writes) and refuses when the agreement
 names none or the draft's index.html breaks `explainer_budget.check_written` against it.
@@ -23,18 +31,30 @@ names none or the draft's index.html breaks `explainer_budget.check_written` aga
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import shutil
 import sys
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 
-from explainer_agreement import AgreementError, standard_page
-from explainer_budget import BudgetError, Standard, check_written
+from explainer_agreement import Agreement, AgreementError, standard_page
+from explainer_budget import BANNER_ID, BudgetError, Standard, check_written
 
 #: The file that marks a folder as the one the owner views (a format fact).
 MARKER = ".published"
 _POINT = re.compile(r"^- \[(\w+)\] (.+)$", re.M)
 STATES = {"open", "small", "fixed", "owner"}
+#: A reader's answer to one fix-list item: `fix <n>: yes|no|partly|outside <section>, <place>` (a format fact).
+_FIX = re.compile(r"^fix (\d+): *(\w+)[ \t]*([^,\n]*)", re.M | re.I)
+#: A fix list's items are its table rows that start with the item's number (a format fact).
+_FIX_ITEM = re.compile(r"^\|\s*(\d+)\s*\|", re.M)
+#: The first line of a draft's banner (a format fact: the words are the rule's, the owner's lines follow it).
+DRAFT_BANNER = "Draft, not cleared by a reader"
+#: The banner as `draft_banner` writes it: one paragraph of text and line breaks, so it can be found and cut out whole (a format fact).
+_BANNER = re.compile(rf'<p id="{BANNER_ID}"[^>]*>(?:[^<]|<br\s*/?>)*</p>\s*')
 
 
 class PublishError(ValueError):
@@ -52,8 +72,73 @@ def check_draft(out: Path) -> None:
         raise PublishError(f"{out} is the folder the owner views: build into a draft folder, have it read, then publish it")
 
 
-def report_problems(text: str, page: str) -> list[str]:
-    """Why a reader's report does not clear the page with fingerprint `page`."""
+def draft_banner(not_accepted: Sequence[str] = ()) -> str:
+    """The draft's one banner element: "Draft, not cleared by a reader", then each line of `not_accepted` (the agreement's NOT ACCEPTED lines)."""
+    return f'<p id="{BANNER_ID}">' + "<br>".join(html.escape(line) for line in (DRAFT_BANNER, *not_accepted)) + "</p>"
+
+
+def banner_problem(page_html: str) -> str | None:
+    """Why the draft's banner is wrong: it must carry exactly one, written by `draft_banner`; None when it does."""
+    if len(_BANNER.findall(page_html)) == 1 and page_html.count(f'id="{BANNER_ID}"') == 1:
+        return None
+    return f"the page must carry exactly one banner element, written by draft_banner() (id {BANNER_ID}), so a draft is never read as cleared"
+
+
+class _SectionIds(HTMLParser):
+    """The `id` of every <h2> of a page, None where it has none."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: list[str | None] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "h2":
+            self.ids.append(dict(attrs).get("id"))
+
+
+def section_ids(page_html: str) -> list[str | None]:
+    """The `id` of each <h2> section of the page, None for one without."""
+    reader = _SectionIds()
+    reader.feed(page_html)
+    return reader.ids
+
+
+def fix_numbers(agreement: Path) -> list[str]:
+    """The item numbers of the fix list beside the agreement file (`*fix_list.md`); refuses when there is no such file."""
+    lists = sorted(agreement.parent.glob("*fix_list.md"))
+    if not lists:
+        msg = f"no fix list (*fix_list.md) beside {agreement}: open one (explainer-page step 0) so every item the owner raised can be checked"
+        raise PublishError(msg)
+    return sorted({n for f in lists for n in _FIX_ITEM.findall(f.read_text())}, key=int)
+
+
+def _fix_problems(text: str, ids: Sequence[str], numbers: Sequence[str]) -> list[str]:
+    answered = {n for n, _, _ in _FIX.findall(text)}
+    out = [f"fix {n}: the report has no `fix {n}: yes|no|outside <section>, <place>` line" for n in numbers if n not in answered]
+    for n, state, rest in _FIX.findall(text):
+        state, where = state.lower(), rest.strip()
+        if state in {"no", "partly"}:
+            out.append(f"fix {n}: answered '{state}': make the page do it (an item about the whole page or how the text reads is never 'outside')")
+        elif state == "outside" and (not where or where.lower() in {i.lower() for i in ids}):
+            out.append(f"fix {n}: 'outside' must name a section that carries it and that is not in this draft ('{where}'): answer yes or no")
+        elif state not in {"yes", "outside"}:
+            out.append(f"fix {n}: unknown answer '{state}' (yes, no or outside <section>)")
+    return out
+
+
+def _section_lines_problems(text: str, ids: Sequence[str]) -> list[str]:
+    """A `read`, a `glance` and an `answer` line for every section of the draft."""
+    kinds = {"read": r"read {id}:", "glance": r"glance {id}:", "answer": r"answer {id}\b"}
+    return [
+        f"section '{i}': the report has no `{kind} {i}` line"
+        for i in ids
+        for kind, pattern in kinds.items()
+        if not re.search("^" + pattern.format(id=re.escape(i)), text, re.M | re.I)
+    ]
+
+
+def report_problems(text: str, page: str, ids: Sequence[str] = (), numbers: Sequence[str] = ()) -> list[str]:
+    """Why a reader's report does not clear the page with fingerprint `page`, whose sections are `ids` and whose fix list holds items `numbers`."""
     points = _POINT.findall(text)
     small = [p for s, p in points if s == "small"]
     read = re.search(rf"^page: {page}$", text, re.M) or (small and re.search(rf"^fixed as: {page}$", text, re.M) and re.search(r"^page: \w+$", text, re.M))
@@ -62,7 +147,8 @@ def report_problems(text: str, page: str) -> list[str]:
     out += [] if points or re.search(r"^no points$", text, re.M) else ["it lists no points and does not say 'no points'"]
     out += [f"unknown state [{s}]: {p}" for s, p in points if s not in STATES]
     out += [f"open: {p}" for s, p in points if s == "open"]
-    return out + [f"the owner's words are not quoted: {p}" for s, p in points if s == "owner" and not re.search(r'"[^"]+"', p)]
+    out += [f"the owner's words are not quoted: {p}" for s, p in points if s == "owner" and not re.search(r'"[^"]+"', p)]
+    return out + _section_lines_problems(text, ids) + _fix_problems(text, ids, numbers)
 
 
 def written_problem(draft: Path, agreement: Path) -> str | None:
@@ -75,16 +161,36 @@ def written_problem(draft: Path, agreement: Path) -> str | None:
     return None
 
 
-def publish(draft: Path, served: Path, report: Path, agreement: Path) -> None:
-    """Copy the read draft over the folder the owner views, once its written page holds the standard and a reader's report clears it."""
-    if problem := written_problem(draft, agreement):
+def acceptance_problems(ids: Sequence[str | None], agreement: Path, now: datetime) -> list[str]:
+    """Sections of the draft that the owner has not accepted and no review in their absence clears now, and sections with no id."""
+    try:
+        cleared = Agreement.load(agreement).cleared(now)
+    except AgreementError as e:
+        return [str(e)]
+    out = [f"a section (<h2>) has no id: give it the id its agreement row names ({agreement})" for i in ids if not i]
+    return out + [
+        f"section '{i}' has neither a row in 'Accepted by the owner' nor a section row in 'Reviewed in the owner's absence' that clears it now "
+        f"(an adjudication ending 'Recommendation: ship', before the row's end) in {agreement}"
+        for i in ids
+        if i and i.lower() not in cleared
+    ]
+
+
+def publish(draft: Path, served: Path, report: Path, agreement: Path, now: datetime | None = None) -> None:
+    """Copy the read draft, without its banner, over the folder the owner views, once its written page holds the standard, every section is cleared and a reader's report clears it."""
+    page_html = (draft / "index.html").read_text()
+    if problem := banner_problem(page_html) or written_problem(draft, agreement):
         raise PublishError(f"{draft} may not be published:\n  {problem}")
+    ids = section_ids(page_html)
+    if problems := acceptance_problems(ids, agreement, now or datetime.now(UTC)):
+        raise PublishError(f"{draft} may not be published:\n  " + "\n  ".join(problems))
     text = report.read_text() if report.exists() else ""
-    problems = report_problems(text, fingerprint(draft))
+    problems = report_problems(text, fingerprint(draft), [i for i in ids if i], fix_numbers(agreement))
     if problems:
         raise PublishError(f"{report} does not clear {draft}:\n  " + "\n  ".join(problems))
     print(f"reader's report {report}:\n{text}")
     shutil.copytree(draft, served, dirs_exist_ok=True)
+    (served / "index.html").write_text(_BANNER.sub("", page_html))
     (served / MARKER).write_text(f"{fingerprint(draft)} {report}\n")
 
 
