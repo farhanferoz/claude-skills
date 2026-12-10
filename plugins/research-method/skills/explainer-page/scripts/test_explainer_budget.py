@@ -11,7 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
 from explainer_budget import (  # noqa: E402
-    Budget, BudgetError, Section, Standard, check_page, check_written, measure_page, prose_words, word_table, written_table,
+    BANNER_ID, Budget, BudgetError, Section, Standard, check_page, check_written, measure_page, prose_words, word_table, written_table,
 )
 
 
@@ -79,17 +79,26 @@ def html_page(*sections: str) -> str:
     return "<html><body><h1>Title</h1>" + "".join(f"<h2>{k}. Section</h2>{body}" for k, body in enumerate(sections)) + "</body></html>"
 
 
+def fold(*entries: str) -> str:
+    """A fold whose entries are the given HTML."""
+    return "<details><summary>Symbols</summary>" + "".join(entries) + "</details>"
+
+
+STANDARD_HTML = html_page(slotted("lead", 40) + FIGURE + slotted("caption", 30) + f"<table><tr><td>{words(10)}</td></tr></table>" + fold(f"<ul><li>{words(25)}</li><li>{words(3)}</li></ul>"))
+
+
 @pytest.fixture
 def standard(tmp_path: Path) -> Standard:
-    """A standard page whose longest block, cell and run are known: 40, 10 and 40 words."""
+    """A standard page whose longest block, cell, run and fold entry are known: 40, 10, 40 and 25 words."""
     page = tmp_path / "standard.html"
-    page.write_text(html_page(slotted("lead", 40) + FIGURE + slotted("caption", 30) + f"<table><tr><td>{words(10)}</td></tr></table>"))
+    page.write_text(STANDARD_HTML)
     return Standard.from_page(page)
 
 
-def test_the_standard_is_measured_from_the_page_not_typed(standard: Standard) -> None:
-    longest_block, longest_cell, longest_run = 40, 10, 40  # what the fixture's page holds
-    assert (standard.paragraph, standard.cell, standard.run) == (longest_block, longest_cell, longest_run)
+def test_the_standard_is_measured_from_the_page_not_typed_and_passes_its_own_check(standard: Standard) -> None:
+    longest_block, longest_cell, longest_run, longest_fold = 40, 10, 40, 25  # what the fixture's page holds
+    assert (standard.paragraph, standard.cell, standard.run, standard.fold) == (longest_block, longest_cell, longest_run, longest_fold)
+    check_written(STANDARD_HTML, standard)
 
 
 def test_a_paragraph_denser_than_the_standard_is_refused_in_a_one_figure_section(standard: Standard) -> None:
@@ -155,3 +164,52 @@ def test_katex_glyph_text_and_aria_hidden_text_are_maths_and_a_katex_display_is_
     body = f'<p data-slot="step">{words(4)} {inline} {words(4)}</p>{display}<p data-slot="step">{words(2)}</p><p aria-hidden="true">{words(9)}</p>'
     [section] = measure_page(html_page(body))
     assert (section.runs, section.equations, section.figures) == ([8, 2], 1, 0)  # the glyphs are no words and no drawing; inline maths does not break
+
+
+def test_a_fold_entry_longer_than_the_standards_is_refused_whatever_its_tag_and_maths_is_not_counted(standard: Standard) -> None:
+    check_written(html_page(fold(f"<p>{words(25)} \\(a_k + b_k\\)</p>", f"<div>{words(25)}</div>")), standard)  # at the bar, maths excluded: passes
+    check_written(html_page(fold(f"{words(13)}<div>{words(13)}</div>")), standard)  # text before a block is a block of its own, not joined to it
+    for entry in (f"<p>{words(26)}</p>", f"<div>{words(26)}</div>", f"<table><tr><td>{words(26)}</td></tr></table>", f"{words(26)}"):
+        with pytest.raises(BudgetError, match="folded block of 26 words, the standard's longest fold entry is 25: 'word word"):
+            check_written(html_page(fold(entry)), standard)
+    with pytest.raises(BudgetError, match="folded block of 31 words"):  # the summary is the first block: a long one is a block too
+        check_written(html_page(f"<details><summary>{words(31)}</summary><p>{words(2)}</p></details>"), standard)
+    [section] = measure_page(html_page(fold(f"<p>{words(20)}</p><p>{words(20)}</p>")))
+    assert (section.folded, section.fold_blocks) == (41, [1, 20, 20])  # the section's folded total is the sum of its blocks, never a bar
+
+
+def test_a_standard_with_no_fold_holds_folds_to_its_longest_paragraph(tmp_path: Path) -> None:
+    page = tmp_path / "plain.html"
+    page.write_text(html_page(slotted("lead", 12) + FIGURE))
+    plain = Standard.from_page(page)
+    check_written(html_page(fold(f"<p>{words(12)}</p>")), plain)
+    with pytest.raises(BudgetError, match="the standard's longest fold entry is 12"):
+        check_written(html_page(fold(f"<p>{words(13)}</p>")), plain)
+
+
+@pytest.mark.parametrize(
+    ("block", "refused"),
+    [
+        ('<p data-slot="caption">Because the curve rises, the other falls.</p>', True),
+        ('<p data-slot="caption">The curve rises. Because the other falls, it ends.</p>', True),
+        ('<table><tr><td>Because it rises</td></tr></table>', True),
+        ('<p data-slot="caption">The curve rises because the other falls. The Because of it is a name.</p>', False),
+    ],
+)
+def test_a_sentence_opening_with_because_is_refused_in_prose_and_table_cells(standard: Standard, block: str, refused: bool) -> None:
+    page = html_page(FIGURE + block)
+    if refused:
+        with pytest.raises(BudgetError, match='sentence opens with "Because" in (prose block|table cell)'):
+            check_written(page, standard)
+    else:
+        check_written(page, standard)
+
+
+def test_the_draft_banner_is_no_prose_so_a_page_whose_only_unslotted_text_is_the_banner_passes(standard: Standard) -> None:
+    banner = f'<p id="{BANNER_ID}">Draft, not cleared by a reader<br>objectives 15-23: NOT ACCEPTED by the owner</p>'
+    lead = 5  # words of the section's one block
+    page = html_page(slotted("lead", lead) + FIGURE).replace("<h1>", banner + "<h1>")
+    [section] = check_written(page, standard)
+    assert [b.words for b in section.blocks] == [lead]
+    with pytest.raises(BudgetError, match="prose with no slot"):
+        check_written(page.replace(f'id="{BANNER_ID}"', 'id="other"'), standard)

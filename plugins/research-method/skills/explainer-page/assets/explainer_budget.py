@@ -147,6 +147,11 @@ SLOTS = ("lead", "caption", "step", "legend", "takeaway")
 HEADING_SLOT = "heading"
 #: What the text before the first <h2> is titled (a format fact).
 OPENING = "(page opening)"
+#: The id of the one element that carries a draft's banner: measure_page reads it as no prose, and publish strips it from the served copy
+#: (a format fact, shared by both modules; explainer_publish.draft_banner writes the element).
+BANNER_ID = "draft-banner"
+#: A sentence that opens with "Because" (writing style: the claim first, then its cause): at the start of a block or after a full stop (a format fact).
+_BECAUSE = re.compile(r"(?:^\s*|(?<=[.!?])\s+)Because\b")
 #: HTML element names, all format facts: headings, the elements that each hold one prose block, and void elements.
 _HEADINGS = frozenset({"h3", "h4", "h5"})
 _BLOCKS = frozenset({"p", "li", "dd", "dt", "figcaption", "div", "blockquote", "pre"}) | _HEADINGS
@@ -156,6 +161,8 @@ _DRAWING = frozenset({"path", "rect", "circle", "ellipse", "line", "polyline", "
 _TITLES = frozenset({"h1", "h6"})
 _CONTROLS = frozenset({"label", "button", "output", "select", "option", "textarea"})  # a control's own text: read as the control, not prose
 _CELLS = frozenset({"td", "th", "caption"})
+#: Inside a fold, text between any two of these tags is one prose block, whatever its tag (a format fact: HTML block structure).
+_FOLD_BREAKS = _BLOCKS | frozenset({"summary", "td", "th", "tr", "caption", "ul", "ol", "table", "details"})
 #: KaTeX writes each formula as MathML and as aria-hidden glyph spans, all maths, not prose; a katex-display is display maths
 #: (a format fact: KaTeX's class names).
 _MATHS_CLASSES = frozenset({"katex", "katex-html", "katex-mathml", "katex-display"})
@@ -198,6 +205,9 @@ class WrittenSection:
     figure_text_starts: list[str] = field(default_factory=list)
     run_starts: list[str] = field(default_factory=list)
     semicolons: list[str] = field(default_factory=list)  # where a semicolon stands in shown text
+    because: list[str] = field(default_factory=list)  # where a sentence opens with "Because" in shown text
+    fold_blocks: list[int] = field(default_factory=list)  # words per prose block inside a fold, maths excluded
+    fold_starts: list[str] = field(default_factory=list)
 
 
 class _Mode(StrEnum):
@@ -249,13 +259,23 @@ class _Tally:
     figure_text_starts: list[str] = field(default_factory=list)
     folded: int = 0
     semicolons: list[str] = field(default_factory=list)
+    because: list[str] = field(default_factory=list)
+    fold_blocks: list[int] = field(default_factory=list)
+    fold_starts: list[str] = field(default_factory=list)
 
     def empty(self) -> bool:
         return not (self.blocks or self.cells or self.figures or self.tables or self.equations or self.figure_text or self.folded)
 
     def freeze(self) -> WrittenSection:
         return WrittenSection(self.title, self.blocks, self.cells, self.runs, self.figures, self.tables, self.equations, self.figure_text, self.folded,
-                              self.cell_starts, self.figure_text_starts, self.run_starts, self.semicolons)
+                              self.cell_starts, self.figure_text_starts, self.run_starts, self.semicolons, self.because, self.fold_blocks, self.fold_starts)
+
+    def mark_style(self, text: str, where: str) -> None:
+        """Note where shown text breaks the writing style: a semicolon, or a sentence that opens with "Because"."""
+        if ";" in text:
+            self.semicolons.append(where)
+        if _BECAUSE.search(text):
+            self.because.append(where)
 
 
 def _words(text: str) -> int:
@@ -266,7 +286,7 @@ def _start(text: str) -> str:
     return " ".join(text.split())[:_START]
 
 
-def _title_text(node: object) -> str | None:
+def title_text(node: object) -> str | None:
     """The text of a Plotly title, which is a string or {"text": ...}."""
     if isinstance(node, str):
         return node
@@ -279,7 +299,7 @@ def _layout_texts(node: object, out: list[str]) -> None:
         for key, value in node.items():
             if key in _PLOT_CONTROLS:
                 continue
-            if key == "title" and (title := _title_text(value)):
+            if key == "title" and (title := title_text(value)):
                 out.append(title)
             elif key == "annotations" and isinstance(value, list):
                 out += [a["text"] for a in value if isinstance(a, dict) and isinstance(a.get("text"), str)]
@@ -327,6 +347,7 @@ class _PageReader(HTMLParser):
         self._stack: list[_Open] = []
         self._mode: _Mode | None = None
         self._chunks: list[str] = []  # the prose block being read
+        self._fold_chunks: list[str] = []  # the prose block being read inside a fold
         self._slot: str | None = None
         self._cell: list[str] | None = None
         self._cell_seen = False  # the table being read has a non-empty cell
@@ -352,8 +373,16 @@ class _PageReader(HTMLParser):
         if not sec.run:
             sec.run_start = start
         sec.run += n
-        if ";" in text:
-            sec.semicolons.append(f"prose block '{start}'")
+        sec.mark_style(text, f"prose block '{start}'")
+
+    def _flush_fold(self) -> None:
+        """End the prose block being read inside a fold: its words join the section's folded words and are held to the standard's longest fold entry."""
+        text, self._fold_chunks = _MATHS.sub(" ", _NODE.join(self._fold_chunks)), []
+        n = _words(text)
+        if n:
+            self._sec.folded += n
+            self._sec.fold_blocks.append(n)
+            self._sec.fold_starts.append(_start(text.replace(_NODE, "")))
 
     def _break(self) -> None:
         """A shown thing: the prose before it is one run, the prose after it the next."""
@@ -373,8 +402,7 @@ class _PageReader(HTMLParser):
         if words:
             self._sec.figure_text.append(words)
             self._sec.figure_text_starts.append(_start(text))
-            if ";" in text:
-                self._sec.semicolons.append(f"figure text '{_start(text)}'")
+            self._sec.mark_style(text, f"figure text '{_start(text)}'")
 
     def _slot_here(self) -> str | None:
         for open_ in reversed(self._stack):
@@ -386,7 +414,7 @@ class _PageReader(HTMLParser):
 
     # -- parser events --------------------------------------------------------------------------------------------
     def _mode_of(self, tag: str, attrs: dict[str, str | None]) -> _Mode | None:
-        hidden = "hidden" in attrs or "display:none" in (attrs.get("style") or "").replace(" ", "").lower()
+        hidden = "hidden" in attrs or "display:none" in (attrs.get("style") or "").replace(" ", "").lower() or attrs.get("id") == BANNER_ID
         if hidden or tag in _NEVER_SHOWN:
             return _Mode.HIDDEN
         modes = {"details": _Mode.FOLD, "table": _Mode.TABLE, "svg": _Mode.SVG, "canvas": _Mode.CANVAS, "h2": _Mode.TITLE}
@@ -435,6 +463,8 @@ class _PageReader(HTMLParser):
             self._flush()
 
     def _start_inside(self, entry: _Open, attrs: dict[str, str | None]) -> None:
+        if self._mode is _Mode.FOLD and entry.tag in _FOLD_BREAKS:
+            self._flush_fold()
         if self._mode is _Mode.SVG:
             self._svg_drawn = self._svg_drawn or entry.tag in _DRAWING
             if entry.tag == "text" and self._svg_text is None:
@@ -469,6 +499,8 @@ class _PageReader(HTMLParser):
             self._close(entry)
 
     def _close(self, entry: _Open) -> None:
+        if self._mode is _Mode.FOLD and entry.tag in _FOLD_BREAKS:
+            self._flush_fold()
         if entry.role is _Role.MATH:
             self._math_depth -= 1
             if not self._math_depth and self._mode is None and self._math_block and self._math_text:
@@ -493,8 +525,7 @@ class _PageReader(HTMLParser):
             self._cell_seen = True
             self._sec.cells.append(n)
             self._sec.cell_starts.append(_start(text))
-            if ";" in text:
-                self._sec.semicolons.append(f"table cell '{_start(text)}'")
+            self._sec.mark_style(text, f"table cell '{_start(text)}'")
 
     def _exit(self, mode: _Mode | None) -> None:
         sec = self._sec
@@ -525,7 +556,7 @@ class _PageReader(HTMLParser):
                 self._slot = self._slot_here()
             self._chunks.append(data)
         elif self._mode is _Mode.FOLD:
-            self._sec.folded += _words(data)
+            self._fold_chunks.append(data)
         elif self._mode is _Mode.TITLE:
             self._title.append(data)
         elif self._mode is _Mode.TABLE and self._cell is not None:
@@ -536,6 +567,8 @@ class _PageReader(HTMLParser):
     def finish(self) -> list[WrittenSection]:
         self.close()
         self._stack.clear()
+        if self._mode is _Mode.FOLD:
+            self._flush_fold()
         self._close_section()
         return self.done
 
@@ -549,12 +582,18 @@ def measure_page(page_html: str) -> list[WrittenSection]:
 
 @dataclass(frozen=True)
 class Standard:
-    """The longest prose block, table cell and unbroken prose run of the page the owner named as the standard, in words."""
+    """The longest prose block, table cell, unbroken prose run and fold entry of the page the owner named as the standard, in words."""
 
     paragraph: int
     cell: int
     run: int
     page: str
+    fold: int = 0  # the longest prose block inside a fold; 0 when the standard has no fold (the paragraph bar then holds)
+
+    @property
+    def fold_entry(self) -> int:
+        """The bar for a prose block inside a fold: the standard's longest fold entry, or its longest paragraph when it has no fold."""
+        return self.fold or self.paragraph
 
     @classmethod
     def from_page(cls, path: Path) -> Standard:
@@ -568,10 +607,10 @@ class Standard:
                 bare = Path(tmp) / path.name
                 bare.write_text(_MATHS.sub(" ", path.read_text()))
                 budget = Budget.from_reference(bare)
-            return cls(budget.paragraph, budget.cell, budget.paragraph, path.name)
+            return cls(budget.paragraph, budget.cell, budget.paragraph, path.name)  # no fold is measured: fold_entry is the paragraph
         sections = measure_page(path.read_text())
         standard = cls(max((b.words for s in sections for b in s.blocks), default=0), max((c for s in sections for c in s.cells), default=0),
-                       max((r for s in sections for r in s.runs), default=0), path.name)
+                       max((r for s in sections for r in s.runs), default=0), path.name, max((n for s in sections for n in s.fold_blocks), default=0))
         if not standard.paragraph:
             msg = f"the standard page {path} has no visible prose to measure: give the rendered page the owner named"
             raise BudgetError(msg)
@@ -597,9 +636,12 @@ def _section_problems(s: WrittenSection, standard: Standard) -> list[str]:
             for n, t in zip(s.figure_text, s.figure_text_starts, strict=True) if n > standard.paragraph]
     out += [f"{s.title}: table cell of {n} words, the standard's longest cell is {standard.cell}: '{t}'"
             for n, t in zip(s.cells, s.cell_starts, strict=True) if n > standard.cell]
+    out += [f"{s.title}: folded block of {n} words, the standard's longest fold entry is {standard.fold_entry}: '{t}'"
+            for n, t in zip(s.fold_blocks, s.fold_starts, strict=True) if n > standard.fold_entry]
     out += [f"{s.title}: unbroken run of {n} words, the standard's longest run is {standard.run}, from '{t}'"
             for n, t in zip(s.runs, s.run_starts, strict=True) if n > standard.run]
-    return out + [f"{s.title}: semicolon in {where} (writing style: no semicolons)" for where in s.semicolons]
+    out += [f"{s.title}: semicolon in {where} (writing style: no semicolons)" for where in s.semicolons]
+    return out + [f'{s.title}: sentence opens with "Because" in {where} (writing style: the claim first, then its cause)' for where in s.because]
 
 
 def check_written(page_html: str, standard: Standard) -> list[WrittenSection]:
@@ -614,7 +656,7 @@ def check_written(page_html: str, standard: Standard) -> list[WrittenSection]:
 def written_table(sections: Sequence[WrittenSection], standard: Standard) -> str:
     """Words per section by kind, the longest unbroken run and the blocks over the standard's paragraph: printed at every build, refuses nothing."""
     cols = ("prose", "table", "fig text", "folded", "run", "over")
-    rows = [f"standard {standard.page}: longest paragraph {standard.paragraph}, cell {standard.cell}, run {standard.run}",
+    rows = [f"standard {standard.page}: longest paragraph {standard.paragraph}, cell {standard.cell}, run {standard.run}, fold entry {standard.fold_entry}",
             f"{'section':<44}" + "".join(f"{c:>9}" for c in cols)]
     for s in sections:
         over = sum(b.words > standard.paragraph for b in s.blocks)
