@@ -106,6 +106,8 @@ def test_a_section_with_many_figures_captions_and_table_rows_passes_however_larg
 def test_prose_with_no_slot_is_refused_and_named(standard: Standard) -> None:
     with pytest.raises(BudgetError, match="prose with no slot .*'word word"):
         check_written(html_page(slotted("lead", 5) + FIGURE + f"<p>{words(5)}</p>"), standard)
+    controls = '<label for="s">step 3 of 9</label><input type="range" id="s"><button>play</button>'
+    check_written("<html><head><title>" + words(13) + "</title></head>" + html_page(slotted("lead", 5) + FIGURE + controls)[6:], standard)  # tab title and control text are not prose
 
 
 def test_an_empty_svg_between_two_paragraphs_does_not_split_the_run_but_a_drawn_one_does(standard: Standard) -> None:

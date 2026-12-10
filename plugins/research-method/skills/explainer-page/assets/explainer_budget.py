@@ -151,9 +151,10 @@ OPENING = "(page opening)"
 _HEADINGS = frozenset({"h3", "h4", "h5"})
 _BLOCKS = frozenset({"p", "li", "dd", "dt", "figcaption", "div", "blockquote", "pre"}) | _HEADINGS
 _VOID = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
-_NEVER_SHOWN = frozenset({"script", "style", "template", "noscript"})
+_NEVER_SHOWN = frozenset({"script", "style", "template", "noscript", "title"})  # title: the browser tab's text, not the page's
 _DRAWING = frozenset({"path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "image", "use"})
 _TITLES = frozenset({"h1", "h6"})
+_CONTROLS = frozenset({"label", "button", "output", "select", "option", "textarea"})  # a control's own text: read as the control, not prose
 _CELLS = frozenset({"td", "th", "caption"})
 #: KaTeX writes each formula as MathML and as aria-hidden glyph spans, all maths, not prose; a katex-display is display maths
 #: (a format fact: KaTeX's class names).
@@ -391,7 +392,7 @@ class _PageReader(HTMLParser):
         modes = {"details": _Mode.FOLD, "table": _Mode.TABLE, "svg": _Mode.SVG, "canvas": _Mode.CANVAS, "h2": _Mode.TITLE}
         if tag in modes:
             return modes[tag]
-        if tag in _TITLES:
+        if tag in _TITLES or tag in _CONTROLS:
             return _Mode.IGNORED
         return _Mode.PLOTLY if tag == "div" and attrs.get("id") in self._plots else None
 
