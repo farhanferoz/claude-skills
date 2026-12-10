@@ -16,7 +16,8 @@ An explainer page fails in five ways, all seen in use: it is drawn before the ow
 (the page looks like an approved one and answers none of them), sections grow into paragraphs, a section shows a
 result without the mechanism behind it, a panel built from another panel is drawn with no visible link, and a figure
 or sentence misstates what it names (a special case shown as the general model, a claim the numbers do not bear). Each
-rule below exists because the owner had to ask; the evidence, with quotes and times, is in `references/rules.md`.
+rule below exists because the owner had to ask, or (rules 22 to 29) because published practice and the owner's own
+words agree; the evidence, with quotes and times, is in `references/rules.md`.
 Each figure also follows the figure-workflow skill (legend per panel, every mark in it, message first).
 
 ## The loop
@@ -47,12 +48,21 @@ Copy this checklist and track it:
   defined, and used), numbers read from result files, the parts adding back where a sum is shown,
   code citations found at build time, and `assets/explainer_budget.py`'s density check against the reference, printing the whole page's
   word table at every build. Every claim the prose makes about the page's numbers (a comparison, a best-at, a sum
-  and its parts, a law) is computed and asserted by the build, so the build refuses when it stops holding. Break it
-  once on a new page and see the build refuse it.
-- [ ] 5. **Render and look at the whole page** after every change, at both slider ends, every section, not only the
-  one changed (headless Chromium; `references/rules.md`, rule 14).
+  and its parts, a law) is computed and asserted by the build, so the build refuses when it stops holding. The
+  assertions run at every slider stop, not only the opening one: no stop shows a missing or non-finite value, and a
+  panel the caption does not say the slider moves is identical at every stop (rule 23). A worked number or curve
+  comes from the model's own code or its result files; where the page draws a formula, the build evaluates the code
+  at the drawn points and asserts they agree to the digits printed, or the page labels the formula an approximation
+  beside it (rule 24). Break it once on a new page and see the build refuse it.
+- [ ] 5. **Render and look at the whole page** after every change, at the opening view and both slider ends, every
+  section, not only the one changed, and once at the narrowest width it will be shown at (a builder setting): nothing
+  runs past its box or the page's edge (headless Chromium; `references/rules.md`, rule 14).
 - [ ] 6. **Independent cold read of every version the owner will see**: a fresh agent with
-  `references/cold-reader-prompt.md`, the rendered crops and the fix list. Fix every point it raises, "minor" ones too,
+  `references/cold-reader-prompt.md`, the rendered crops, the fix list and each section's questions: for each slider,
+  what moving it to its other end does, and for each objective the section meets, that objective asked as a question.
+  Their answers are written first in `<page>_questions.md` and never given to the reader. A wrong answer, or a
+  one-sentence message from the reader that claims something other than the section's agreed message, is a blocker:
+  add it to the report as an `[open]` point (rule 22). Fix every point it raises, "minor" ones too,
   at its cause (a result without its cause on the page is explained or cut, never relabelled). After a blocker the
   fixed version is read again; a small fix only is listed in the report (owner, 2 Dec 2026: "if the changes are minor or
   simple enough then why do we need a fresh read?"). `assets/explainer_publish.py DRAFT SERVED REPORT` is the only way into the folder the owner views.
@@ -69,16 +79,25 @@ Copy this checklist and track it:
 |---|---|---|
 | Heading | the question the section answers | |
 | Lead | what the section shows and where to look, nothing else | its longest paragraph |
-| Equation | the formula as the code builds it, with the code's location found at build time | maths not counted |
+| Equation | the formula as the code builds it, the whole first (y = …) and then each part, with the code's location found at build time | maths not counted |
 | Symbols | folded (`<details>`), each entry the symbol's meaning only, every symbol and every toy quantity (input, slider, bump) defined at first use | its longest table cell, each entry |
-| Mechanism panel | the smallest toy case in the order the code computes, one worked number a reader can check by hand from formulas on the page, and a check that adds back | |
-| Measured panels | only after the mechanism, each quantity drawn once on the page; each with a caption saying what is drawn and what the slider moves, over what range, nothing else | its longest paragraph, each caption |
-| Links between panels | where a panel is built from another, the link is drawn: shared colours per component, a decomposition that adds up, hover arithmetic | |
+| Mechanism panel | the smallest case of the page's toy in the order the code computes, one part added per step, each step beside the equation line it evaluates, the steps laid out together (small panels in a row, or a table per stage); a part the readers already know is named in one line, not stepped; one worked number a reader can check by hand from formulas on the page, and a check that adds back as the last step | |
+| Measured panels | only after the mechanism, each quantity drawn once on the page; each with a caption saying what is drawn, what each value is averaged over and what is held fixed, and what the slider moves, over what range, nothing else | its longest paragraph, each caption |
+| Links between panels | where a panel is built from another, the link is drawn in the opening view: one colour per quantity in its equation term, curve, slider and the word naming it, a decomposition that adds up; hover may add the worked numbers for the case pointed at (a measured mark steps down to the mechanism for that case), never the link itself | |
 | Takeaway | the one thing to keep | its longest paragraph |
 
 Notation: a symbol names one object. A function name is never a vector (write c_k with entries
 (c_k)_i = √(2/n) cos(2πki/n), never cos_k), and a reviewer's renaming is checked against the mathematics before it is
 applied.
+
+Order: the page opens on its toy, drawn and in its complete equations, and later sections work on that toy, so no
+equation arrives before a concrete case; inside a section the equation comes before the worked case that demonstrates
+it (rule 25). Each section carries its message with nothing moved, hovered or unfolded: hover, folds and animation
+add detail, never the message; an animation is a step control the reader drags, every frame computed from stored or
+seeded values so dragging back shows the same frame (rule 26).
+
+A sentence about another method, paper or library is checked against the paper's method section or the library's
+source before it goes on the page, and cut when it cannot be; papers named on the page are cited at its foot (rule 29).
 
 ## Using the agreement check
 
