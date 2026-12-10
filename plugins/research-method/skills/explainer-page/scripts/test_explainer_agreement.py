@@ -4,6 +4,7 @@ Run: python3 -m pytest scripts/test_explainer_agreement.py -q   (from the skill 
 """
 
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -75,3 +76,53 @@ def test_the_table_shows_what_is_waiting_and_what_is_not_shown(tmp_path: Path) -
     table = agreement_table(["toys"], agreement(tmp_path, OBJECTIVES + AGREED))
     assert "toys                         WAITING for the owner" in table
     assert "not shown (no stored runs)" in table
+
+
+
+
+ABSENCE = "## Reviewed in the owner's absence\n\n| What | Adjudication | Owner's words handing over the review | Said (UTC) | Until (UTC) |\n|---|---|---|---|---|\n"
+HANDED = '"also adjudicate the demo. Individual parts as well."'
+NIGHT, MORNING = datetime(2026, 12, 10, 22, 0, tzinfo=UTC), datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
+
+
+def report(section: str, recommendation: str = "ship") -> str:
+    """An adjudication report on `section`, ending on its recommendation."""
+    return f"Task: adjudicate section {section}\n- **Recommendation**: {recommendation}\n"
+
+
+def absent(tmp_path: Path, what: str, body: str | None = None, words: str = HANDED) -> str:
+    """One row of the absence table; its report (`body`, default a `ship` on the row's section, "" for none) is written beside the agreement."""
+    path = tmp_path / f"adjudication_{what.replace(' ', '_')}.md"
+    body = report(what.removesuffix(" sketch")) if body is None else body
+    if body:
+        path.write_text(body)
+    return f"| {what} | {path.name} | {words} | 2026-12-10 18:55 | 2026-12-11 08:00 |\n"
+
+
+def test_a_section_reviewed_in_the_owners_absence_clears_the_next_until_its_end_and_is_printed_as_not_accepted(tmp_path: Path) -> None:
+    text = OBJECTIVES + AGREED + "\n" + ABSENCE + absent(tmp_path, "toys") + absent(tmp_path, "curves sketch")
+    check_agreement(["toys", "curves"], agreement(tmp_path, text), NIGHT)
+    table = agreement_table(["toys", "curves"], agreement(tmp_path, text))
+    assert "toys                         NOT ACCEPTED BY THE OWNER: reviewed in their absence, ship" in table
+    assert "curves                       WAITING for the owner" in table
+    morning = OBJECTIVES + AGREED + '| toys | "good" | 2026-12-11 08:30 |\n' + "\n" + ABSENCE + absent(tmp_path, "curves sketch")
+    with pytest.raises(AgreementError, match="section 'curves': the owner has not accepted its sketch"):
+        check_agreement(["toys", "curves"], agreement(tmp_path, morning), MORNING)
+
+
+@pytest.mark.parametrize(
+    ("change", "now", "says"),
+    [
+        ({"body": report("toys", "fix-first: the legend")}, NIGHT, "toys, curves all wait for the owner"),
+        ({"body": report("toys", "ship / fix-first / needs-more-discovery")}, NIGHT, "has no 'Recommendation"),
+        ({"words": "you decide"}, NIGHT, "without the owner's quoted words handing"),
+        ({}, MORNING, "section 'toys': the review in the owner's absence ended"),
+        ({"what": "objectives"}, NIGHT, "accepted by the owner alone"),
+        ({"body": report("curves")}, NIGHT, "does not name 'toys'"),
+        ({"body": ""}, NIGHT, "does not exist"),
+    ],
+)
+def test_a_review_in_the_owners_absence_that_cannot_stand_in_is_refused_and_named(tmp_path: Path, change: dict, now: datetime, says: str) -> None:
+    text = OBJECTIVES + AGREED + "\n" + ABSENCE + absent(tmp_path, **{"what": "toys", **change}) + absent(tmp_path, "curves sketch")
+    with pytest.raises(AgreementError, match=says):
+        check_agreement(["toys", "curves"], agreement(tmp_path, text), now)

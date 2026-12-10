@@ -42,7 +42,9 @@ Copy this checklist and track it:
   record the owner's acceptance of it. The builder calls `check_agreement` before drawing (below): it refuses a page
   whose objectives are not accepted, a section without an accepted sketch, and a second section until the one before
   it was accepted in the owner's own words. A complaint is an answer to the section's message, not an acceptance, and never makes an earlier
-  agreed step obsolete. If the owner is away, build the one section and stop.
+  agreed step obsolete. If the owner is away, build the one section and stop, unless their own words hand the review
+  of this page's parts to an independent adjudicator: then each section waits for that review's `ship` instead, until
+  the time the owner set, and none of it is their acceptance (rule 30).
 - [ ] 3. **Write each section in the template** (below). The mechanism comes before any measured result.
 - [ ] 4. **Build with the checks on**, into a draft folder: `check_defined` (every symbol, curve, mark and axis letter is
   defined, and used), numbers read from result files, the parts adding back where a sum is shown,
@@ -102,10 +104,14 @@ source before it goes on the page, and cut when it cannot be; papers named on th
 ## Using the agreement check
 
 `assets/explainer_agreement.py` holds `Agreement.load(path)`, `check_agreement(sections, agreement)` and
-`agreement_table(sections, agreement)`. The file's two tables ("Objectives", "Accepted by the owner") are described in
-the module. The builder prints `agreement_table` at every build, so every sentence recorded as the owner's is shown
-back to them; the check cannot tell whether a quoted sentence was really said. A refusal is answered by asking the
-owner, never by editing the file to pass. Tests: `python3 -m pytest scripts/test_explainer_agreement.py -q`.
+`agreement_table(sections, agreement)`. The file's tables ("Objectives", "Accepted by the owner", and, only on the
+owner's words handing the review over, "Reviewed in the owner's absence") are described in the module. The builder
+prints `agreement_table` at every build, so every sentence recorded as the owner's is shown back to them; the check
+cannot tell whether a quoted sentence was really said. A refusal is answered by asking the owner, never by editing
+the file to pass. A review in the owner's absence is never written into "Accepted by the owner": it clears a section
+or sketch only while its report's last `Recommendation:` line names `ship` alone and only until its end, never clears
+the objectives, and puts nothing on the page; the handover lists each such section first and asks for the owner's
+acceptance. Tests: `python3 -m pytest scripts/test_explainer_agreement.py -q`.
 
 ## Using the definition check and publishing
 

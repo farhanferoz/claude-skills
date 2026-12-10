@@ -22,13 +22,29 @@ draws anything. The agreement is one Markdown file beside the page, with two tab
 
 The check reads the file; it cannot tell whether a quoted sentence was really said. `agreement_table` prints every
 quote with its time at each build, so the owner sees what was recorded in their name.
+
+A third table is used only when the owner's own words hand the review of this page's sections to an independent
+adjudicator while they are away (10 Dec 2026: "also adjudicate the demo. Individual parts as well."):
+
+    ## Reviewed in the owner's absence
+
+    | What | Adjudication | Owner's words handing over the review | Said (UTC) | Until (UTC) |
+    |---|---|---|---|---|
+    | curves sketch | adjudications/plan.md | "also adjudicate the demo. Individual parts as well." | 2026-12-10 18:55 | 2026-12-11 08:00 |
+    | curves | adjudications/curves.md | "also adjudicate the demo. Individual parts as well." | 2026-12-10 18:55 | 2026-12-11 08:00 |
+
+A row clears its section (or sketch) as an acceptance would, but only while the adjudication file exists, names the
+section and its last `Recommendation:` line names `ship` alone, and only until the row's end. It is never an
+acceptance: it is printed as not accepted by the owner, and the objectives table cannot be cleared this way.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 
 #: The acceptance that has to exist before any section is drawn (a format fact).
@@ -39,6 +55,23 @@ SKETCH = " sketch"
 NOT_SHOWN = re.compile(r"^not shown:?", re.I)
 #: The owner's own words are recorded as a quotation (a format fact).
 _QUOTE = re.compile(r'"[^"]+"')
+#: The heading of the table of sections reviewed while the owner was away (a format fact).
+DELEGATED = "reviewed in the owner's absence"
+#: Times in the agreement file are UTC, written `YYYY-MM-DD HH:MM` (a format fact).
+TIME_FORMAT = "%Y-%m-%d %H:%M"
+
+
+class Verdict(StrEnum):
+    """The adjudicator's recommendation, as its report's `Recommendation:` line writes it (a format fact)."""
+
+    SHIP = "ship"
+    FIX_FIRST = "fix-first"
+    NEEDS_MORE_DISCOVERY = "needs-more-discovery"
+
+
+#: An adjudication report's `Recommendation:` line, markdown emphasis and list marks allowed, and the verdicts in it.
+_RECOMMENDATION = re.compile(r"^\W*recommendation\b.*$", re.I | re.M)
+_VERDICT = re.compile("|".join(v.value for v in Verdict), re.I)
 _CELL = re.compile(r"(?<!\\)\|")
 
 
@@ -66,12 +99,37 @@ class Acceptance:
 
 
 @dataclass(frozen=True)
+class Delegated:
+    """A section (or its sketch) reviewed by an independent adjudicator while the owner was away, on the owner's words."""
+
+    report: Path
+    words: str  # the owner's quoted words handing the review over
+    time: str  # when they said them (UTC)
+    until: str  # when the owner said they would look again (UTC): after it the row clears nothing
+
+    def verdict(self) -> Verdict | None:
+        """The verdict of the report's last `Recommendation:` line; None when the report is missing, has no such line, or the line names more than one."""
+        lines = _RECOMMENDATION.findall(self.report.read_text()) if self.report.exists() else []
+        named = {v.lower() for v in _VERDICT.findall(lines[-1])} if lines else set()
+        return Verdict(named.pop()) if len(named) == 1 else None
+
+    def clears(self, now: datetime) -> bool:
+        """Whether the row stands in for an acceptance at `now`: a `ship` verdict, before the row's end."""
+        return self.verdict() is Verdict.SHIP and now < _utc(self.until)
+
+
+def _utc(text: str) -> datetime:
+    return datetime.strptime(text.strip(), TIME_FORMAT).replace(tzinfo=UTC)
+
+
+@dataclass(frozen=True)
 class Agreement:
     """The agreement file of one page."""
 
     objectives: tuple[Objective, ...]
     accepted: dict[str, Acceptance]
     path: Path
+    delegated: dict[str, Delegated] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: Path) -> Agreement:
@@ -86,10 +144,12 @@ class Agreement:
             r[0].strip().lower(): Acceptance(r[1].strip(), r[2].strip() if len(r) > 2 else "")  # noqa: PLR2004 - the third column is the time
             for r in tables.get("accepted by the owner", [])
         }
-        return cls(objectives, accepted, path)
+        delegated = {r[0].strip().lower(): _delegated(r, path) for r in tables.get(DELEGATED, [])}
+        return cls(objectives, accepted, path, delegated)
 
-    def problems(self, sections: Sequence[str]) -> list[str]:
+    def problems(self, sections: Sequence[str], now: datetime | None = None) -> list[str]:
         """Every reason the page may not be drawn as it stands, for the ids of the sections the builder wants to draw."""
+        now = now or datetime.now(UTC)
         out = []
         if not self.objectives:
             out.append("the objectives table has no rows: list what the owner asked for, in their words")
@@ -114,17 +174,48 @@ class Agreement:
             for k in self.accepted
             if k not in known
         ]
-        waiting = [s for s in sections if s.lower() not in self.accepted]
+        out += self._delegation_problems(known - {OBJECTIVES}, sections, now)
+        cleared = set(self.accepted) | {k for k, d in self.delegated.items() if d.clears(now)}
+        waiting = [s for s in sections if s.lower() not in cleared]
         out += [
             f"section '{s}': the owner has not accepted its sketch: send a rough one, record their words as '{s.lower()}{SKETCH}'"
             for s in waiting
-            if f"{s.lower()}{SKETCH}" not in self.accepted
+            if f"{s.lower()}{SKETCH}" not in cleared
         ]
         if len(waiting) > 1:
             out.append(
                 f"sections {', '.join(waiting)} all wait for the owner: draw one, have it accepted in their own words, then draw the next"
             )
         return out
+
+    def _delegation_problems(self, known: set[str], sections: Sequence[str], now: datetime) -> list[str]:
+        """Rows of the absence table that cannot stand in for an acceptance, each with its remedy."""
+        out = [f"'{k}' cannot be reviewed in the owner's absence: the objectives are accepted by the owner alone" for k in self.delegated if k == OBJECTIVES]
+        out += [f"'{k}' is reviewed in the owner's absence but is not a section named in the objectives table" for k in self.delegated if k not in known | {OBJECTIVES}]
+        for k, d in self.delegated.items():
+            if not _QUOTE.search(d.words):
+                out.append(f"'{k}' is reviewed in the owner's absence without the owner's quoted words handing the review over")
+            if not d.report.exists():
+                out.append(f"'{k}': the adjudication {d.report} does not exist")
+            elif k.removesuffix(SKETCH) not in d.report.read_text().lower():
+                out.append(f"'{k}': the adjudication {d.report} does not name '{k.removesuffix(SKETCH)}'")
+            elif d.verdict() is None:
+                out.append(f"'{k}': the adjudication {d.report} has no 'Recommendation: ship|fix-first|needs-more-discovery' line")
+        ended = [s for s in sections if s.lower() not in self.accepted and s.lower() in self.delegated and now >= _utc(self.delegated[s.lower()].until)]
+        return out + [f"section '{s}': the review in the owner's absence ended at {self.delegated[s.lower()].until}: ask the owner to accept it" for s in ended]
+
+
+def _delegated(row: list[str], path: Path) -> Delegated:
+    if len(row) < 5:  # noqa: PLR2004 - what, adjudication, words, said, until
+        msg = f"a row of '{DELEGATED}' needs what, the adjudication file, the owner's words, when said and until when: {row}"
+        raise AgreementError(msg)
+    report = Path(row[1].strip())
+    try:
+        _utc(row[3]), _utc(row[4])
+    except ValueError as e:
+        msg = f"a row of '{DELEGATED}' writes its times as {TIME_FORMAT} (UTC): {row}"
+        raise AgreementError(msg) from e
+    return Delegated(report if report.is_absolute() else path.parent / report, row[2].strip(), row[3].strip(), row[4].strip())
 
 
 def _objective(row: list[str]) -> Objective:
@@ -153,9 +244,9 @@ def _tables(text: str) -> dict[str, list[list[str]]]:
     return out
 
 
-def check_agreement(sections: Sequence[str], agreement: Agreement) -> None:
+def check_agreement(sections: Sequence[str], agreement: Agreement, now: datetime | None = None) -> None:
     """Refuse the page (before anything is drawn) unless the objectives are agreed and at most one section waits for the owner."""
-    problems = agreement.problems(sections)
+    problems = agreement.problems(sections, now)
     if problems:
         raise AgreementError(f"{agreement.path} does not allow this page:\n  " + "\n  ".join(problems))
 
@@ -169,6 +260,15 @@ def agreement_table(sections: Sequence[str], agreement: Agreement) -> str:
     ]
     rows.append("accepted by the owner:")
     for name in (OBJECTIVES, *sections):
-        a = agreement.accepted.get(name.lower())
-        rows.append(f"  {name:<28} " + (f"{a.words} ({a.time})" if a else "WAITING for the owner"))
+        a, d = agreement.accepted.get(name.lower()), agreement.delegated.get(name.lower())
+        if a:
+            rows.append(f"  {name:<28} {a.words} ({a.time})")
+        elif d:
+            verdict = d.verdict()
+            rows.append(
+                f"  {name:<28} NOT ACCEPTED BY THE OWNER: reviewed in their absence, {verdict.value if verdict else 'no verdict'} ({d.report}); "
+                f"handed over in {d.words} ({d.time}), until {d.until}"
+            )
+        else:
+            rows.append(f"  {name:<28} WAITING for the owner")
     return "\n".join(rows)
