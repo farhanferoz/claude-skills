@@ -41,16 +41,38 @@ def test_the_versions_the_owner_found_wrong_are_refused_and_the_last_is_not() ->
     assert symbol_problems(A_NOW, []) == ["symbol N is used but not defined in its equations"]
 
 
+def fig(names: list[str | None], axes: list[str], shapes: list[str | None] = ()) -> dict:
+    """A Plotly figure as its JSON: traces with the given names, an axis titled by each of `axes` (title as a string or {"text"}), a shape named by each of `shapes`."""
+    layout = {f"{'xy'[k % 2]}axis{k // 2 or ''}": {"title": a if k % 2 else {"text": a}} for k, a in enumerate(axes)}
+    return {"data": [{"name": n} for n in names], "layout": {**layout, "shapes": [{"type": "rect", "name": n} for n in shapes]}}
+
+
+class Figure:
+    """What a Plotly Figure offers the check: its JSON."""
+
+    def __init__(self, spec: dict) -> None:
+        self.spec = spec
+
+    def to_plotly_json(self) -> dict:
+        return self.spec
+
+
 @pytest.mark.parametrize(
-    ("names", "axes", "marks", "says"),
+    ("figures", "marks", "says"),
     [
-        (["rows", "f(x)", "row beyond 3 SD"], [], MARKS, "'row beyond 3 SD' is drawn"),
-        (["rows", "f(x)", None], [], MARKS, "no name"),
-        (["rows"], [], MARKS, "'f\\(x\\)' is in the section's marks but not drawn"),
-        (["rows", "f(x)"], ["z₁ (others fixed)"], MARKS, "z is not defined"),
+        ([fig(["rows", "f(x)", "row beyond 3 SD"], [])], MARKS, "'row beyond 3 SD' is drawn"),
+        ([fig(["rows", "f(x)", None], [])], MARKS, "no name"),
+        ([fig(["rows"], [])], MARKS, "'f\\(x\\)' is in the section's marks but not drawn"),
+        ([fig(["rows", "f(x)"], ["z₁ (others fixed)"])], MARKS, "z is not defined"),
+        ([fig(["rows", "f(x)"], ["x̄ = (x₁ + x₂) / 5"]), fig([], ["rows (log scale)", "z₂"])], MARKS, "z is not defined"),  # a second figure's axis is read too
+        ([fig(["rows", "f(x)"], [], ["the 3 SD band", None])], {**MARKS, "the 3 SD band": "rows beyond"}, "a layout shape has no name"),
+        ([fig(["rows", "f(x)"], [], ["the 3 SD band"])], MARKS, "'the 3 SD band' is drawn but not in the section's marks"),
+        ([fig(["rows", "f(x)"], [])], {**MARKS, "the 3 SD band": "rows beyond"}, "'the 3 SD band' is in the section's marks but not drawn"),
     ],
 )
-def test_an_unexplained_drawing_is_refused(names: list[str | None], axes: list[str], marks: dict[str, str], says: str) -> None:
-    check_defined("toys", [A_NOW], WORDS, ["rows", "f(x)"], ["x̄ = (x₁ + x₂) / 5", "rows (log scale)"], MARKS)
+def test_an_unexplained_drawing_is_refused_whether_a_trace_a_shape_or_an_axis_title(figures: list[dict], marks: dict[str, str], says: str) -> None:
+    ok = [fig(["rows", "f(x)"], ["x̄ = (x₁ + x₂) / 5", "rows (log scale)"], ["the 3 SD band"])]
+    check_defined("toys", [A_NOW], WORDS, ok, {**MARKS, "the 3 SD band": "rows beyond"})
+    check_defined("toys", [A_NOW], WORDS, [Figure(ok[0])], {**MARKS, "the 3 SD band": "rows beyond"})  # a Plotly Figure is read through its JSON
     with pytest.raises(DefinedError, match=says):
-        check_defined("toys", [A_NOW], WORDS, names, axes, marks)
+        check_defined("toys", [A_NOW], WORDS, figures, marks)
