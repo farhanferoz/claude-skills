@@ -19,7 +19,7 @@ OBJECTIVES = (
     '| 3 | Compare with a fourth model | "what about boosted trees" | not shown: no stored runs | |\n\n'
 )
 HEAD = "## Accepted by the owner\n\n| What | Owner's words | Time (UTC) |\n|---|---|---|\n"
-UNSKETCHED = HEAD + '| objectives | "1 and 2 approved" | 2026-12-02 10:50 |\n'
+UNSKETCHED = HEAD + '| objectives 1-2 | "1 and 2 approved" | 2026-12-02 10:50 |\n'
 AGREED = UNSKETCHED + '| toys sketch | "yes, that picture" | 2026-12-02 10:55 |\n'
 
 
@@ -41,13 +41,13 @@ def test_no_objectives_file_is_refused(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "says"),
     [
-        (OBJECTIVES + HEAD, "has not accepted the objectives"),
+        (OBJECTIVES + HEAD, "section 'toys' serves objective 1, which the owner has not accepted"),
         (AGREED, "no rows"),
         (OBJECTIVES + UNSKETCHED, "section 'toys': the owner has not accepted its sketch"),
         (OBJECTIVES.replace('"start with description of toy"', "the toys") + AGREED, "objective 1: no quoted words"),
         (OBJECTIVES.replace("| toys |", "| |") + AGREED, "objective 1: name the section"),
         (OBJECTIVES.replace("not shown: no stored runs", "not shown:") + AGREED, "objective 3: name the section"),
-        (OBJECTIVES + HEAD + "| objectives | fine | 2026-12-02 10:50 |\n", "'objectives' is marked accepted without"),
+        (OBJECTIVES + HEAD + "| objectives 1-2 | fine | 2026-12-02 10:50 |\n", "'objectives 1-2' is marked accepted without"),
         (
             OBJECTIVES + AGREED + '| toyz | "good" | 2026-12-02 12:10 |\n',
             "'toyz' is marked accepted but is not a section",
@@ -117,7 +117,6 @@ def test_a_section_reviewed_in_the_owners_absence_clears_the_next_until_its_end_
         ({"body": report("toys", "ship / fix-first / needs-more-discovery")}, NIGHT, "has no 'Recommendation"),
         ({"words": "you decide"}, NIGHT, "without the owner's quoted words handing"),
         ({}, MORNING, "section 'toys': the review in the owner's absence ended"),
-        ({"what": "objectives"}, NIGHT, "accepted by the owner alone"),
         ({"body": report("curves")}, NIGHT, "does not name 'toys'"),
         ({"body": ""}, NIGHT, "does not exist"),
     ],
@@ -141,3 +140,35 @@ def test_the_standard_page_is_read_with_the_owners_words_and_refused_when_not_re
         path.write_text(text)
         with pytest.raises(AgreementError, match="record the page the owner named as the standard, with their words"):
             standard_page(path)
+
+
+ASKED = '"Imagine that it\'s tomorrow morning. You have the whole night."'
+NIGHT_ROW = f"| objectives 3 | none | {ASKED} | 2026-12-10 18:55 | 2026-12-11 08:00 |\n"
+
+
+def test_a_section_is_held_only_by_the_objectives_it_serves_and_the_old_key_names_its_remedy(tmp_path: Path) -> None:
+    later = OBJECTIVES.replace("| not shown: no stored runs |", "| later |")
+    text = later + AGREED + '| toys | "good" | 2026-12-02 12:10 |\n| later sketch | "y" | 2026-12-02 12:11 |\n'
+    check_agreement(["toys"], agreement(tmp_path, text))  # a part whose objectives are accepted is not held by the objectives of another part
+    with pytest.raises(AgreementError, match="section 'later' serves objective 3, which the owner has not accepted"):
+        check_agreement(["later"], agreement(tmp_path, text))
+    old = text.replace("| objectives 1-2 |", "| objectives |")
+    with pytest.raises(AgreementError, match="'objectives' in 'accepted by the owner' names no objective numbers: key the row as 'objectives <n>-<m>'"):
+        check_agreement(["toys"], agreement(tmp_path, old))
+    with pytest.raises(AgreementError, match="'objectives 1-9' in 'accepted by the owner' names objective 4, 5, 6, 7, 8, 9, which the objectives table does not have"):
+        check_agreement(["toys"], agreement(tmp_path, text.replace("objectives 1-2", "objectives 1-9")))
+
+
+def test_objectives_drawn_in_the_owners_absence_are_printed_not_accepted_and_permit_drawing_only_until_the_row_ends(tmp_path: Path) -> None:
+    later = OBJECTIVES.replace("| not shown: no stored runs |", "| later |")
+    text = later + AGREED + '| later sketch | "y" | 2026-12-02 12:11 |\n\n' + ABSENCE + NIGHT_ROW
+    loaded = agreement(tmp_path, text)
+    check_agreement(["later"], loaded, NIGHT)
+    assert loaded.not_accepted_lines() == ["objectives 3: NOT ACCEPTED by the owner"]
+    assert agreement_table(["later"], loaded).splitlines()[0] == "objectives 3: NOT ACCEPTED by the owner"
+    assert "objectives 3" not in loaded.accepted  # the objectives are never marked accepted
+    with pytest.raises(AgreementError, match="section 'later' serves objective 3, which the owner has not accepted"):
+        check_agreement(["later"], loaded, MORNING)
+    for row, says in [(NIGHT_ROW.replace(ASKED, "you decide"), "without the owner's quoted words handing"), (NIGHT_ROW.replace("objectives 3", "objectives"), "a row here accepts nothing")]:
+        with pytest.raises(AgreementError, match=says):
+            check_agreement(["later"], agreement(tmp_path, later + AGREED + '| later sketch | "y" | 2026-12-02 12:11 |\n\n' + ABSENCE + row), NIGHT)

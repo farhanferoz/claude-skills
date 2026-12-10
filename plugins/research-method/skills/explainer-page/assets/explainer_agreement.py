@@ -16,9 +16,13 @@ draws anything. The agreement is one Markdown file beside the page, with two tab
 
     | What | Owner's words | Time (UTC) |
     |---|---|---|
-    | objectives | "1 & 2 approved" | 2026-12-02 10:50 |
+    | objectives 1-2 | "1 & 2 approved" | 2026-12-02 10:50 |
     | toys sketch | "yes, that picture" | 2026-12-02 10:55 |
     | toys | "good, go on" | 2026-12-02 12:10 |
+
+An acceptance of objectives is keyed by the objective numbers the owner's quoted words cover: `objectives 1-2`, `objectives 4`,
+`objectives 1-3, 5` (10 Dec 2026). A section is drawn only when every objective it serves lies in an accepted range, so one
+part of a page is not held by another part's objectives. The key `objectives` without numbers is refused.
 
 The page the owner named as the standard of density (10 Dec 2026: the written page is held to it, section by section) is
 recorded in a fourth table, one row, and `standard_page` refuses the build when it is absent:
@@ -45,12 +49,21 @@ adjudicator while they are away (10 Dec 2026: "also adjudicate the demo. Individ
 A row clears its section (or sketch) as an acceptance would, but only while the adjudication file exists, names the
 section and its last `Recommendation:` line names `ship` alone, and only until the row's end. It is never an
 acceptance: it is printed as not accepted by the owner, and the objectives table cannot be cleared this way.
+
+The same table holds one more kind of row, keyed `objectives <n>-<m>`, only on the owner's own quoted words asking for the
+page to be built while they are away (10 Dec 2026), with the time they said it and the time they will look again:
+
+    | objectives 15-23 | none | "Imagine that it's tomorrow morning. You have the whole night." | 2026-12-10 18:55 | 2026-12-11 07:00 |
+
+Until its end the row permits drawing the sections that serve those objectives. It accepts nothing: the objectives stay
+NOT ACCEPTED, `agreement_table` prints that first at every build, `not_accepted_lines` hands the same lines to the draft's
+banner, and the handover lists them first.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -60,6 +73,10 @@ from pathlib import Path
 OBJECTIVES = "objectives"
 #: A section's agreed picture is accepted under its name with this ending, before the section is drawn (a format fact).
 SKETCH = " sketch"
+#: An acceptance (or a review in the owner's absence) of objectives is keyed `objectives <numbers>`, each number `n` or a range `n-m`,
+#: joined by commas or "and" (a format fact).
+_NUMBERS = re.compile(r"^objectives\s+(\d+(?:\s*-\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*-\s*\d+)?)*)$")
+_SPAN = re.compile(r"(\d+)(?:\s*-\s*(\d+))?")
 #: How a row says its objective is deliberately not on the page, with the reason after the colon (a format fact).
 NOT_SHOWN = re.compile(r"^not shown:?", re.I)
 #: The owner's own words are recorded as a quotation (a format fact).
@@ -122,13 +139,32 @@ class Delegated:
         named = {v.lower() for v in _VERDICT.findall(lines[-1])} if lines else set()
         return Verdict(named.pop()) if len(named) == 1 else None
 
+    def live(self, now: datetime) -> bool:
+        """Whether the row's end is still ahead at `now`."""
+        return now < _utc(self.until)
+
     def clears(self, now: datetime) -> bool:
         """Whether the row stands in for an acceptance at `now`: a `ship` verdict, before the row's end."""
-        return self.verdict() is Verdict.SHIP and now < _utc(self.until)
+        return self.verdict() is Verdict.SHIP and self.live(now)
 
 
 def _utc(text: str) -> datetime:
     return datetime.strptime(text.strip(), TIME_FORMAT).replace(tzinfo=UTC)
+
+
+def is_objectives_key(key: str) -> bool:
+    """Whether a row's key is about the objectives: `objectives` alone (refused) or `objectives <numbers>`."""
+    return key == OBJECTIVES or key.startswith(f"{OBJECTIVES} ")
+
+
+def _not_accepted(key: str) -> str:
+    return f"{key}: NOT ACCEPTED by the owner"
+
+
+def objective_numbers(key: str) -> frozenset[int]:
+    """The objective numbers a key like `objectives 12-13` names; empty when it names none (no numbers, or a range that runs backwards)."""
+    found = _NUMBERS.match(" ".join(key.lower().split()))
+    return frozenset(n for lo, hi in _SPAN.findall(found[1]) for n in range(int(lo), int(hi or lo) + 1)) if found else frozenset()
 
 
 @dataclass(frozen=True)
@@ -156,35 +192,28 @@ class Agreement:
         delegated = {r[0].strip().lower(): _delegated(r, path) for r in tables.get(DELEGATED, [])}
         return cls(objectives, accepted, path, delegated)
 
+    def cleared(self, now: datetime) -> set[str]:
+        """The sections and sketches that stand accepted at `now`: the owner's acceptances and the reviews in their absence that clear."""
+        return set(self.accepted) | {k for k, d in self.delegated.items() if d.clears(now)}
+
+    def not_accepted_lines(self) -> list[str]:
+        """One line per objective range drawn in the owner's absence: `objectives <n>-<m>: NOT ACCEPTED by the owner`."""
+        return [_not_accepted(k) for k in self.delegated if is_objectives_key(k)]
+
     def problems(self, sections: Sequence[str], now: datetime | None = None) -> list[str]:
         """Every reason the page may not be drawn as it stands, for the ids of the sections the builder wants to draw."""
         now = now or datetime.now(UTC)
-        out = []
-        if not self.objectives:
-            out.append("the objectives table has no rows: list what the owner asked for, in their words")
-        for o in self.objectives:
-            if not _QUOTE.search(o.words):
-                out.append(
-                    f'objective {o.number}: no quoted words of the owner ("..."); an objective nobody asked for is not one'
-                )
-            if not o.sections and not o.not_shown:
-                out.append(f"objective {o.number}: name the section that meets it, or write 'not shown: <reason>'")
-        if OBJECTIVES not in self.accepted:
-            out.append(
-                "the owner has not accepted the objectives table: send it, and record their words in 'Accepted by the owner'"
-            )
+        served = {s for o in self.objectives for s in o.sections}
+        known = served | {f"{s}{SKETCH}" for s in served}
+        out = self._objective_problems()
         unquoted = [k for k, a in self.accepted.items() if not _QUOTE.search(a.words)]
         out += [f"'{k}' is marked accepted without the owner's quoted words" for k in unquoted]
-        served = {s for o in self.objectives for s in o.sections}
         out += [f"section '{s}' serves no objective in the table" for s in sections if s.lower() not in served]
-        known = served | {OBJECTIVES} | {f"{s}{SKETCH}" for s in served}
-        out += [
-            f"'{k}' is marked accepted but is not a section named in the objectives table"
-            for k in self.accepted
-            if k not in known
-        ]
-        out += self._delegation_problems(known - {OBJECTIVES}, sections, now)
-        cleared = set(self.accepted) | {k for k, d in self.delegated.items() if d.clears(now)}
+        out += [f"'{k}' is marked accepted but is not a section named in the objectives table" for k in self.accepted if k not in known and not is_objectives_key(k)]
+        out += self._range_problems(self.accepted, "accepted by the owner")
+        out += self._coverage_problems(sections, now)
+        out += self._delegation_problems(known, sections, now)
+        cleared = self.cleared(now)
         waiting = [s for s in sections if s.lower() not in cleared]
         out += [
             f"section '{s}': the owner has not accepted its sketch: send a rough one, record their words as '{s.lower()}{SKETCH}'"
@@ -197,13 +226,55 @@ class Agreement:
             )
         return out
 
+    def _objective_problems(self) -> list[str]:
+        """Rows of the objectives table that are not complete."""
+        out = ["the objectives table has no rows: list what the owner asked for, in their words"] if not self.objectives else []
+        for o in self.objectives:
+            if not _QUOTE.search(o.words):
+                out.append(f'objective {o.number}: no quoted words of the owner ("..."); an objective nobody asked for is not one')
+            if not o.sections and not o.not_shown:
+                out.append(f"objective {o.number}: name the section that meets it, or write 'not shown: <reason>'")
+            if o.sections and not o.number.isdigit():
+                out.append(f"objective {o.number}: number it with a whole number, so that a row can name it as 'objectives <n>-<m>'")
+        return out
+
+    def _range_problems(self, rows: Mapping[str, object], table: str) -> list[str]:
+        """Rows of `table` keyed `objectives ...` that name no objective, or one the objectives table does not have."""
+        numbers = {int(o.number) for o in self.objectives if o.number.isdigit()}
+        out = []
+        for k in (k for k in rows if is_objectives_key(k)):
+            named = objective_numbers(k)
+            if not named:
+                out.append(f"'{k}' in '{table}' names no objective numbers: key the row as 'objectives <n>-<m>', the numbers the owner's quoted words cover"
+                           + (" (a row here accepts nothing: the objectives stay the owner's alone)" if table == DELEGATED else ""))
+            elif named - numbers:
+                out.append(f"'{k}' in '{table}' names objective {', '.join(map(str, sorted(named - numbers)))}, which the objectives table does not have")
+        return out
+
+    def _coverage_problems(self, sections: Sequence[str], now: datetime) -> list[str]:
+        """A section is drawn only when every objective it serves is accepted by the owner, or is being drawn in their absence on their own words."""
+        accepted = {n for k in self.accepted for n in objective_numbers(k)}
+        absent = {n for k, d in self.delegated.items() if d.live(now) for n in objective_numbers(k)}
+        out = []
+        for s in sections:
+            lacking = [o.number for o in self.objectives if s.lower() in o.sections and not (o.number.isdigit() and int(o.number) in accepted | absent)]
+            if lacking:
+                out.append(
+                    f"section '{s}' serves objective {', '.join(lacking)}, which the owner has not accepted: send the table, and record their words as "
+                    f"'objectives <n>-<m>' in 'Accepted by the owner' (when they are away, only their own words asking for the page to be built "
+                    f"while they are away, as a row of '{DELEGATED.capitalize()}' keyed 'objectives <n>-<m>')"
+                )
+        return out
+
     def _delegation_problems(self, known: set[str], sections: Sequence[str], now: datetime) -> list[str]:
         """Rows of the absence table that cannot stand in for an acceptance, each with its remedy."""
-        out = [f"'{k}' cannot be reviewed in the owner's absence: the objectives are accepted by the owner alone" for k in self.delegated if k == OBJECTIVES]
-        out += [f"'{k}' is reviewed in the owner's absence but is not a section named in the objectives table" for k in self.delegated if k not in known | {OBJECTIVES}]
+        out = self._range_problems(self.delegated, DELEGATED)
+        out += [f"'{k}' is reviewed in the owner's absence but is not a section named in the objectives table" for k in self.delegated if k not in known and not is_objectives_key(k)]
         for k, d in self.delegated.items():
             if not _QUOTE.search(d.words):
                 out.append(f"'{k}' is reviewed in the owner's absence without the owner's quoted words handing the review over")
+            if is_objectives_key(k):
+                continue  # a row of objectives is the owner's words asking for the page, with no adjudication behind it
             if not d.report.exists():
                 out.append(f"'{k}': the adjudication {d.report} does not exist")
             elif k.removesuffix(SKETCH) not in d.report.read_text().lower():
@@ -299,14 +370,17 @@ def check_agreement(sections: Sequence[str], agreement: Agreement, now: datetime
 
 
 def agreement_table(sections: Sequence[str], agreement: Agreement) -> str:
-    """What the build read: each objective's section and, per section on the page, the owner's recorded words and their time."""
-    rows = ["objectives and where each is met:"]
+    """What the build read: first each objective range drawn without the owner's acceptance, then each objective's section and, per section on the page, the owner's recorded words and their time."""
+    rows = []
+    for k, d in ((k, d) for k, d in agreement.delegated.items() if is_objectives_key(k)):
+        rows += [_not_accepted(k), f"  drawn on their words {d.words} ({d.time}), until {d.until}"]
+    rows.append("objectives and where each is met:")
     rows += [
         f"  {o.number:>3}  {', '.join(o.sections) if o.sections else 'not shown (' + o.not_shown + ')':<28} {o.text}"
         for o in agreement.objectives
     ]
     rows.append("accepted by the owner:")
-    for name in (OBJECTIVES, *sections):
+    for name in (*([k for k in agreement.accepted if is_objectives_key(k)] or [OBJECTIVES]), *sections):
         a, d = agreement.accepted.get(name.lower()), agreement.delegated.get(name.lower())
         if a:
             rows.append(f"  {name:<28} {a.words} ({a.time})")
