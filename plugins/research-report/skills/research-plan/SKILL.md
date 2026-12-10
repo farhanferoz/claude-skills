@@ -30,7 +30,8 @@ Copy this checklist and track it:
   or marked as an estimate. Gaps the reviewer has named.
 - [ ] 2. **Draft into `assets/plan_template.md`'s order** (rule 11). Crisp is not shorthand: define each term once
   in Words used, give each item an id and a row, write verdicts as plain judgements, keep numbers out of table
-  cells. Follow the project's writing standard for prose.
+  cells. Follow the project's writing standard for prose, and apply the `writing-style` skill to every sentence and
+  table cell before the first build.
 - [ ] 3. **Build:** `bash scripts/build_plan.sh <plan.md> <out.pdf> [attached file names]`. The build stops on any
   rule a script can decide, naming each problem and its remedy. Fix the text; never relax the config to pass.
 - [ ] 4. **Read every rendered page** (rule 22): headings, tables whole on their page, maths, figure text.
