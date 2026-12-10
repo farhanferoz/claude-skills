@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
-from explainer_agreement import Agreement, AgreementError, agreement_table, check_agreement  # noqa: E402
+from explainer_agreement import Agreement, AgreementError, agreement_table, check_agreement, standard_page  # noqa: E402
 
 OBJECTIVES = (
     "## Objectives\n\n| # | Objective | Owner's words | Section | Picture |\n|---|---|---|---|---|\n"
@@ -126,3 +126,16 @@ def test_a_review_in_the_owners_absence_that_cannot_stand_in_is_refused_and_name
     text = OBJECTIVES + AGREED + "\n" + ABSENCE + absent(tmp_path, **{"what": "toys", **change}) + absent(tmp_path, "curves sketch")
     with pytest.raises(AgreementError, match=says):
         check_agreement(["toys", "curves"], agreement(tmp_path, text), now)
+
+
+STANDARD = "## Standard\n\n| What | Page | Owner's words | Time (UTC) |\n|---|---|---|---|\n"
+
+
+def test_the_standard_page_is_read_with_the_owners_words_and_refused_when_not_recorded(tmp_path: Path) -> None:
+    path = tmp_path / "objectives.md"
+    path.write_text(OBJECTIVES + AGREED + STANDARD + '| standard | pages/arfc.html | "a pretty good one" | 2026-12-10 18:56 |\n')
+    assert standard_page(path) == (tmp_path / "pages/arfc.html", '"a pretty good one"')
+    for text in (OBJECTIVES + AGREED, OBJECTIVES + STANDARD, OBJECTIVES + STANDARD + "| standard | pages/arfc.html | fine | 2026-12-10 18:56 |\n"):
+        path.write_text(text)
+        with pytest.raises(AgreementError, match="record the page the owner named as the standard, with their words"):
+            standard_page(path)

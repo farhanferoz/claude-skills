@@ -20,6 +20,15 @@ draws anything. The agreement is one Markdown file beside the page, with two tab
     | toys sketch | "yes, that picture" | 2026-12-02 10:55 |
     | toys | "good, go on" | 2026-12-02 12:10 |
 
+The page the owner named as the standard of density (10 Dec 2026: the written page is held to it, section by section) is
+recorded in a fourth table, one row, and `standard_page` refuses the build when it is absent:
+
+    ## Standard
+
+    | What | Page | Owner's words | Time (UTC) |
+    |---|---|---|---|
+    | standard | /path/to/covariance_forms_explainer.html | "The demo we did for ARFC ... is a pretty good one" | 2026-12-10 18:56 |
+
 The check reads the file; it cannot tell whether a quoted sentence was really said. `agreement_table` prints every
 quote with its time at each build, so the owner sees what was recorded in their name.
 
@@ -242,6 +251,31 @@ def _tables(text: str) -> dict[str, list[list[str]]]:
             elif seen_rule:
                 out.setdefault(heading, []).append(cells)
     return out
+
+
+#: The row of the "Standard" table that names the page the written page is held to (a format fact).
+STANDARD = "standard"
+
+
+def standard_page(agreement: Path) -> tuple[Path, str]:
+    """The page the owner named as the standard, and their quoted words, from the `## Standard` table of the agreement file.
+
+    Raises AgreementError when the table has no `standard` row or the row quotes no words of the owner: nothing is measured against
+    a standard nobody named.
+    """
+    if not agreement.exists():
+        msg = f"{agreement} does not exist: list the owner's objectives there before drawing (explainer-page step 0)"
+        raise AgreementError(msg)
+    rows = [r for r in _tables(agreement.read_text()).get(STANDARD, []) if r and r[0].strip().lower() == STANDARD]
+    remedy = "record the page the owner named as the standard, with their words, as a row `| standard | <page> | \"<their words>\" | <time> |` under '## Standard'"
+    if not rows or len(rows[0]) < 3 or not rows[0][1].strip():  # noqa: PLR2004 - what, page, owner's words
+        msg = f"{agreement} names no standard page for the written page: {remedy}"
+        raise AgreementError(msg)
+    page, words = rows[0][1].strip(), rows[0][2].strip()
+    if not _QUOTE.search(words):
+        msg = f"{agreement}: the standard page {page} has no quoted words of the owner: {remedy}"
+        raise AgreementError(msg)
+    return (Path(page) if Path(page).is_absolute() else agreement.parent / page), words
 
 
 def check_agreement(sections: Sequence[str], agreement: Agreement, now: datetime | None = None) -> None:

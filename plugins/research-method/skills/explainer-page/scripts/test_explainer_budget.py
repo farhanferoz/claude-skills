@@ -3,13 +3,16 @@
 Run: python3 -m pytest scripts/test_explainer_budget.py -q   (from the skill folder; seconds; needs pandoc)
 """
 
+import json
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
-from explainer_budget import Budget, BudgetError, Section, check_page, prose_words, word_table  # noqa: E402
+from explainer_budget import (  # noqa: E402
+    Budget, BudgetError, Section, Standard, check_page, check_written, measure_page, prose_words, word_table, written_table,
+)
 
 
 def words(n: int) -> str:
@@ -59,3 +62,85 @@ def test_without_a_reference_nothing_is_refused_and_the_table_says_so() -> None:
     check_page([section(lead=words(500))], None)
     table = word_table([section(), section(title="10. Why the fit and the scores disagree")], None)
     assert table.startswith("NO REFERENCE") and "10. Why the fit" in table
+
+
+# The written page: the rendered HTML, held to a standard page's own longest block, cell and run (10 Dec 2026).
+
+
+def slotted(slot: str, n: int) -> str:
+    return f'<p data-slot="{slot}">{words(n)}</p>'
+
+
+FIGURE = "<svg><path d='M0 0'/></svg>"
+TABLE = "<table>" + "".join(f"<tr><td>{words(8)}</td></tr>" for _ in range(30)) + "</table>"
+
+
+def html_page(*sections: str) -> str:
+    return "<html><body><h1>Title</h1>" + "".join(f"<h2>{k}. Section</h2>{body}" for k, body in enumerate(sections)) + "</body></html>"
+
+
+@pytest.fixture
+def standard(tmp_path: Path) -> Standard:
+    """A standard page whose longest block, cell and run are known: 40, 10 and 40 words."""
+    page = tmp_path / "standard.html"
+    page.write_text(html_page(slotted("lead", 40) + FIGURE + slotted("caption", 30) + f"<table><tr><td>{words(10)}</td></tr></table>"))
+    return Standard.from_page(page)
+
+
+def test_the_standard_is_measured_from_the_page_not_typed(standard: Standard) -> None:
+    longest_block, longest_cell, longest_run = 40, 10, 40  # what the fixture's page holds
+    assert (standard.paragraph, standard.cell, standard.run) == (longest_block, longest_cell, longest_run)
+
+
+def test_a_paragraph_denser_than_the_standard_is_refused_in_a_one_figure_section(standard: Standard) -> None:
+    with pytest.raises(BudgetError, match=r"0\. Section: lead block of 150 words, the standard's longest paragraph is 40"):
+        check_written(html_page(slotted("lead", 150) + FIGURE), standard)
+
+
+def test_a_section_with_many_figures_captions_and_table_rows_passes_however_large_its_total(standard: Standard) -> None:
+    body = slotted("lead", 30) + "".join(FIGURE + slotted("caption", 40) for _ in range(3)) + TABLE
+    [section] = check_written(html_page(body), standard)
+    assert sum(b.words for b in section.blocks) + sum(section.cells) > 3 * standard.paragraph  # a section-total bar would have refused this
+
+
+def test_prose_with_no_slot_is_refused_and_named(standard: Standard) -> None:
+    with pytest.raises(BudgetError, match="prose with no slot .*'word word"):
+        check_written(html_page(slotted("lead", 5) + FIGURE + f"<p>{words(5)}</p>"), standard)
+
+
+def test_an_empty_svg_between_two_paragraphs_does_not_split_the_run_but_a_drawn_one_does(standard: Standard) -> None:
+    halves = slotted("step", 25), slotted("step", 25)
+    with pytest.raises(BudgetError, match="unbroken run of 50 words, the standard's longest run is 40"):
+        check_written(html_page(halves[0] + "<svg></svg>" + halves[1]), standard)  # the decoy
+    check_written(html_page(halves[0] + FIGURE + halves[1]), standard)  # a shown figure ends the run
+
+
+def test_a_semicolon_in_a_caption_is_refused_but_not_in_maths(standard: Standard) -> None:
+    check_written(html_page(slotted("lead", 5) + FIGURE + '<p data-slot="caption">a map <math><mi>x;y</mi></math> shown.</p>'), standard)
+    with pytest.raises(BudgetError, match="semicolon in prose block 'the curve rises; the other falls.'"):
+        check_written(html_page(FIGURE + '<p data-slot="caption">the curve rises; the other falls.</p>'), standard)
+
+
+def test_slots_are_counted_per_section(standard: Standard) -> None:
+    two_leads = slotted("lead", 5) + slotted("lead", 5) + FIGURE + FIGURE + slotted("caption", 5) + slotted("caption", 5) + slotted("caption", 5)
+    with pytest.raises(BudgetError) as err:
+        check_written(html_page(two_leads, slotted("lead", 5) + '<p data-slot="aside">x y</p>'), standard)
+    assert "2 lead blocks" in str(err.value) and "3 captions for 2 figures" in str(err.value) and "unknown slot 'aside'" in str(err.value)
+
+
+def test_folds_hidden_text_and_inline_maths_are_not_prose_and_only_shown_things_break_a_run() -> None:
+    body = (f'<p data-slot="lead">{words(3)} <math><mi>x</mi></math> {words(3)}</p><details><summary>Words</summary><p>{words(7)}</p></details>'
+            f'<p hidden>{words(9)}</p><div style="display: none">{words(9)}</div><input type="range">{slotted("step", 4)}'
+            f'<math display="block"><mi>y</mi></math>{slotted("step", 2)}<math display="block"></math>{slotted("step", 1)}')
+    [section] = measure_page(html_page(body))
+    assert (section.runs, section.folded, section.equations) == ([6, 4, 3], 8, 1)  # the empty display maths does not break; the fold is counted apart
+
+
+def test_plot_text_is_read_from_the_figure_json_and_hover_text_is_not(standard: Standard) -> None:
+    layout = {"title": {"text": words(41)}, "annotations": [{"text": "short", "hovertext": words(90)}]}
+    call = f'<div id="f1" class="plotly-graph-div"></div><script>Plotly.newPlot("f1", [{{"name": "a", "hovertext": "{words(90)}"}}], {json.dumps(layout)}, {{}})</script>'
+    [section] = measure_page(html_page(call))
+    assert (section.figures, sorted(section.figure_text)) == (1, [1, 1, 41])
+    with pytest.raises(BudgetError, match="figure text of 41 words"):
+        check_written(html_page(call), standard)
+    assert "fig text" in written_table([section], standard)

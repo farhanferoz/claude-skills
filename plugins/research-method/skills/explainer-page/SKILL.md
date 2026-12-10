@@ -48,8 +48,8 @@ Copy this checklist and track it:
 - [ ] 3. **Write each section in the template** (below). The mechanism comes before any measured result.
 - [ ] 4. **Build with the checks on**, into a draft folder: `check_defined` (every symbol, curve, mark and axis letter is
   defined, and used), numbers read from result files, the parts adding back where a sum is shown,
-  code citations found at build time, and `assets/explainer_budget.py`'s density check against the reference, printing the whole page's
-  word table at every build. Every claim the prose makes about the page's numbers (a comparison, a best-at, a sum
+  code citations found at build time, and `assets/explainer_budget.py`'s written-page check against the standard the owner named
+  (slots, density, runs, writing style), printing the whole page's word table at every build. Every claim the prose makes about the page's numbers (a comparison, a best-at, a sum
   and its parts, a law) is computed and asserted by the build, so the build refuses when it stops holding. The
   assertions run at every slider stop, not only the opening one: no stop shows a missing or non-finite value, and a
   panel the caption does not say the slider moves is identical at every stop (rule 23). A worked number or curve
@@ -123,13 +123,38 @@ cannot judge whether a definition is clear; the reader does. The builder calls `
 
 ## Using the density check
 
-There are no typed word limits: a page may have more sections, symbols and figures. What it may not be is denser
-than a document the owner approved (the reference): no lead, caption, takeaway or block of extra text longer than
-the reference's longest paragraph, and no symbol entry longer than its longest table cell. The reference is a
-setting of the builder (a CLI flag or a named setting, never typed into the check); until the owner approves an
-explainer page, the project's approved plan serves, and an approved page then becomes the reference for the next.
+The written page is checked, not only the slot objects the builder fills: the slot objects never see body tables, mechanism
+text or plot text, and a check that reads only them passed sections of 478 to 968 words (10 Dec 2026). There are no typed
+word limits, and no section-total bar either (the owner: "don't replace those with hard-coded values. They don't work as
+well. Every demo is different."). Every threshold is measured from the standard: the page the owner named as the
+standard of density, recorded in the agreement file under `## Standard` with their quoted words
+(`explainer_agreement.standard_page`; the build and the publish refuse when it is absent). A page may have more
+sections, symbols and figures; what it may not be is denser than the standard.
 
-`assets/explainer_budget.py` holds `Budget.from_reference(path)`, `Section`, `check_page(sections, budget)` and
-`word_table(sections, budget)`. The reference is measured by `density.lua` (research-report plugin,
-research-plan/assets), the measure the plan checker uses, run through pandoc. With no reference the table says so
-and nothing is refused. Tests: `python3 -m pytest scripts/test_explainer_budget.py -q` (seconds, needs pandoc).
+`assets/explainer_budget.py` holds `measure_page(html)`, `Standard.from_page(path)`, `check_written(html, standard)` and
+`written_table(sections, standard)`. The check reads the rendered HTML, what a reader sees with nothing moved, hovered or
+unfolded: it leaves out folds (`<details>`), hidden elements, scripts and maths, and counts prose, table cells and plot
+text (titles, annotations, legend names from the Plotly JSON, svg text). It refuses, naming the section and the
+block's first words:
+
+1. **Slots.** Every visible prose block sits in a declared slot: the builder sets `data-slot` to one of `lead`, `caption`,
+   `step`, `legend`, `takeaway` on the element holding it (h3 to h5 are headings, a slot of their own). At most one lead
+   and one takeaway a section, and no more captions than figures, tables and equations.
+2. **Density.** No prose block or plot text longer than the standard's longest paragraph, no table cell longer than its
+   longest cell, maths excluded.
+3. **Runs.** No unbroken run of prose, the words between two shown things, longer than the standard's longest run. Only a
+   drawn figure, a non-empty table, a non-empty display equation or a step control (`<input type="range">`) breaks a run;
+   inline maths, folds, headings and an empty `<svg>` do not, so a decoy cannot split a wall.
+4. **Writing style.** No semicolon in any visible prose block, table cell or plot text (the owner's style rule: "Zero
+   semicolons"); maths is not prose.
+
+Section totals are printed by `written_table` at every build (prose, table, plot text and folded words, longest run, blocks
+over the paragraph) and never refused. The remedy is the same each time: cut the block to its claim; move numbers to hover
+or the section's Numbers and provenance fold; split a wall only where a figure, table or equation shows the next step. The
+builder writes the standard page's path into `standard.txt` of the draft, and `explainer_publish.publish` re-runs the
+check on the draft's `index.html` against it, so a draft without it, or that fails it, is not published.
+
+The older slot objects (`Budget.from_reference`, `Section`, `check_page`, `word_table`) stay for builders that fill
+slots from strings; `Budget` measures a Markdown or pandoc-readable reference with `density.lua` (research-report plugin,
+research-plan/assets), the measure the plan checker uses, and `Standard.from_page` does the same, with maths removed,
+for a non-HTML standard. Tests: `python3 -m pytest scripts/ -q` (seconds; the density.lua tests need pandoc).
