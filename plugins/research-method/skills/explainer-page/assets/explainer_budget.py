@@ -654,12 +654,12 @@ def check_written(page_html: str, standard: Standard) -> list[WrittenSection]:
 
 
 def written_table(sections: Sequence[WrittenSection], standard: Standard) -> str:
-    """Words per section by kind, the longest unbroken run and the blocks over the standard's paragraph: printed at every build, refuses nothing."""
-    cols = ("prose", "table", "fig text", "folded", "run", "over")
+    """Words per section by kind, the longest unbroken run and the points `check_written` refuses there (any kind: length, slot, style): printed, refuses nothing."""
+    cols = ("prose", "table", "fig text", "folded", "run", "refused")
     rows = [f"standard {standard.page}: longest paragraph {standard.paragraph}, cell {standard.cell}, run {standard.run}, fold entry {standard.fold_entry}",
             f"{'section':<44}" + "".join(f"{c:>9}" for c in cols)]
     for s in sections:
-        over = sum(b.words > standard.paragraph for b in s.blocks)
-        values = (sum(b.words for b in s.blocks), sum(s.cells), sum(s.figure_text), s.folded, max(s.runs, default=0), over)
+        refused = len(_section_problems(s, standard))  # the check's own rule, so the table never shows 0 for a section the build refuses
+        values = (sum(b.words for b in s.blocks), sum(s.cells), sum(s.figure_text), s.folded, max(s.runs, default=0), refused)
         rows.append(f"{s.title[:43]:<44}" + "".join(f"{v:>9}" for v in values))
     return "\n".join(rows)

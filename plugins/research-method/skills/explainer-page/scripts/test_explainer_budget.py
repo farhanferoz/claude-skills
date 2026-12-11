@@ -176,6 +176,8 @@ def test_a_fold_entry_longer_than_the_standards_is_refused_whatever_its_tag_and_
         check_written(html_page(f"<details><summary>{words(31)}</summary><p>{words(2)}</p></details>"), standard)
     [section] = measure_page(html_page(fold(f"<p>{words(20)}</p><p>{words(20)}</p>")))
     assert (section.folded, section.fold_blocks) == (41, [1, 20, 20])  # the section's folded total is the sum of its blocks, never a bar
+    [long_entry] = measure_page(html_page(fold(f"<p>{words(26)}</p>")))
+    assert written_table([long_entry], standard).splitlines()[-1].split()[-1] == "1"  # the printed table counts what the check refuses, not only long paragraphs
 
 
 def test_a_standard_with_no_fold_holds_folds_to_its_longest_paragraph(tmp_path: Path) -> None:
