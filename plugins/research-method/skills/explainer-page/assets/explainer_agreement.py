@@ -197,8 +197,10 @@ class Agreement:
         return set(self.accepted) | {k for k, d in self.delegated.items() if d.clears(now)}
 
     def not_accepted_lines(self) -> list[str]:
-        """One line per objective range drawn in the owner's absence: `objectives <n>-<m>: NOT ACCEPTED by the owner`."""
-        return [_not_accepted(k) for k in self.delegated if is_objectives_key(k)]
+        """One line per objective range drawn in the owner's absence (`objectives <n>-<m>: NOT ACCEPTED by the owner`), then one naming the sections reviewed in their absence that they have not accepted."""
+        lines = [_not_accepted(k) for k in self.delegated if is_objectives_key(k)]
+        sections = [k for k in self.delegated if not is_objectives_key(k) and not k.endswith(SKETCH) and k not in self.accepted]
+        return lines + ([f"sections {', '.join(sections)}: reviewed in the owner's absence, NOT ACCEPTED by the owner"] if sections else [])
 
     def problems(self, sections: Sequence[str], now: datetime | None = None) -> list[str]:
         """Every reason the page may not be drawn as it stands, for the ids of the sections the builder wants to draw."""

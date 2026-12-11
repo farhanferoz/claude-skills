@@ -104,6 +104,7 @@ def test_a_section_reviewed_in_the_owners_absence_clears_the_next_until_its_end_
     check_agreement(["toys", "curves"], agreement(tmp_path, text), NIGHT)
     table = agreement_table(["toys", "curves"], agreement(tmp_path, text))
     assert "toys                         NOT ACCEPTED BY THE OWNER: reviewed in their absence, ship" in table
+    assert agreement(tmp_path, text).not_accepted_lines() == ["sections toys: reviewed in the owner's absence, NOT ACCEPTED by the owner"]
     assert "curves                       WAITING for the owner" in table
     morning = OBJECTIVES + AGREED + '| toys | "good" | 2026-12-11 08:30 |\n' + "\n" + ABSENCE + absent(tmp_path, "curves sketch")
     with pytest.raises(AgreementError, match="section 'curves': the owner has not accepted its sketch"):
