@@ -170,6 +170,9 @@ def test_objectives_drawn_in_the_owners_absence_are_printed_not_accepted_and_per
     assert loaded.not_accepted_lines() == ["objectives 3: NOT ACCEPTED by the owner"]
     assert agreement_table(["later"], loaded).splitlines()[0] == "objectives 3: NOT ACCEPTED by the owner"
     assert "objectives 3" not in loaded.accepted  # the objectives are never marked accepted
+    accepted = later + AGREED + '| later sketch | "y" | 2026-12-02 12:11 |\n| objectives 3 | "y" | 2026-12-11 09:13 |\n\n' + ABSENCE + NIGHT_ROW
+    assert agreement(tmp_path, accepted).not_accepted_lines() == []  # once the owner accepts the range, the banner stops calling it not accepted
+    assert "NOT ACCEPTED" not in agreement_table(["later"], agreement(tmp_path, accepted))
     with pytest.raises(AgreementError, match="section 'later' serves objective 3, which the owner has not accepted"):
         check_agreement(["later"], loaded, MORNING)
     for row, says in [(NIGHT_ROW.replace(ASKED, "you decide"), "without the owner's quoted words handing"), (NIGHT_ROW.replace("objectives 3", "objectives"), "a row here accepts nothing")]:
