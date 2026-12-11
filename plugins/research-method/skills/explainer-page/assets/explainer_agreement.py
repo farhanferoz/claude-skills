@@ -196,10 +196,11 @@ class Agreement:
         """The sections and sketches that stand accepted at `now`: the owner's acceptances and the reviews in their absence that clear."""
         return set(self.accepted) | {k for k, d in self.delegated.items() if d.clears(now)}
 
-    def not_accepted_lines(self) -> list[str]:
-        """One line per objective range drawn in the owner's absence (`objectives <n>-<m>: NOT ACCEPTED by the owner`), then one naming the sections reviewed in their absence that they have not accepted."""
+    def not_accepted_lines(self, order: Sequence[str] = ()) -> list[str]:
+        """One line per objective range drawn in the owner's absence (`objectives <n>-<m>: NOT ACCEPTED by the owner`), then one naming the sections reviewed in their absence that they have not accepted, in ``order`` (the page's), any others after."""
         lines = [_not_accepted(k) for k in self.delegated if is_objectives_key(k)]
         sections = [k for k in self.delegated if not is_objectives_key(k) and not k.endswith(SKETCH) and k not in self.accepted]
+        sections.sort(key=lambda k: order.index(k) if k in order else len(order))
         return lines + ([f"sections {', '.join(sections)}: reviewed in the owner's absence, NOT ACCEPTED by the owner"] if sections else [])
 
     def problems(self, sections: Sequence[str], now: datetime | None = None) -> list[str]:
