@@ -612,45 +612,51 @@ for _i, (_n, _l) in enumerate(_body):
                         "a caption plus a note block reads on the page as one huge "
                         "caption; move it into the prose that argues from the object"))
 
-# --- 17. A wide table does not starve its label column. ----------------------
-#     Pandoc derives a pipe table's column widths from the RELATIVE dash counts
-#     in the separator row, so "|:--|--:|--:|..." gives every column an equal
-#     share and an eight-column table leaves the measurement name an eighth of
-#     the measure. Every label then wraps to three, four, five lines. The markdown
-#     looks perfectly tidy; only the page shows it. Flag a wide table whose long
-#     labels are paired with a label column that was given no extra share.
-LABEL_MAX, COLS_WIDE, MIN_SHARE = 22, 6, 0.15
-_seen = set()
-for _i, (_n, _l) in enumerate(_body):
-    _t = _l.strip()
-    if not (_t.startswith("|") and _t.count("|") >= COLS_WIDE + 1):
+# --- 17. A wide table's row labels stay on one line. --------------------------
+#     The build's width filter (assets/auto_table_widths.lua) ignores the dashes of
+#     the separator row. Since 2026-12-12 it gives every column its longest body cell
+#     plus padding whenever the whole row fits (FIT_CAP characters a line, TARGET of
+#     the measure); only a table that cannot fit falls back to a proportional split,
+#     and there a long row label wraps to several lines. Until 2026-12-12 this rule
+#     asked for wider dashes, which the filter never read: six tables of the sphere
+#     note wrapped their labels with a clean guard. It now mirrors the filter's fit
+#     test and names the remedy that works: shorten the label or the widest cells.
+LABEL_MAX, COLS_WIDE = 22, 6
+FIT_CAP, TARGET, PAD_CHARS = 100, 0.96, 3
+def _vis(cell):
+    c = re.sub(r"\$([^$]*)\$", lambda m: re.sub(r"\\[a-zA-Z]+", "xx", m.group(1)), cell)
+    c = re.sub(r"[{}_^$*]", "", c)
+    return len(c.strip())
+_i = 0
+while _i < len(_body):
+    _t = _body[_i][1].strip()
+    _nxt = _body[_i + 1][1].strip() if _i + 1 < len(_body) else ""
+    if not (_t.startswith("|") and _nxt.startswith("|") and set(_nxt.strip("| ")) <= set("-:| ") and "-" in _nxt):
+        _i += 1
         continue
-    if set(_t.strip("| ")) <= set("-:| "):
-        continue                      # separator row, not a data row
-    _label = _t.split("|")[1].strip().strip("*")
-    if len(_label) <= LABEL_MAX:
-        continue
-    # find this table's separator row (the next all-dashes row above or below)
-    _sep = None
-    for _j in range(max(0, _i - 3), min(len(_body), _i + 3)):
-        _c = _body[_j][1].strip()
-        if _c.startswith("|") and set(_c.strip("| ")) <= set("-:| ") and "-" in _c:
-            _sep = _c
-            break
-    if _sep is None:
-        continue
-    _cols = [c for c in _sep.strip("|").split("|") if c]
-    _dashes = [c.count("-") for c in _cols]
-    if not _dashes or sum(_dashes) == 0:
-        continue
-    _share = _dashes[0] / sum(_dashes)
-    if _share < MIN_SHARE and id(_sep) not in _seen:
-        _seen.add(id(_sep))
-        bad.append((_n, f"row label {_label[:30]!r} is {len(_label)} chars but the "
-                        f"label column gets only {_share:.0%} of a "
-                        f"{len(_cols)}-column table's width (min {MIN_SHARE:.0%}) -- "
-                        "labels will wrap to several lines; widen the label column's "
-                        "share in the separator row"))
+    _ncol = len([c for c in _nxt.strip("|").split("|") if c])
+    _j = _i + 2
+    _rows = []
+    while _j < len(_body) and _body[_j][1].strip().startswith("|"):
+        _rows.append(_body[_j])
+        _j += 1
+    _head = [c for c in _t.strip("|").split("|")]
+    _need = [1] * _ncol
+    for _c, _h in enumerate(_head[:_ncol]):
+        _words = [len(w) for w in re.split(r"[\s/_-]+", re.sub(r"\$[^$]*\$", "x", _h)) if w]
+        _need[_c] = max(_need[_c], max(_words or [1]))
+    for _, _r in _rows:
+        for _c, _cell in enumerate(_r.strip().strip("|").split("|")[:_ncol]):
+            _need[_c] = max(_need[_c], _vis(_cell))
+    _total = sum(n + PAD_CHARS for n in _need)
+    _labels = [r for r in _rows if _vis(r[1].strip().strip("|").split("|")[0]) > LABEL_MAX]
+    if _ncol >= COLS_WIDE and _labels and _total > TARGET * FIT_CAP:
+        _n0, _r0 = _labels[0]
+        bad.append((_n0, f"row label {_r0.strip().strip('|').split('|')[0].strip()[:30]!r} wraps: this "
+                         f"{_ncol}-column table needs about {_total} characters a row against "
+                         f"{int(TARGET * FIT_CAP)} -- shorten the labels or the widest cells "
+                         "(define a shortened label in the prose or caption), or split the table"))
+    _i = _j
 
 # --- 18. Figures do not carry their explanation inside the image. -------------
 #     In-image prose renders in the plotting library's font at whatever size the

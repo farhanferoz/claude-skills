@@ -778,4 +778,39 @@ else
   echo "FAIL: table keep-whole or header balancing missing from auto_table_widths.lua"; fail=1
 fi
 
+# --- tables: body cells stay on one line when the table has room ----------------------
+# 2026-12-12, sphere note render review: six tables with short cells wrapped a 14-to-41-
+# character row label although every row would fit; the split counted long headers (which
+# are balanced onto two lines anyway) and ignored column padding. A 41-character label
+# beside three short columns under long headers must get at least 44 characters of a
+# 100-character line.
+mkdir -p "$TMP/r14"
+printf '| Case | Samples | Held-back best read at the target (count and loss %%) | Rule best on smaller samples (count, flag and loss %%) |\n|---|---|---|---|\n| P2L, planar at the ratios, with a term xx | 2,048 | 228 (2.4) | 14, edge (87.8) |\n| P1, twelve spikes | 16,000 | 12 (0.0) | 10, inside (0.0) |\n' > "$TMP/r14/t.md"
+label_fits() {
+  local w; w="$(pandoc "$TMP/r14/t.md" -t json --lua-filter "$1" 2>/dev/null \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); t=[b for b in d["blocks"] if b["t"]=="Table"][0]; print(t["c"][2][0][1]["c"])')"
+  python3 -c "import sys; sys.exit(0 if float('$w') * 100 >= 44 else 1)"
+}
+if label_fits "$SKILL/assets/auto_table_widths.lua"; then
+  echo "ok: a table whose rows fit keeps every body cell on one line"
+else
+  echo "FAIL: a fitting table still wraps its row label (auto_table_widths.lua)"; fail=1
+fi
+
+# --- guard rule 17: a wide table whose row cannot fit names its wrapping label ---------
+# 2026-12-12: the rule used to ask for wider separator dashes, which the width filter never
+# reads, so ten tables of the sphere note wrapped their labels under a clean guard. It must
+# fire on a 6-column row that cannot fit and stay silent once the label is shortened.
+wide_row() {
+  printf '# T\n\n## 1. Setting\n\nWe report the counts.\n' > "$TMP/r17.md"
+  printf '\n| %s | 1,400 | 2,800 | 5,600 | 11,200 | 22,400 |\n|---|---|---|---|---|---|\n| %s | not read | not read | not read | not read | not read |\n\n: A table.\n' "Changes" "$1" >> "$TMP/r17.md"
+  bash "$GUARD" "$TMP/r17.md" > "$TMP/r17.out" 2>&1   # the guard exits 1 here; pipefail would hide grep's answer
+  grep -q "wraps: this 6-column table" "$TMP/r17.out"
+}
+if wide_row "Best held-back count, grid values, beside the term" && ! wide_row "Held-back, grid values, degree-78 term"; then
+  echo "ok: guard names a wide table's wrapping row label and passes the shortened one"
+else
+  echo "FAIL: guard rule 17 misses a wrapping row label or fires on one that fits"; fail=1
+fi
+
 [ "$fail" -eq 0 ] && { echo "SELFTEST: pass"; exit 0; } || { echo "SELFTEST: FAIL"; exit 1; }

@@ -53,6 +53,16 @@ local RULE_LINES = 2
 -- line; 110 leaves room for column padding. CAP above stays the conservative figure
 -- for the no-mid-word floor; this one estimates how many lines a header or a table takes.
 local TABLE_CAP = 110
+-- When every BODY cell fits on one line, give each column exactly that and no less.
+-- Measured 2026-12-12 on the sphere note's build (11pt body, tables \small): table
+-- glyphs 4.6-4.9 pt over a 527 pt measure, about 105 characters a line, and 12 pt of
+-- \tabcolsep padding a column (about 3 characters). The proportional split below
+-- ignored that padding and counted header length (headers are balanced onto two
+-- lines anyway), so six short-celled tables there wrapped a 14-to-41-character label
+-- with room to spare. FIT_CAP is set below the measured 105 so the fit test errs
+-- toward the old split, never toward an overflow.
+local FIT_CAP = 100
+local PAD_CHARS = 3
 -- A paragraph this short just before a table introduces it, and moves with it.
 local LEAD_IN_CHARS = 200
 
@@ -104,6 +114,10 @@ local function balance_header(cell, frac)
   if #cell.contents ~= 1 or not (blk.t == 'Plain' or blk.t == 'Para') then return end
   local total = disp_len(cell)
   if total <= frac * TABLE_CAP then return end
+  -- A header too long for two lines of its column is left to LaTeX: a forced break
+  -- at its middle then only adds an orphan word (2026-12-12, 'CRPS window with the /
+  -- the / light and heavy / networks' in a narrow last column).
+  if total / 2 > frac * FIT_CAP then return end
   local best, best_gap, seen = nil, math.huge, 0
   for i, el in ipairs(blk.content) do
     if el.t == 'Space' then
@@ -148,6 +162,28 @@ function Table(tbl)
     scan(body.body, natural, word)
   end
   for j = 1, ncol do natural[j] = natural[j] or 1; word[j] = word[j] or 1 end
+
+  -- 0. Every body cell on one line, when the table has room: each column gets its
+  --    longest body cell (or its header's longest word) plus padding, scaled up to
+  --    the target. Headers may still wrap; balance_header splits them evenly.
+  local body_nat, head_word = {}, {}
+  for _, body in ipairs(tbl.bodies) do
+    scan(body.head, body_nat, {})
+    scan(body.body, body_nat, {})
+  end
+  scan(tbl.head.rows, {}, head_word)
+  local need, need_sum = {}, 0
+  for j = 1, ncol do
+    need[j] = math.max(body_nat[j] or 1, head_word[j] or 1) + PAD_CHARS
+    need_sum = need_sum + need[j]
+  end
+  if need_sum <= TARGET * FIT_CAP then
+    for j = 1, ncol do tbl.colspecs[j][2] = TARGET * need[j] / need_sum end
+    for _, row in ipairs(tbl.head.rows) do
+      for j, cell in ipairs(row.cells) do balance_header(cell, tbl.colspecs[j][2]) end
+    end
+    return tbl
+  end
 
   -- 1. Per-column word floor: enough width that the longest word never breaks.
   local floor = {}
