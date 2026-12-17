@@ -149,6 +149,29 @@ Design notes that make a gate usable rather than ignored:
   entry only wins if someone went looking for a newer one. A green gate is a floor, never a
   clean bill.
 
+## Piles and batches
+
+A discussion with the owner often ends with many agreed items at once. Worked as one heap,
+they drift: a session starts the third item before the first is validated, a side finding
+becomes a fourth, and the agreed order is lost. So a pile is cut into **batches** before any
+work starts:
+
+1. **Group by connection, not by size.** Items that share code, data or a validation go
+   together; an item that needs another's output goes in a later batch.
+2. **Order by dependency, then by gain.** A batch whose result changes what later batches
+   do comes first.
+3. **Name each batch's validation up front:** the smallest, fastest job that shows its result
+   (a known-answer test, one timed step, one pass), and the machine it runs on.
+4. **Write the list into the plan** as lines `- Batch N, <name>: <items>. Validation: ...`,
+   in order. Mark a finished batch DONE in its line. The session-start hook prints the first
+   open one as CURRENT BATCH.
+5. **One batch a session:** work it, validate it, review it, checkpoint, clear, next. A
+   finding outside the batch is written into the plan for its own batch, never worked on
+   the side.
+
+A batch list is a view of the plan, not a second plan: its lines name item ids, and each
+item keeps its own text, carrier and done-when.
+
 ## Many agents on one plan
 
 **Independence = disjoint WRITE sets, not different topics.** N agents on N strands all
