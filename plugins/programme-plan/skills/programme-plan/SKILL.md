@@ -163,7 +163,7 @@ work starts:
 3. **Name each batch's validation up front:** the smallest, fastest job that shows its result
    (a known-answer test, one timed step, one pass), and the machine it runs on.
 4. **Write the list into the plan** as lines `- Batch N, <name>: <items>. Validation: ...`,
-   in order. Mark a finished batch DONE in its line. The session-start hook prints the first
+   in order. Mark a finished batch DONE in its head, before the first colon (`- Batch 2 DONE, <name>: ...`); a DONE further along the line (an item's own) does not count. The session-start hook prints the first
    open one as CURRENT BATCH.
 5. **One batch a session:** work it, validate it, review it, checkpoint, clear, next. A
    finding outside the batch is written into the plan for its own batch, never worked on
