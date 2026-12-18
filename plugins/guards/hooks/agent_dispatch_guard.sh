@@ -184,6 +184,11 @@ ti = p.get("tool_input") or {}
 MIN_RUNTIME_MIN = 30
 RUNTIME_RE = re.compile(r"runtime\s*[:~=]?\s*~?\s*(\d+(?:\.\d+)?)\s*(min|minutes?|h|hrs?|hours?)\b", re.I)
 READER_RE = re.compile(r"independent\s+reader", re.I)
+# WIDENED 2026-12-18 (owner "yes, go ahead", automl item 10c). Two refusals on 11 Dec 2026 had no allowed form: a short
+# piece of work that the session's own model must not do itself (it belongs to another model) was refused 'no-runtime', and a re-read asked of an Opus reader that had
+# reported was refused 'worker-already-reported', so a fresh reader was spawned at full context cost. Work this model must
+# not do, and a re-read only a reader may give, are reasons the main session cannot do the work, like a reader's need.
+OTHER_MODEL_RE = re.compile(r"must\s+run\s+on\s+another\s+model\s+because\s+\S", re.I)
 # After a worker overclaimed, a stated runtime earns a worker again only when it names what it is calibrated on
 # (owner 2026-11-29 "y": one bad estimate locked workers out for the whole session; ask for a calibrated one instead).
 CALIBRATED_RE = re.compile(r"calibrated\s+(?:on|from|by|against)\s+\S+", re.I)
@@ -193,6 +198,8 @@ def earned(reason):
     """(passes, label) for the text after the mark: a stated runtime >= MIN_RUNTIME_MIN or an independent reader."""
     if READER_RE.search(reason):
         return True, "independent-reader"
+    if OTHER_MODEL_RE.search(reason):
+        return True, "other-model"
     m = RUNTIME_RE.search(reason)
     if not m:
         return False, "no-runtime"
@@ -240,15 +247,15 @@ def _minutes(a, b):
 def check_facts(kind, text, ti, exempt):
     """A refusal label from the transcripts, or '' when the facts allow the call."""
     agents = _agents()
+    line0 = text.lstrip().splitlines()[0] if text.strip() else ""
     if kind == "message":
         if exempt:
             return ""
         a = agents.get(str(ti.get("to") or "").strip())
-        if a and a[1]:
+        if a and a[1] and not (READER_RE.search(line0) or OTHER_MODEL_RE.search(line0)):
             return "worker-already-reported"
         return ""
-    line0 = text.lstrip().splitlines()[0] if text.strip() else ""
-    if READER_RE.search(line0) or CALIBRATED_RE.search(line0):
+    if READER_RE.search(line0) or CALIBRATED_RE.search(line0) or OTHER_MODEL_RE.search(line0):
         return ""
     for name, (start, end, text0) in agents.items():
         m = RUNTIME_RE.search(text0.split(MARK, 1)[1].splitlines()[0]) if MARK in text0 else None
@@ -314,8 +321,11 @@ if INLINE_MODE != "off":
         print("Blocked (worker-already-reported): %s has already delivered its "
               "report. Follow-up fixes after a report are done in the main session: "
               "you hold the diff, the outputs and the review.\nDO INSTEAD: make the "
-              "change yourself. A message with no new work opens with `INFO:`.\n"
-              "If this block is wrong, say so and ask (D15)." % ti.get("to"),
+              "change yourself. A message with no new work opens with `INFO:`. A "
+              "re-read that only this reader can give, or work this model must not "
+              "do, opens with `%s needs an independent reader because Y` or `%s must "
+              "run on another model because Y`.\n"
+              "If this block is wrong, say so and ask (D15)." % (ti.get("to"), MARK, MARK),
               file=sys.stderr)
         sys.exit(2)
     if not ok and INLINE_MODE == "enforce" and why.startswith("overclaimed"):
@@ -332,8 +342,9 @@ if INLINE_MODE != "off":
         print(
             "Blocked (%s): this %s does not open with an inline-vs-dispatch line "
             "that earns a worker. Doing the work in the main session is the "
-            "default; a worker must earn its brief by its run time or by "
-            "needing an independent reader. Citing a rule is not a reason.\n"
+            "default; a worker must earn its brief by its run time, by needing "
+            "an independent reader, or by work this model must not do. Citing a "
+            "rule is not a reason.\n"
             "FIRST ask: do I already hold the context (paths, environment, the "
             "diagnosis)? If writing the brief means TRANSCRIBING facts you "
             "measured, do it inline -- the worker adds latency and cost "
@@ -342,7 +353,8 @@ if INLINE_MODE != "off":
             "  1. Do the work inline (usual answer).\n"
             "  2. Or open the prompt/message with one line:\n"
             "       %s runtime ~N min (N >= 30) of independent wall-clock while "
-            "I do X  -- or --  needs an independent reader because Y\n"
+            "I do X  -- or --  needs an independent reader because Y  -- or --  "
+            "must run on another model because Y\n"
             "  3. A SendMessage that adds NO work opens with `INFO:` instead.\n"
             "If neither fits, do it inline; if you think this block is wrong, "
             "say so and ask (D15)." % (why, kind, MARK),
