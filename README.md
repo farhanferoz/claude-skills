@@ -238,6 +238,8 @@ logs every decision, allows included, to `$CLAUDE_CONFIG_DIR/<guard>.log`, and e
   `agent_fanout_cap` caps parallel fan-out; `agent_worktree_base_guard` refuses a worktree
   that would start from a stale base (it passes when the `worktree.baseRef` setting is `head`); `workflow_budget_guard` refuses a workflow that carries no budget.
 - **Before a Write:** `clutter_guard` refuses scratch-looking file names in a repository (`lib/junk_names.py`).
+- **After a Bash call:** `repeat_error_guard` notices the same error code coming back from a cloud command line or API
+  and asks for a web search of that code before another retry; a web search or fetch clears its count.
 - **After a Write or Edit:** `code_hygiene_check` flags copied code (`scripts/dupcheck.py`), test growth
   (`hooks/test_growth_check.py`) and model loads that skip a settings lookup.
 - **On demand:** `scripts/structure_ratchet.py --check` lets ruff's code-shape rules (`PLR0913`, `PLR0915`, `PLR0912`,
