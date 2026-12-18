@@ -67,7 +67,7 @@ every session and every collaborator uses the same list.
 ## 5. The send log
 
 Every send of a draft to the reader is preceded by the whole-note audit (`doc_standard.md` section 5), the
-`writing-style` skill's pass over the prose, `ledger_check.py`, and a dry run with `--reading-copy`, and the send is
+prose-style skill's pass over the prose (if you have one), `ledger_check.py`, and a dry run with `--reading-copy`, and the send is
 logged as one line in `send_log.md` beside the notes:
 
 ```

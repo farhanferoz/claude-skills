@@ -35,11 +35,11 @@ check "unexpanded variable path -> allow"                  0 "$P" 'git worktree 
 cp "$LOG" "$T/earlier.log"; : > "$LOG"
 check "no worktree word -> allow"                          0 "$P" 'ls -la'
 [ ! -s "$LOG" ] && echo "ok   fast path writes no log line" || { echo "FAIL fast path logged"; fail=1; }
-# Where the complaint came from: the command autocast-private's brief gave its workers, against the real ~/dev.
-REAL=/home/ff235/dev/turing/autocast-private
-if [ -d "$REAL/.git" ]; then
-  check "the real autocast-private brief command -> block" 2 /home/ff235 \
-    "cd $REAL && git worktree add ../autocast-private-pattern-tables -b pattern-tables HEAD" ""
+# Where the complaint came from: the command a project's brief gave its workers, against a real repository in ~/dev.
+REAL="$(find "$HOME/dev" -mindepth 2 -maxdepth 3 -name .git -type d -print -quit 2>/dev/null)"; REAL="${REAL%/.git}"
+if [ -n "$REAL" ]; then
+  check "a real brief command against a real repository -> block" 2 "$HOME" \
+    "cd $REAL && git worktree add ../${REAL##*/}-pattern-tables -b pattern-tables HEAD" ""
 fi
 for want in "BLOCK add" "BLOCK move" "PASS .claude/worktrees" "PASS outside synced roots" "PASS unresolved path" "PASS no worktree add/move"; do
   cat "$T/earlier.log" "$LOG" | grep -q "$want" \

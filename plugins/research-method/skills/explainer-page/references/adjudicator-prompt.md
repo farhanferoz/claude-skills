@@ -26,7 +26,7 @@ Check, in this order:
 4. Nothing lost. Every number still matches its record (recompute any that changed). Every caveat rule 17 or the plan's wording
    rules require is still visible. The mechanism (the worked case) still checks by hand. Links between panels are still drawn. Say, for
    each point of the earlier reports (PREVIOUS), whether it still holds.
-5. Writing style (the writing-style skill). Quote each sentence that says what something is not or does not do, or scopes "X but
+5. Writing style (the project's prose standard). Quote each sentence that says what something is not or does not do, or scopes "X but
    not Y", with its positive rewrite. The rewrite keeps the claim exact. A count or a measured negative result is restated as
    what was measured (rule 17), never softened. Also quote each announcement opener and each machine-register phrase.
 6. The section still answers its heading's question with every fold closed.

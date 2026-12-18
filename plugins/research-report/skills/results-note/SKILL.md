@@ -62,7 +62,7 @@ before the visuals plan (step 1 below), which draws what the ledger asks for.
    (claim | value | source) is generated from the same data pull, so no number in the prose is typed by hand.
 3. **Before every send to the reader**, in this order, logged as one line in `send_log.md` beside the notes
    (`references/note_sets.md`, section 5): the whole-note audit (`references/doc_standard.md`, "One whole-doc audit
-   before showing the reader"), `note_check.py` from the `guards` plugin, the `writing-style` skill's pass over the
+   before showing the reader"), `note_check.py` from the `guards` plugin, your prose-style skill's pass (if you have one) over the
    prose, `scripts/ledger_check.py` for a set, and the dry run below.
 4. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
    `--banned-terms FILE --reading-copy NOTE.html`, without `--publish`. It writes `body.md`, `rendered.html` and the

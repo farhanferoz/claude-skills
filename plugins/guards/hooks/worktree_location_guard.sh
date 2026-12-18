@@ -5,7 +5,7 @@
 # laptop. Worker worktrees made next to their repository (`git worktree add ../<repo>-<task>`)
 # are full checkouts (3,500-9,000 files) that live 2 minutes to 2 hours. Each one was uploaded
 # to the NAS, sent to the laptop, deleted on both, and left a deleted-file record on the NAS
-# for 30 days: 21 autocast-private worktrees in 5 days = ~28,000 deletions a day, 98.5% of the
+# for 30 days: 21 worktrees of one project in 5 days = ~28,000 deletions a day, 98.5% of the
 # NAS's deleted records (792,397). The sibling path was taught by agent_worktree_base_guard's
 # own refusal message (2026-11-21). Claude Code's own folder, <repo>/.claude/worktrees/, has
 # been never-synced since 2026-10-16, so that is where every worktree inside ~/dev goes.

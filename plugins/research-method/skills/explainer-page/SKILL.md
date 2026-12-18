@@ -195,7 +195,7 @@ block's first words:
 3. **Runs.** No unbroken run of prose, the words between two shown things, longer than the standard's longest run. Only a
    drawn figure, a non-empty table, a non-empty display equation or a step control (`<input type="range">`) breaks a run;
    inline maths, folds, headings and an empty `<svg>` do not, so a decoy cannot split a wall.
-4. **Writing style.** No semicolon and no sentence that opens with "Because" (writing-style: the claim first, then its cause)
+4. **Writing style.** No semicolon and no sentence that opens with "Because" (the claim first, then its cause)
    in any visible prose block, table cell or plot text (the owner's style rule: "Zero semicolons"); maths is not prose.
 5. **Folds.** Each prose block inside a fold, whatever its tag, is held to the standard's longest fold entry (its longest
    paragraph when the standard has no fold), maths excluded. The standard passes its own check.
