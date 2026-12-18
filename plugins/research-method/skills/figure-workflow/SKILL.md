@@ -20,7 +20,7 @@ and what did).
 
 "This has to stop ... We need to fix the process once and for all." Every round of 8-9 Dec had one cause: the
 figure was designed at drawing time and judged by its drawer. So a figure reaches the owner only through these
-three steps, in order, owner present or away:
+steps, in order, owner present or away:
 
 1. **Look up before designing.** Search the brief, DECISIONS, the plan and earlier notes or GitHub notes for this
    figure's agreed message and design (`grep -rn` the figure's subject). An agreed design is reused, not
@@ -29,11 +29,44 @@ three steps, in order, owner present or away:
 2. **Write the contract before drawing:** one-sentence message, taken from the recorded result (the ruling or
    measured number, never the drawing), and its source (ruling, owner's quoted words, brief item). If the owner
    asks for the best case only, the contract says which windows or systems qualify and why, from the data.
-3. **Cold read before showing.** An independent reader (a fresh agent; never the drawer) opens only the image,
-   writes its take-away and every confusion, then compares with the contract and the CSV, and ends
+3. **Answer the reader's questions on the figure.** Section 0a lists what the owner has had to ask, in two projects,
+   again and again. Each one is answered by the figure itself, or the figure is not ready.
+4. **One rough figure first.** Draw one, show it, and agree its form before the rest of the set is drawn or
+   polished. 18 Dec: four finished figures went out at once, three were rejected, and about a dozen rounds
+   followed.
+5. **Cold read before showing.** An independent reader (a fresh agent; never the drawer) opens only the image,
+   writes its take-away and **every mark or word a newcomer would have to ask about** (with 0a in its brief), and
+   only then compares with the contract and the CSV. "Is it correct?" is the second question: on 18 Dec two reads
+   passed figures as correct that the owner could not read. It ends
    `VERDICT <file>: PASS|FAIL sha256=<image hash>`. A FAIL is fixed and read again; the owner sees only PASS.
    In autocast the deck builder enforces this (`autocast.figures.deck`: `contracts:` in the deck spec; it refuses
    a figure without a contract, without a PASS read of its current bytes, or a contracted figure left off).
+
+**A comment is about the set, not the figure it was made on.** Apply it at once to every figure with the same
+fault and say so ("the noise level is now on all four"). 18 Dec: the noise level, the problem names and the
+baseline were each fixed on one figure and had to be asked for again on the others.
+
+## 0a. The questions the owner keeps asking
+
+Taken from the owner's messages in the transcripts of two projects (November and December 2026). Drawer and cold reader
+both go through it.
+
+| The owner asked | So the figure |
+|---|---|
+| "What is this line / bar / dot?" "Why is it not aligned?" | names every mark on its face; no joining lines, shifted marks or arrows that mean nothing |
+| "The dots are confusing" (twice, two projects) | shows the average with its standard error; single data sets stay in the CSV |
+| "What is distance from the true distribution?" "x times better ... ridiculous" "share of the signal, is that easy to understand?" | uses a quantity the reader can picture, in its own units or as % of a named baseline; a derived score goes in the text with its formula |
+| "Needs some baseline so that we can understand where these models stand" | draws the rival everyone knows as the reference line, with its own error range |
+| "What level of noise?" "What problem is this?" | states the conditions in words and numbers ("very noisy data, noise 7.15 x signal"), and shows the two extremes side by side when the answer depends on them |
+| "Why 1 only? Can we show a panel?" "missing numbers" | covers every case, or says on its face which are absent and why |
+| "What is the verdict?" "One glance, no idea" | has the verdict as its title, true in every panel, else the title says where it holds |
+| "Do you actually look at the figure?" | is written only by a save function that refuses overlapping, cut-off or too-small text |
+
+**The forms the owner accepted in the end, so start there:** a row per problem, a mark per model with its
+standard error, one baseline line at 100, two panels for the two extreme conditions; or two curves per panel with the two points that
+matter named on them. Names, condition words and one colour per model live in one shared settings file, and the
+drawing functions in the project's figure library. automl: `automl_package/experiments/figures/layout.py`
+(`finish`, `dot_rows`, `problem_grid`, `check_text`) and `house.yaml`.
 
 ## 1. Before drawing
 
