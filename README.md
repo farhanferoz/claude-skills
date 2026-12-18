@@ -56,6 +56,10 @@ skills.
     context that primed the agent on the implementation.
 - **`agy-run`** (in `scripts/`) — a wrapper that gives the `agy` CLI an honest exit code; `second-opinion` and
   `review-panel` call it.
+- **`agy-say`** (in `scripts/`) — sends a message to an open Antigravity (`agy`) session and prints its answer:
+  `agy-say <project> "<message>" --wait 600`. The session has to run on agy's shared server (`agy --server`, or
+  `"sharedServer": "auto-start"` in its settings); one open in an ordinary window is refused, because it would never
+  show the message. Linux only.
 - **The finders and the second opinion are third-party** and are not bundled. Install them from their authors:
   `find-bugs` and `security-review` from [getsentry/skills](https://github.com/getsentry/skills) (Apache-2.0);
   `fp-check`, `differential-review` and `second-opinion` from [trailofbits/skills](https://github.com/trailofbits/skills)

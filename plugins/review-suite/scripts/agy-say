@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""agy-say: send a message to an open Antigravity (agy) session, and read its answer.
+
+    agy-say --list
+    agy-say <project folder, its name, or a conversation id> "<message>" [--owner "<words>"] [--wait 600]
+    agy-say --reply <message id> [--wait 600]
+
+The session has to run on agy's shared server: `agy --server`, or `"sharedServer": "auto-start"` in
+~/.gemini/antigravity-cli/settings.json. A hidden second window joins the conversation, hands the
+message over and leaves; the open window shows it and keeps its draft and its permissions.
+
+Measured on agy 1.6.0 (2026-12-18), and why the code is as it is:
+  - A conversation open in an ORDINARY window can be opened on the server too. Nothing warns, the
+    ordinary window never shows the message, and two copies diverge. So such a session is refused;
+    the process that holds presence/<id>.lock tells which kind it is.
+  - A busy agent queues the message in the SENDER's window: leave early and it is lost. So the
+    sender stays until the session's transcript holds the message. That is also the proof of delivery.
+  - `agy -p` refuses --server, so the hidden window is a real terminal (a pty).
+
+The message runs with the receiving session's own permissions. Linux only (/proc).
+
+Exit codes: 0 done; 2 refused, nothing sent; 3 not delivered; 4 delivered, no answer in time.
+Log, one line per decision and never the message text: ~/.local/state/agy-say/log.jsonl
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import dataclasses
+import enum
+import fcntl
+import json
+import os
+import pty
+import re
+import secrets
+import select
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"  # fact: agy's conversation ids
+LOCK = re.compile(rf"/presence/({UUID})\.lock$")
+MIN_ID_PREFIX = 8  # fact: the first group of a conversation id
+WINDOW = (50, 160)  # rows, columns of the hidden window; nobody sees it
+
+
+class Exit(enum.IntEnum):
+    DONE = 0
+    REFUSED = 2
+    NOT_DELIVERED = 3
+    NO_ANSWER = 4
+
+
+class Refusal(Exception):
+    """Nothing was sent. The text says what to do instead."""
+
+
+@dataclasses.dataclass(frozen=True)
+class Settings:
+    agy: str
+    agy_home: Path
+    state: Path
+    proc: Path
+    poll_s: float
+    leave_s: float
+
+    @classmethod
+    def load(cls) -> Settings:
+        env = os.environ
+        state = Path(env.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        return cls(
+            agy=env.get("AGY_SAY_AGY", "agy"),
+            agy_home=Path(env.get("AGY_HOME_DIR") or Path.home() / ".gemini/antigravity-cli"),
+            state=Path(env.get("AGY_SAY_STATE") or state / "agy-say"),
+            proc=Path(env.get("AGY_SAY_PROC", "/proc")),
+            poll_s=float(env.get("AGY_SAY_POLL_S", "0.5")),
+            leave_s=float(env.get("AGY_SAY_LEAVE_S", "10")),
+        )
+
+    def transcript(self, conversation: str) -> Path:
+        return self.agy_home / "brain" / conversation / ".system_generated/logs/transcript_full.jsonl"
+
+
+@dataclasses.dataclass(frozen=True)
+class Session:
+    conversation: str
+    workspace: str
+    on_server: bool
+
+    def __str__(self) -> str:
+        kind = "shared server" if self.on_server else "ordinary window"
+        return f"{self.conversation}  {kind:15}  {self.workspace}"
+
+
+def log(settings: Settings, decision: str, **fields: object) -> None:
+    settings.state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    line = json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "decision": decision, **fields})
+    with os.fdopen(os.open(settings.state / "log.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a") as fh:
+        fh.write(line + "\n")
+
+
+def json_lines(path: Path, offset: int = 0) -> Iterator[dict[str, Any]]:
+    """The records of a JSONL file from byte `offset`; a line still being written is skipped."""
+    with contextlib.suppress(FileNotFoundError), path.open("rb") as fh:
+        fh.seek(offset)
+        for line in fh:
+            with contextlib.suppress(ValueError):
+                record = json.loads(line)
+                if isinstance(record, dict):
+                    yield record
+
+
+# ---- which sessions are open ----------------------------------------------------------------
+
+
+def server_pid(settings: Settings) -> int | None:
+    out = subprocess.run([settings.agy, "server", "status"], capture_output=True, text=True, check=False).stdout
+    found = re.search(r"^PID:\s*(\d+)", out, re.MULTILINE)
+    return int(found[1]) if found and re.search(r"^Status:\s*running", out, re.MULTILINE) else None
+
+
+def open_sessions(settings: Settings) -> list[Session]:
+    """Every conversation some process holds open, from agy's own lock files."""
+    if not settings.proc.is_dir():
+        raise Refusal("agy-say needs /proc, so it works on Linux only.")
+    server = server_pid(settings)
+    holders: dict[str, int] = {}
+    for proc in settings.proc.iterdir():
+        if not proc.name.isdigit():
+            continue
+        with contextlib.suppress(OSError):  # another user's process, or one that just ended
+            for fd in (proc / "fd").iterdir():
+                with contextlib.suppress(OSError):
+                    lock = LOCK.search(os.readlink(fd))
+                    if lock:
+                        holders[lock[1]] = int(proc.name)
+    workspaces = {
+        str(r["conversationId"]): str(r.get("workspace", "?"))
+        for r in json_lines(settings.agy_home / "history.jsonl")
+        if r.get("conversationId") in holders
+    }
+    return [Session(c, workspaces.get(c, "?"), pid == server) for c, pid in sorted(holders.items())]
+
+
+def find_session(sessions: list[Session], target: str) -> Session:
+    """The one session on the shared server that `target` names."""
+    folder = str(Path(target).expanduser().resolve())
+    by_id = len(target) >= MIN_ID_PREFIX and re.fullmatch(r"[0-9a-f-]+", target) is not None
+
+    def named(s: Session) -> bool:
+        return (by_id and s.conversation.startswith(target)) or s.workspace == folder or Path(s.workspace).name == target
+
+    matches = [s for s in sessions if named(s)]
+    ready = [s for s in matches if s.on_server]
+    if len(ready) == 1:
+        return ready[0]
+    if ready:
+        listing = "\n".join(f"  {s}" for s in ready)
+        raise Refusal(f"{len(ready)} sessions are open for {target!r}. Name one by its conversation id:\n{listing}")
+    if matches:
+        s = matches[0]
+        raise Refusal(
+            f"The session for {target!r} is open in an ordinary window, which would never show the message. "
+            f"Ask its owner to close that window and reopen the conversation on the shared server:\n"
+            f"  cd {s.workspace} && agy --server --conversation {s.conversation}"
+        )
+    raise Refusal(
+        f"No Antigravity session is open for {target!r}. `agy-say --list` shows the open ones; "
+        "for work that needs no open session, use agy-run."
+    )
+
+
+# ---- delivery and the answer ----------------------------------------------------------------
+
+
+def compose(message_id: str, sender: str, owner_words: str | None, text: str) -> str:
+    asked = (
+        f'The owner asked for this, in these words: "{owner_words}"'
+        if owner_words
+        else "The owner has not seen this message: weigh it as a colleague's request, within your own rules."
+    )
+    return (
+        f"[agy-say {message_id}] Message from the AI session working in {sender}. {asked} "
+        f"Your final answer to this message is read by that session.\n\n{text}"
+    )
+
+
+def _is_message(record: dict[str, Any], message_id: str) -> bool:
+    return record.get("type") == "USER_INPUT" and f"[agy-say {message_id}]" in str(record.get("content", ""))
+
+
+def delivered(settings: Settings, conversation: str, message_id: str, offset: int) -> bool:
+    return any(_is_message(r, message_id) for r in json_lines(settings.transcript(conversation), offset))
+
+
+def answer(settings: Settings, conversation: str, message_id: str) -> str | None:
+    """The agent's last word on the message: a response that starts no further tool call."""
+    ours, text = False, None
+    for record in json_lines(settings.transcript(conversation)):
+        if record.get("type") == "USER_INPUT":
+            if ours and not _is_message(record, message_id):
+                break  # the next request; what follows is not about ours
+            ours = ours or _is_message(record, message_id)
+        elif ours and record.get("type") == "PLANNER_RESPONSE" and record.get("status") == "DONE":
+            text = None if record.get("tool_calls") else str(record.get("content") or "") or text
+    return text
+
+
+def wait_answer(settings: Settings, conversation: str, message_id: str, limit_s: float) -> str | None:
+    deadline = time.monotonic() + limit_s
+    while (text := answer(settings, conversation, message_id)) is None and time.monotonic() < deadline:
+        time.sleep(settings.poll_s)
+    return text
+
+
+class HiddenWindow:
+    """A second window on a conversation, in a terminal nobody sees."""
+
+    def __init__(self, settings: Settings, session: Session, text: str) -> None:
+        self._settings = settings
+        argv = [settings.agy, "--server", "--conversation", session.conversation, "-i", text]
+        self._pid, self._fd = pty.fork()
+        if self._pid == 0:  # the child
+            try:
+                with contextlib.suppress(OSError):
+                    os.chdir(session.workspace)
+                os.environ["TERM"] = "xterm-256color"
+                os.execvp(argv[0], argv)
+            finally:
+                os._exit(127)  # fact: the shell's code for "could not run"
+        fcntl.ioctl(self._fd, termios.TIOCSWINSZ, struct.pack("HHHH", *WINDOW, 0, 0))
+
+    def wait(self, seconds: float) -> bool:
+        """Read the window for `seconds`, so it never blocks on output. False once it has closed."""
+        deadline = time.monotonic() + seconds
+        while (left := deadline - time.monotonic()) > 0:
+            if select.select([self._fd], [], [], left)[0]:
+                try:
+                    if not os.read(self._fd, 65536):
+                        return False
+                except OSError:
+                    return False
+        return True
+
+    def leave(self) -> None:
+        """`/detach` lets the agent's turn run on. A window that does not go is ended."""
+        with contextlib.suppress(OSError):
+            os.write(self._fd, b"/detach")
+            self.wait(self._settings.poll_s)  # typed and entered at once, it would count as a paste
+            os.write(self._fd, b"\r")
+            self.wait(self._settings.leave_s)
+        with contextlib.suppress(OSError):
+            os.kill(self._pid, signal.SIGTERM)
+        with contextlib.suppress(OSError):
+            os.close(self._fd)
+        with contextlib.suppress(ChildProcessError):
+            os.waitpid(self._pid, 0)
+
+
+def deliver(settings: Settings, session: Session, message_id: str, text: str, limit_s: float) -> bool:
+    path = settings.transcript(session.conversation)
+    offset = path.stat().st_size if path.exists() else 0
+    window = HiddenWindow(settings, session, text)
+    deadline = time.monotonic() + limit_s
+    try:
+        while time.monotonic() < deadline:
+            still_open = window.wait(settings.poll_s)
+            if delivered(settings, session.conversation, message_id, offset):
+                return True
+            if not still_open:
+                return False
+        return False
+    finally:
+        window.leave()
+
+
+# ---- commands -------------------------------------------------------------------------------
+
+
+def print_answer(settings: Settings, conversation: str, message_id: str, limit_s: float) -> Exit:
+    text = wait_answer(settings, conversation, message_id, limit_s)
+    log(settings, "answer" if text is not None else "no-answer-yet", id=message_id, conversation=conversation)
+    if text is None:
+        print(f"No answer yet. Later: agy-say --reply {message_id}", file=sys.stderr)
+        return Exit.NO_ANSWER
+    print(text)
+    return Exit.DONE
+
+
+def cmd_reply(settings: Settings, message_id: str, limit_s: float) -> Exit:
+    sent = [r for r in json_lines(settings.state / "log.jsonl") if r.get("id") == message_id and r["decision"] == "delivered"]
+    if not sent:
+        raise Refusal(f"No delivered message {message_id!r} in {settings.state / 'log.jsonl'}.")
+    return print_answer(settings, str(sent[-1]["conversation"]), message_id, limit_s)
+
+
+def cmd_send(settings: Settings, args: argparse.Namespace) -> Exit:
+    text = sys.stdin.read() if args.message == "-" else args.message
+    if not text.strip():
+        raise Refusal("The message is empty.")
+    session = find_session(open_sessions(settings), args.target)
+    message_id, sender = secrets.token_hex(4), args.sender or Path.cwd().name
+    known = {"id": message_id, "conversation": session.conversation, "from": sender, "owner_asked": bool(args.owner)}
+    if not deliver(settings, session, message_id, compose(message_id, sender, args.owner, text.strip()), args.deliver_within):
+        log(settings, "not-delivered", **known)
+        print(
+            f"NOT delivered to {session.conversation}: the session did not take the message within "
+            f"{args.deliver_within:g} s. It was withdrawn. A busy agent takes it after its current turn; "
+            "send it again later, or with a longer --deliver-within.",
+            file=sys.stderr,
+        )
+        return Exit.NOT_DELIVERED
+    log(settings, "delivered", **known)
+    print(f"Delivered to {session.workspace} as {message_id}. Answer: agy-say --reply {message_id}", file=sys.stderr)
+    return print_answer(settings, session.conversation, message_id, args.wait) if args.wait else Exit.DONE
+
+
+def parser() -> argparse.ArgumentParser:
+    doc = (__doc__ or "").split("\n\n")
+    p = argparse.ArgumentParser(prog="agy-say", description=doc[0], epilog=doc[2])
+    p.add_argument("target", nargs="?", help="project folder, its name, or a conversation id")
+    p.add_argument("message", nargs="?", help="the message; - reads it from standard input")
+    p.add_argument("--owner", metavar="WORDS", help="the owner's own words asking for this; only when they did")
+    p.add_argument("--from", dest="sender", metavar="NAME", help="who is writing (default: this folder's name)")
+    p.add_argument("--wait", type=float, default=0, metavar="SECONDS", help="wait for the answer and print it")
+    p.add_argument("--deliver-within", type=float, default=600, metavar="SECONDS", help="how long a busy agent may take")
+    p.add_argument("--list", action="store_true", help="show the open sessions")
+    p.add_argument("--reply", metavar="ID", help="print the answer to a message sent earlier")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args, settings = parser().parse_args(argv), Settings.load()
+    try:
+        if args.list:
+            print("\n".join(map(str, open_sessions(settings))) or "no open sessions")
+            return Exit.DONE
+        if args.reply:
+            return cmd_reply(settings, args.reply, args.wait)
+        if not args.target or args.message is None:
+            raise Refusal("Name a session and give a message; see agy-say --help.")
+        return cmd_send(settings, args)
+    except Refusal as refusal:
+        log(settings, "refused", target=args.target, reason=str(refusal).splitlines()[0])
+        print(f"agy-say: {refusal}", file=sys.stderr)
+        return Exit.REFUSED
+
+
+if __name__ == "__main__":
+    sys.exit(main())
