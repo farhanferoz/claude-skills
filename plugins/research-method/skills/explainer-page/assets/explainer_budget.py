@@ -31,14 +31,16 @@ from enum import StrEnum
 from html.parser import HTMLParser
 from pathlib import Path
 
+from sibling_plugin import sibling_plugin
+
 #: Inline and display maths as the explainer builders write them: \( \), \[ \], $ $, $$ $$ (a format fact).
 _MATHS = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]|\$\$.*?\$\$|\$[^$]*\$", re.S)
 _TAG = re.compile(r"<[^>]+>")
 #: Block-level tags that end one unit of extra text (a paragraph, table cell or list item: a format fact).
 _BLOCK = re.compile(r"</?(?:p|td|th|li|tr|div|dt|dd|br)\b[^>]*>", re.I)
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'’.,%/-]*")
-#: The shared measure, at its place in the skills repository (a layout fact).
-DENSITY_LUA = Path(__file__).resolve().parents[4] / "research-report/skills/research-plan/assets/density.lua"
+#: The shared measure, in the research-report plugin (a layout fact).
+DENSITY_LUA = sibling_plugin("research-report", "skills/research-plan/assets/density.lua")
 
 
 def _clean(text: str) -> str:

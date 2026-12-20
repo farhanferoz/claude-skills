@@ -28,7 +28,7 @@ def _kinds(text: str) -> list[Kind]:
         ("$$\nL = r \\qquad n = 2\n$$", [Kind.JOINED_EQUATIONS], "own $$ block"),
         ("So $L = r_1 + r_2 + r_3 + r_4 + r_5 + r_6 + r_7$ holds.", [Kind.LONG_INLINE], "at most 20"),
         (r"The mean $\bar r$ is another symbol than $r_2$.", [Kind.UNDEFINED_SYMBOL], r"\bar r"),
-        ("Row $i$ has $r_i$, and $\\exp(-L/n)$, $\\text{for } r^T$, a price of \\$5 and `$z$` pass.", [], ""),
+        ("Row $i$ has $r_i$, and $\\exp(-L/n)$, $\\text{for } r^T$, a price of \\$5 and `$z$` pass, as do $5 and a second at $10, or $5-$10.", [], ""),
     ],
 )
 def test_each_fault_is_found_and_a_sound_line_passes(maths: str, kinds: list[Kind], named: str) -> None:

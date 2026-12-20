@@ -320,7 +320,7 @@ if INLINE_MODE != "off":
         has_reason, why = owner_asked(first, str(ti.get("to") or "").strip())
     if why == "independent-reader" and not SCOPE_RE.search(text):
         has_reason, why = False, "reader-scope"
-    if marked and CALIBRATED_RE.search(first):
+    if marked and why != "reader-scope" and CALIBRATED_RE.search(first):
         why += ",calibrated"
     # FACT CHECKS (2026-11-05, owner: "Does it work or not?"). The runtime above
     # is the caller's own claim; that day two workers claimed ~90 min and

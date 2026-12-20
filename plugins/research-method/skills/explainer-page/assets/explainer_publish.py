@@ -49,17 +49,18 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
-# The reader's report is shared with results-note; it lives in the guards plugin, a sibling of this one in the marketplace layout.
-READER_REPORT_DIR = Path(__file__).resolve().parents[4] / "guards" / "hooks" / "lib"
-sys.path.insert(0, str(READER_REPORT_DIR))
 from explainer_agreement import Agreement, AgreementError, standard_page
 from explainer_budget import BANNER_ID, BudgetError, Standard, check_written
 from explainer_fold import fold_problem
+from sibling_plugin import sibling_plugin
 
+# The reader's report is shared with results-note; it lives in the guards plugin.
+READER_REPORT_DIR = sibling_plugin("guards", "hooks/lib")
+sys.path.insert(0, str(READER_REPORT_DIR))
 try:
     from reader_report import point_problems, points
 except ImportError as missing:
-    msg = f"reader_report.py not found in {READER_REPORT_DIR}: install the guards plugin next to this one"
+    msg = f"reader_report.py not found in {READER_REPORT_DIR}: install the guards plugin from the same marketplace"
     raise SystemExit(msg) from missing
 
 #: The file that marks a folder as the one the owner views (a format fact).

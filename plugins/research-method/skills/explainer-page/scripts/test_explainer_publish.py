@@ -3,6 +3,8 @@
 Run: python3 -m pytest scripts/test_explainer_publish.py -q   (from the skill folder; under a second)
 """
 
+import shutil
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -231,3 +233,13 @@ def test_an_unchanged_page_needs_no_report_and_answered_fix_items_stay_answered(
         publish(draft, served, second, agreement, NOW)
     assert "fix 3" in str(refused.value)
     assert "fix 1" not in str(refused.value)
+
+
+def test_the_script_loads_from_an_installed_cache(tmp_path: Path) -> None:
+    plugins = Path(__file__).resolve().parents[4]
+    for name in ("research-method", "guards", "research-report"):
+        shutil.copytree(plugins / name, tmp_path / name / "1.0.0")
+    assets = tmp_path / "research-method/1.0.0/skills/explainer-page/assets"
+    code = "import explainer_budget, explainer_publish; assert explainer_budget.DENSITY_LUA.is_file()"
+    done = subprocess.run([sys.executable, "-c", code], cwd=assets, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr

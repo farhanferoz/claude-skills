@@ -37,14 +37,27 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-# The note checks and the reader's report live in the guards plugin, a sibling of this plugin in the marketplace layout.
-NOTE_CHECK_DIR = Path(__file__).resolve().parents[4] / "guards" / "hooks" / "lib"
+
+
+def guards_lib(plugin: Path) -> Path:
+    """The guards plugin's shared checks: beside `plugin` in a clone, or in its newest installed version.
+
+    explainer-page's sibling_plugin.py does the same: a plugin cannot import the code that finds another plugin.
+    """
+    clone = plugin.parent / "guards" / "hooks" / "lib"
+    installed = [v for v in (plugin.parent.parent / "guards").glob("*") if (v / "hooks" / "lib").is_dir()]
+    if clone.is_dir() or not installed:
+        return clone
+    return max(installed, key=lambda v: v.stat().st_mtime) / "hooks" / "lib"
+
+
+NOTE_CHECK_DIR = guards_lib(Path(__file__).resolve().parents[3])
 try:
     sys.path.insert(0, str(NOTE_CHECK_DIR))
     import note_check
     import reader_report
 except ImportError as missing:
-    msg = f"note_check.py and reader_report.py not found in {NOTE_CHECK_DIR}: install the guards plugin next to this one"
+    msg = f"note_check.py and reader_report.py not found in {NOTE_CHECK_DIR}: install the guards plugin from the same marketplace"
     raise SystemExit(msg) from missing
 import github_page
 

@@ -54,7 +54,7 @@ why each rule exists. `SKILL.md` links here rather than re-telling these.
 - **2026-09-05** — sign-off was inferred from a forward-leaning reply and
   recorded as agreement; corrected as an invention. Section-list sign-off is
   now off by default and never inferred.
-- **2026-09-05 postmortem** (see `POSTMORTEM_report_and_skill_2026-09-05.md`)
+- **2026-09-05 postmortem**
   — a draft written in one 31 KB heredoc 7 minutes after loading ~200 KB of
   notes; the first cold reader ran on Sonnet by default; two of three reads
   were lost to the agent result channel, truncated at ~8.5 KB then ~4.1 KB;

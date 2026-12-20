@@ -141,4 +141,13 @@ EOF
 git commit -F - -- $B <<'EOF'
 fix: the flag
 EOF"
+check 2 "cat > $R/notes.txt <<'EOF'
+hello
+EOF
+cd $R && git commit -F - -- $B <<'EOF'
+fix: the flag
+EOF"                                                                                        # another command's heredoc
+check 2 "cd $R && git commit -m \"fix: a$BOTH\" -- $B && git commit -m 'fix: b' -- $B"      # one fix does not speak for another
+check 0 "cd $R && git commit -m 'fix: the flag' -m 'Recurrence: searched git log: none
+Left: none known' -- $B"
 exit "$fails"

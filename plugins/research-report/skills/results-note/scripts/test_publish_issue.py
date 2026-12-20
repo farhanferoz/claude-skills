@@ -177,3 +177,10 @@ def test_a_page_whose_script_drew_nothing_is_refused(tmp_path: Path, monkeypatch
     monkeypatch.setattr(github_page, "mathjax", lambda: empty)
     with pytest.raises(github_page.PageError, match="1 formulas are not drawn"):
         github_page.draw(f"<p>{INLINE}</p>", "T", {}, tmp_path)
+
+
+def test_the_guards_plugin_is_found_in_a_clone_and_in_an_installed_cache(tmp_path: Path) -> None:
+    (tmp_path / "plugins/guards/hooks/lib").mkdir(parents=True)
+    assert pi.guards_lib(tmp_path / "plugins/research-report") == tmp_path / "plugins/guards/hooks/lib"
+    (tmp_path / "market/guards/0.2.2/hooks/lib").mkdir(parents=True)
+    assert pi.guards_lib(tmp_path / "market/research-report/0.1.0") == tmp_path / "market/guards/0.2.2/hooks/lib"

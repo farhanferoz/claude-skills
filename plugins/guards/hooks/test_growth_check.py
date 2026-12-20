@@ -158,11 +158,22 @@ ADD_TRACKED = {"-u", "--update"}
 ENV_ASSIGNMENT = re.compile(r"^\w+=")
 # A heredoc body (kept out of tokenising: a quote in its text would make the whole command unparseable).
 HEREDOC = re.compile(r"(<<-?[ \t]*(['\"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$\n?", re.M | re.S)
+# The word that stands for a heredoc's body while the command is split (ours; no real command holds it).
+BODY_WORD = "HEREDOC_BODY_"
+BODY_REF = re.compile(BODY_WORD + r"(\d+)")
 # Facts from `git commit -h`: the options that take a separate value, and the short ones whose value may be attached.
 COMMIT_SHORT_VALUE = set("mFcCt")
 COMMIT_SHORT_OPTIONAL = set("Su")
 COMMIT_LONG_VALUE = {"--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--fixup",
                      "--squash", "--trailer", "--template", "--cleanup"}
+
+
+@dataclass(frozen=True)
+class CommitMessage:
+    """One commit's first line, and every word and heredoc that belongs to it."""
+
+    subject: str
+    text: str
 
 
 def segments(cmd: str) -> list[list[str]] | None:
@@ -372,20 +383,26 @@ def message_option(args: list[str]) -> tuple[str, str] | None:
     return None
 
 
-def subjects(cmd: str, repo: Path) -> list[str]:
-    """The first line of each message the command's `git commit`s write, where the command line gives it."""
+def commit_messages(cmd: str, repo: Path) -> list[CommitMessage]:
+    """What each `git commit` of the command says, where the command line gives it."""
+    bodies: list[str] = []
+
+    def numbered(heredoc: re.Match[str]) -> str:
+        """The heredoc's first line with a word that names its body, so each command keeps its own."""
+        bodies.append(heredoc.group(0).split("\n", 1)[1])
+        return heredoc.group(1).rstrip("\n") + f" {BODY_WORD}{len(bodies) - 1}\n"
+
     out = []
-    bodies = iter(HEREDOC.finditer(cmd))  # one a commit that reads one, in the command's order
-    for segment in segments(cmd) or []:
+    for segment in segments(HEREDOC.sub(numbered, cmd)) or []:
         args = git_args(segment, "commit")
         found = None if args is None else message_option(args)
         if found is None:
             continue
         kind, value = found
+        own = [bodies[int(n)] for n in BODY_REF.findall(" ".join(segment))]
         # `-F -` reads a heredoc; `-m "$(cat <<'EOF' ...)"` holds one (its body is cut out before tokenising).
         if (kind == "F" and value == "-") or (kind == "m" and "<<" in value):
-            body = next(bodies, None)
-            value = body.group(0).split("\n", 1)[1] if body else ""
+            value = own[0] if own else ""
         elif kind == "F":
             path = Path(value).expanduser()
             try:
@@ -393,7 +410,8 @@ def subjects(cmd: str, repo: Path) -> list[str]:
             except OSError:
                 continue
         lines = [line for line in value.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-        out += [lines[0].strip()] if lines else []
+        if lines:
+            out.append(CommitMessage(lines[0].strip(), "\n".join([*segment, *own, value])))
     return out
 
 
@@ -403,16 +421,16 @@ def unsaid(text: str) -> list[str]:
     return [name for name, line in asked if not line.search(text)]
 
 
-def recurrence_verdict(cmd: str, repo: Path, text: str) -> str:
-    """`n/a` (not a fix, or no subject on the command line), `ALLOW` (says both) or the mode (BLOCK/OBSERVE)."""
-    found = subjects(cmd, repo)
+def recurrence_verdict(found: list[CommitMessage]) -> tuple[str, list[str]]:
+    """`n/a` (not a fix, or no subject on the command line), `ALLOW` (says both) or the mode (BLOCK/OBSERVE), and the lines
+    that a fix among the commits lacks."""
     if not found:
-        return "n/a-no-subject"
-    if not any(FIX_SUBJECT.match(first) for first in found):
-        return "n/a"
-    if not unsaid(text):
-        return "ALLOW"
-    return os.environ.get("CCLAUDE_RECURRENCE_MODE", "BLOCK").upper()
+        return "n/a-no-subject", []
+    fixes = [commit for commit in found if FIX_SUBJECT.match(commit.subject)]
+    if not fixes:
+        return "n/a", []
+    lacks = sorted({name for commit in fixes for name in unsaid(commit.text)}, reverse=True)
+    return (os.environ.get("CCLAUDE_RECURRENCE_MODE", "BLOCK").upper() if lacks else "ALLOW"), lacks
 
 
 def main() -> int:
@@ -425,12 +443,12 @@ def main() -> int:
     text = message(cmd, repo)
     justified = bool(TESTS_LINE.search(text))
     verdict = "ALLOW" if found.total <= 0 or justified else os.environ.get("CCLAUDE_TEST_GROWTH_MODE", "BLOCK").upper()
-    recurrence = recurrence_verdict(cmd, repo, text)
+    recurrence, lacks = recurrence_verdict(commit_messages(cmd, repo))
     log = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "test_growth_check.log"
     with log.open("a", encoding="utf-8") as out:
         out.write(f"{datetime.now().isoformat(timespec='seconds')} {verdict} repo={repo} tests={found.total:+d} "
                   f"untracked_test_files_not_added={found.left_out} files={found.sources}"
-                  f"{'' if recurrence in ('ALLOW', 'n/a', 'n/a-no-subject') else ' lacks=' + ','.join(unsaid(text))}"
+                  f"{'' if recurrence in ('ALLOW', 'n/a', 'n/a-no-subject') else ' lacks=' + ','.join(lacks)}"
                   f" recurrence={recurrence}\n")
     if verdict == "BLOCK":
         sys.stderr.write(

@@ -369,9 +369,10 @@ def small_figure_text(path: str, text: str, page_width_px: int = DEFAULT_PAGE_WI
 
 
 # Facts of GitHub's maths syntax: display maths between $$ marks (on their own lines or not), inline maths between single $
-# marks on one line; a $ after a backslash is a literal dollar.
+# marks on one line; a $ after a backslash is a literal dollar. Asked of GitHub on 2026-12-20: a formula has no space just
+# inside its marks and no digit after them, so "$5 and $10" and "$5-$10" are prices.
 DISPLAY_MATH_RE = re.compile(r"\$\$(.+?)\$\$", re.DOTALL)
-INLINE_MATH_RE = re.compile(r"(?<![\\$])\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)")
+INLINE_MATH_RE = re.compile(r"(?<![\\$])\$(?![\s$])([^$\n]+?)(?<![\s\\])\$(?![\d$])")
 CODE_SPAN_RE = re.compile(r"(`[^`]*`)")
 # Facts of GitHub's page, read on 2026-12-20 from the script that draws its formulas (chunk-lazy-element-math-renderer):
 # a formula whose source holds one of these shows as a red error box with its source; so does one with more than 1,000
@@ -575,7 +576,7 @@ def main(argv: list[str] | None = None) -> int:
             unchecked = " (FIGURES NOT CHECKED: %s)" % exc
             status = max(status, 2)
         link = obsidian_link(note)
-        print("%s: %s%s%s" % (note, "FAIL" if findings else "ok", unchecked, "\n  open: " + link if link else ""))
+        print("%s: %s%s%s" % (note, "FAIL" if findings else "INCOMPLETE" if unchecked else "ok", unchecked, "\n  open: " + link if link else ""))
         if findings:
             print(summarise(findings))
             status = 1
