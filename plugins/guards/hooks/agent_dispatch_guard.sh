@@ -549,6 +549,10 @@ except OSError:
 if MODE != "enforce":
     allow()
 
+if subagent_type == "web-fetch":   # reading a page is no role to choose: name the one argument that is missing
+    print("Blocked: a web-fetch call needs its model named. DO INSTEAD: send the same call again with `model: \"haiku\"` "
+          "(\"sonnet\" when the page must be interpreted, not only read).", file=sys.stderr)
+    sys.exit(2)
 roles = cheap_roles()
 # With NO definitions on disk — a fresh machine or cage — every type is unpinned,
 # so this guard denies every dispatch while option 1 tells the author to use a
