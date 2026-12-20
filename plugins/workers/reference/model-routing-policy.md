@@ -133,6 +133,12 @@ Aliases: `sonnet` → `claude-sonnet-5-5`, `opus` → `claude-opus-5-5` (measure
   extraction **against an explicit schema**. NOT judgment-laden extraction (which
   claims matter, source quality) — measured in the deep-research validation:
   Haiku 4.5 search/extract had invisible misses and had to be upgraded to Sonnet.
+  **Log reading, test results, exact-text file search and counting go to Haiku 5.5**
+  (`utility-worker`): on four such jobs with known answers (2026-12-20, two runs each)
+  it found every answer, as Sonnet 5.5 did, at about $0.017 a run against $0.28, in
+  21 s against 15 s. It once left out a detail the brief asked for, so list the fields
+  wanted. Keep the prompt under 100,000 tokens: above that every token costs 5x.
+  Not tested, so still Sonnet's: finding bugs, and searches where a miss would not show.
 - **Sonnet 5.5** — default worker: coding, research, file analysis, scoped
   synthesis, test authoring, commits against a precise spec.
 - **Opus 5.5** — planning, arbitration, architecture review, difficult/ambiguous
