@@ -55,6 +55,7 @@
 # agent_id is absent. The two are complementary, not overlapping.
 #
 # MODES: CCLAUDE_FGJOB_MODE = enforce (default) | observe | off.
+# CCLAUDE_FGJOB_SUITE_MODE and CCLAUDE_FGJOB_SLEEP_MODE take the same three values.
 # THRESHOLDS: CCLAUDE_FGJOB_MAX_MS (default 180000) for the declared signature;
 #             CCLAUDE_FGJOB_MAX_INPUT_MB (default 100) for the scan signature.
 # FAIL-OPEN ALWAYS: any parse error, missing field or unstattable path allows.
@@ -112,6 +113,17 @@ def biggest_stattable_input(command):
 
 def allow():
     sys.exit(0)
+
+
+def observe(check):
+    """Record what `check` would have refused, and let the call through."""
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    try:
+        with open(os.path.join(config_dir, "foreground_long_job_guard.log"), "a") as fh:
+            fh.write("%s OBSERVE-%s %s\n"
+                     % (time.strftime("%Y-%m-%dT%H:%M:%S"), check, cmd[:120].replace("\n", " ")))
+    except OSError:
+        pass
 
 
 if MODE == "off":
@@ -288,7 +300,10 @@ if NARROWED_BY_PATH:
                       % (time.strftime("%Y-%m-%dT%H:%M:%S"), cmd[:120]))
     except OSError:
         pass
-if suite and os.environ.get("CCLAUDE_FGJOB_SUITE_MODE", "enforce") != "off":
+SUITE_MODE = os.environ.get("CCLAUDE_FGJOB_SUITE_MODE", "enforce")
+if suite and SUITE_MODE == "observe":
+    observe("suite")
+elif suite and SUITE_MODE != "off":
     print(
         "Blocked: `%s` runs a test suite in the FOREGROUND with nothing narrowing "
         "it. A suite here routinely runs minutes (the ccage bats file takes ~5), "
@@ -453,9 +468,12 @@ try:
 except ValueError:
     MAX_SLEEP_S = 10
 
-if os.environ.get("CCLAUDE_FGJOB_SLEEP_MODE", "enforce") != "off":
+SLEEP_MODE = os.environ.get("CCLAUDE_FGJOB_SLEEP_MODE", "enforce")
+if SLEEP_MODE != "off":
     _slept = _foreground_sleep(cmd)
-    if _slept is not None and _slept >= MAX_SLEEP_S:
+    if _slept is not None and _slept >= MAX_SLEEP_S and SLEEP_MODE == "observe":
+        observe("sleep")
+    elif _slept is not None and _slept >= MAX_SLEEP_S:
         print(
             "Blocked: this call spends %.0f seconds asleep on the main thread. "
             "The session is frozen for the whole of it and can do nothing.\n"

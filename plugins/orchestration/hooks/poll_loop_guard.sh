@@ -67,7 +67,7 @@
 #     DENY gate is unchanged — the calibrated narrow signature still decides, so
 #     `sleep 1; echo hi` is logged and allowed, not denied.
 #
-# MODES: CCLAUDE_POLLGUARD_MODE = enforce (default) | observe | off.
+# MODES: CCLAUDE_POLLGUARD_MODE = enforce (default) | observe | observe-main | off.
 # FAIL-OPEN ALWAYS: any parse error, missing field, or unwritable state allows
 # the call. A guard that wedges a session on bad data is worse than no guard.
 
@@ -156,7 +156,9 @@ def note(tag):
         pass
 
 
-if MODE != "enforce":
+# observe-main: log only in the main session, whose running command moves to the background
+# when the user writes; a subagent's poll still blocks its whole turn, so it is still refused.
+if MODE == "observe" or (MODE == "observe-main" and not agent_id):
     note("OBSERVE")
     allow()
 

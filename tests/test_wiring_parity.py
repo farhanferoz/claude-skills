@@ -21,6 +21,11 @@ MAINTAINER_ONLY = {
     "worktree_location_guard.sh": "built around the maintainer's own synced development folder",
 }
 
+# Switched on for colleagues but no longer on the maintainer's machine, each with its reason.
+COLLEAGUES_ONLY = {
+    "self_match_kill_guard.sh": "Claude Code 2.1.348 fixed the cause on Linux; older versions still need it",
+}
+
 
 def _regs(hooks: dict) -> set[tuple[str, str, str]]:
     out = set()
@@ -41,7 +46,7 @@ def test_plugin_wiring_matches_the_settings_wiring() -> None:
         plugin = _regs(json.loads(hooks_json.read_text())["hooks"])
         shipped = {p.name for p in hooks_json.parent.iterdir()}
         problems += [f"{hooks_json.parent.parent.name}: {r} not in settings" for r in plugin - settings
-                     if hooks_json.parent.parent.name != "coding-standard"]
+                     if hooks_json.parent.parent.name != "coding-standard" and r[2] not in COLLEAGUES_ONLY]
         problems += [f"{hooks_json.parent.parent.name}: settings wires {r}, plugin does not"
                      for r in settings - plugin if r[2] in shipped and r[2] not in MAINTAINER_ONLY]
     assert not problems, "\n".join(problems)
