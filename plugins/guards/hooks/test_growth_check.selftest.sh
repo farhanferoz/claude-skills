@@ -134,4 +134,11 @@ check 2 "cd $R && git commit -am 'fix: the flag
 
 Recurrence: searched git log for it: none
 Left:'"                                                                                     # an empty line says nothing
+check 2 "cd $R && git commit -m 'docs: a' -- $B && git commit -m 'fix: the flag' -- $B"     # the second of two commits
+check 2 "cd $R && git commit -F - -- $B <<'EOF'
+docs: a
+EOF
+git commit -F - -- $B <<'EOF'
+fix: the flag
+EOF"
 exit "$fails"

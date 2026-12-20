@@ -166,9 +166,12 @@ COMMIT_LONG_VALUE = {"--message", "--file", "--reuse-message", "--reedit-message
 
 
 def segments(cmd: str) -> list[list[str]] | None:
-    """The command split at `;`, `&&`, `||`, `|`, `&`, parentheses, without redirections; None when it cannot be parsed."""
+    """The command split at `;`, `&&`, `||`, `|`, `&`, parentheses and line breaks outside quotes, without
+    redirections; None when it cannot be parsed."""
     try:
-        lexer = shlex.shlex(HEREDOC.sub(r"\1", cmd), posix=True, punctuation_chars=True)
+        joined = HEREDOC.sub(r"\1", cmd).replace("\\\n", " ")  # a line carried on with a backslash is one line
+        lexer = shlex.shlex(joined, posix=True, punctuation_chars="();<>|&\n")
+        lexer.whitespace = " \t\r"
         lexer.whitespace_split = True
         words = list(lexer)
     except ValueError:
@@ -184,7 +187,7 @@ def segments(cmd: str) -> list[list[str]] | None:
             if segment[-1:] and segment[-1].isdigit():
                 segment.pop()
             skip = True
-        elif word and chars <= set("&|;()"):
+        elif word and chars <= set("&|;()\n"):
             if segment:
                 out.append(segment)
             segment = []
@@ -369,29 +372,29 @@ def message_option(args: list[str]) -> tuple[str, str] | None:
     return None
 
 
-def subject(cmd: str, repo: Path) -> str | None:
-    """The first line of the message the command's `git commit` writes; None when the command line does not give it."""
+def subjects(cmd: str, repo: Path) -> list[str]:
+    """The first line of each message the command's `git commit`s write, where the command line gives it."""
+    out = []
+    bodies = iter(HEREDOC.finditer(cmd))  # one a commit that reads one, in the command's order
     for segment in segments(cmd) or []:
         args = git_args(segment, "commit")
-        if args is None:
-            continue
-        found = message_option(args)
+        found = None if args is None else message_option(args)
         if found is None:
-            return None
+            continue
         kind, value = found
         # `-F -` reads a heredoc; `-m "$(cat <<'EOF' ...)"` holds one (its body is cut out before tokenising).
         if (kind == "F" and value == "-") or (kind == "m" and "<<" in value):
-            body = HEREDOC.search(cmd)
+            body = next(bodies, None)
             value = body.group(0).split("\n", 1)[1] if body else ""
         elif kind == "F":
             path = Path(value).expanduser()
             try:
                 value = (path if path.is_absolute() else repo / path).read_text(encoding="utf-8", errors="replace")
             except OSError:
-                return None
+                continue
         lines = [line for line in value.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-        return lines[0].strip() if lines else None
-    return None
+        out += [lines[0].strip()] if lines else []
+    return out
 
 
 def unsaid(text: str) -> list[str]:
@@ -402,10 +405,10 @@ def unsaid(text: str) -> list[str]:
 
 def recurrence_verdict(cmd: str, repo: Path, text: str) -> str:
     """`n/a` (not a fix, or no subject on the command line), `ALLOW` (says both) or the mode (BLOCK/OBSERVE)."""
-    first = subject(cmd, repo)
-    if first is None:
+    found = subjects(cmd, repo)
+    if not found:
         return "n/a-no-subject"
-    if not FIX_SUBJECT.match(first):
+    if not any(FIX_SUBJECT.match(first) for first in found):
         return "n/a"
     if not unsaid(text):
         return "ALLOW"
