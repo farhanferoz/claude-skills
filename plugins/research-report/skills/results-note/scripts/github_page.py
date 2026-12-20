@@ -48,6 +48,8 @@ MathJax.startup.promise.then(() => {
   document.querySelectorAll('script, style[id^=MJX]').forEach((s) => s.remove());
 });
 """
+# The element MathJax writes for a drawn formula; GitHub's own wrapper, `<math-renderer`, is not one (a format fact).
+_DRAWN = re.compile(r"<math[\s>]")
 # Facts of MathJax's output: an error is an <merror>, and a command it does not know is written out in red.
 _NOT_DRAWN = re.compile(r"<merror|mathcolor=\"red\"")
 _FORMULA = re.compile(r"<math-renderer\b.*?</math-renderer>", re.DOTALL)
@@ -117,7 +119,7 @@ def draw(rendered: str, title: str, pictures: dict[str, Path], out: Path, browse
     finally:
         source.unlink()
     shown = page.read_text()
-    bad = [m.group(0) for m in _FORMULA.finditer(shown) if _NOT_DRAWN.search(m.group(0)) or "<math" not in m.group(0)]
+    bad = [m.group(0) for m in _FORMULA.finditer(shown) if _NOT_DRAWN.search(m.group(0)) or not _DRAWN.search(m.group(0))]
     if bad:
         sources = [html.unescape(re.sub(r"<[^>]+>", " ", b)).split() for b in bad]
         raise PageError(f"{len(bad)} formulas are not drawn on the page:\n  " + "\n  ".join(" ".join(s)[:120] for s in sources))

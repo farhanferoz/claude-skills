@@ -169,3 +169,11 @@ def test_the_page_holds_drawn_formulas_and_names_one_that_is_not(tmp_path: Path)
     assert pdf.stat().st_size > 0
     with pytest.raises(github_page.PageError, match=r"1 formulas are not drawn.*\n.*badmacro"):
         github_page.draw(f"<p>{INLINE}{INLINE.replace('$x$', '$' + chr(92) + 'badmacro x$')}</p>", "T", {}, tmp_path)
+
+
+def test_a_page_whose_script_drew_nothing_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = tmp_path / "mathjax.js"
+    empty.write_text("")
+    monkeypatch.setattr(github_page, "mathjax", lambda: empty)
+    with pytest.raises(github_page.PageError, match="1 formulas are not drawn"):
+        github_page.draw(f"<p>{INLINE}</p>", "T", {}, tmp_path)
