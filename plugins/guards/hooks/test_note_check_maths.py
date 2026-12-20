@@ -49,9 +49,8 @@ def test_a_page_with_more_braces_than_github_draws_is_refused() -> None:
     assert [f.kind for f in nc.undrawable_maths("$r_{1}$ " * (nc.GITHUB_MAX_BRACES_PAGE + 1))] == [Kind.UNDRAWN_MATHS]
 
 
-def test_check_note_holds_a_note_to_its_own_symbol_table_only(tmp_path: Path) -> None:
+def test_a_working_note_is_held_to_its_tables_only_when_asked(tmp_path: Path) -> None:
     note = tmp_path / "n.md"
-    note.write_text("# Working note\n\nHere $q$ is free.\n")
+    note.write_text(TABLE + "Here $q$, the share of rows, is defined in words.\n")
     assert nc.check_note(str(note), figures=False) == []
-    note.write_text(TABLE + "Here $q$ is not listed.\n")
-    assert [f.kind for f in nc.check_note(str(note), figures=False)] == [Kind.UNDEFINED_SYMBOL]
+    assert [f.kind for f in nc.check_note(str(note), figures=False, maths=True)] == [Kind.UNDEFINED_SYMBOL]

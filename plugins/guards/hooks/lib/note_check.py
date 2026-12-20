@@ -516,14 +516,15 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
     return found
 
 
-def check_note(path: str, *, figures: bool = True, page_width_px: int = DEFAULT_PAGE_WIDTH_PX,
+def check_note(path: str, *, figures: bool = True, maths: bool = False, page_width_px: int = DEFAULT_PAGE_WIDTH_PX,
                min_pt: float = DEFAULT_MIN_TEXT_PT) -> list[Finding]:
-    """Every check on one note. Raises FigureCheckUnavailable when `figures` and the libraries are missing."""
+    """The checks on one note. `maths`: hold it to its symbol tables too, as a posted note is; a working note may define a symbol in
+    words (2026-12-20: ten notes of another project do). Raises FigureCheckUnavailable when `figures` and the libraries are missing."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
     found = hard_wraps(text) + math_fences(text) + dead_links(path, text)
-    if _SYMBOL_TABLE.search(text):  # a note that lists its symbols is held to the list; a working note without one is not
-        found += unreadable_maths(text)
+    if maths:
+        found += undrawable_maths(text) + unreadable_maths(text)
     if figures:
         found += small_figure_text(path, text, page_width_px, min_pt)
     return found
@@ -548,6 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("notes", nargs="+")
     ap.add_argument("--page-width", type=int, default=DEFAULT_PAGE_WIDTH_PX, help="page width in CSS px")
     ap.add_argument("--min-pt", type=float, default=DEFAULT_MIN_TEXT_PT, help="smallest acceptable figure text")
+    ap.add_argument("--maths", action="store_true", help="also hold the note to its symbol tables and to the formulas GitHub draws, as a posted note is")
     ap.add_argument("--no-figures", action="store_true", help="skip the figure text check")
     ap.add_argument("--unwrap", action="store_true", help="write each note with its hard wraps joined (one line per paragraph) in place of checking")
     args = ap.parse_args(argv)
@@ -565,11 +567,11 @@ def main(argv: list[str] | None = None) -> int:
     status = 0
     for note in args.notes:
         try:
-            findings = check_note(note, figures=not args.no_figures, page_width_px=args.page_width,
+            findings = check_note(note, figures=not args.no_figures, maths=args.maths, page_width_px=args.page_width,
                                   min_pt=args.min_pt)
             unchecked = ""
         except FigureCheckUnavailable as exc:
-            findings = check_note(note, figures=False)
+            findings = check_note(note, figures=False, maths=args.maths)
             unchecked = " (FIGURES NOT CHECKED: %s)" % exc
             status = max(status, 2)
         link = obsidian_link(note)

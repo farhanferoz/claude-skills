@@ -56,7 +56,8 @@ from different data states.
   unrecognisable; `ln(2 pi s^2)/2 + S/(2 s^2)`, then `s^2 = S`, then `ln(2 pi S)/2 + 1/2` is the same in three lines.) Write `\exp(x)`,
   since a bare `e` reads as a variable.
 - A formula inside a sentence is a symbol or a short relation. A paragraph holds one step of the argument, not a chain of them.
-- `note_check.py` (guards plugin) holds the parts of this that a script can judge; the posting script runs it.
+- `note_check.py --maths` (guards plugin) holds the parts of this that a script can judge. The posting script runs it; for a note kept
+  in a repository, run it yourself.
 
 ## 5. One whole-doc audit before showing the reader
 A top-to-bottom pass; fix everything at once, not symptom-by-symptom:
