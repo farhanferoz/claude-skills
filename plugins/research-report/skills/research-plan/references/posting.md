@@ -11,8 +11,13 @@ later step runs.
 
 - **Format.** A free workspace with two or more members was understood to cap at 1,000 blocks, and every
   paragraph, list item and table row is a block. The practice agreed on 30 November 2026: post plans and notes as
-  a PDF with a short description (about ten lines), not as full pages. A paid plan may lift the cap; post the same
-  way until the owner says otherwise.
+  a PDF with a short description (about ten lines), not as full pages. Changed 6 December 2026 (owner: the workspace
+  is on a business account and the collaborator posts full notes there): a RESULTS note goes up as the full page
+  (summary, the note's text with its figures uploaded, its tables) with the same note as a PDF at the end. A
+  project's own converter does the text (autocast: `python -m autocast.figures.notion_page`, figures named in an
+  uploads map; a research-report note with `--pandoc-note --bib <bib>`, which keeps the PDF's table, figure and
+  equation numbers and its citations, and `--append <runbook.md>` for a companion section; never a scratch
+  pre-filter beside it); each figure and the PDF go through the connector's file upload.
 - **One home per item.** Results and anything the wider team reads stay where the team reads them (for example
   the repository's issues); the workspace only links to them. Nothing is copied into both.
 - **Every plan or note is linked to its project** through the project relation field of its database.

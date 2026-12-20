@@ -83,7 +83,7 @@ the section and list only the worst 10.
 SendMessage.** Write the file, then reply with EXACTLY one line and nothing
 else:
 
-`written, <N> blockers, <M> other`
+`written, <B> blockers, <M> other` (<B> and <M>: your two counts; <N> above is the page count)
 
 (R1 — the subagent result channel truncates a long final message before it
 reaches whoever spawned you; a full cold read routinely exceeds that. Writing
