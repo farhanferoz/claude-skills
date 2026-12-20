@@ -34,16 +34,19 @@ steps, in order, owner present or away:
 4. **One rough figure first.** Draw one, show it, and agree its form before the rest of the set is drawn or
    polished. 18 Dec: four finished figures went out at once, three were rejected, and about a dozen rounds
    followed.
-5. **One quick cold read before showing.** A fresh agent, never the drawer, looks at the one image once and says in its
-   own words: the point at a glance, what every symbol and word means, where every number comes from, what each arrow
-   and bar leads to, why the thing happens, and what text should have been a drawing or an equation. Only then is it
-   shown the contract's sentence. PASS: the same point, and no question left. Any change to the image needs a new read.
-   At most two reads a round: after that the figure goes to the owner with its open questions stated. Do not order a third.
-   Where `figure_read.py` is installed (`hooks/lib/`, settings in `config/figure_read.toml`), it writes the brief and
-   keeps the record, and the guard refuses to send a figure without a pass: `message`, then `brief`, then the reader.
+5. **One quick cold read before showing.** A fresh agent, never the drawer, looks at the one image once, says its point,
+   and answers yes-or-no questions about what is on it. It reports and does not weigh: of 12 figures that passed on
+   18 to 20 December and that the owner then criticised, half had the complaint in the reader's notes as minor. Only then
+   is it shown the contract's sentence. PASS: the same point, and nothing found. Each thing found is fixed, or the reason
+   it stays is put on record; a changed image needs a new read. At most two reads a round: after that the figure goes to
+   the owner with its open questions stated. Do not order a third.
+   Where `figure_read.py` is installed (`hooks/lib/`, settings and questions in `config/figure_read.toml`), it writes the
+   brief and keeps the record, and the guard refuses to send a figure with anything left open: `message`, then `brief`,
+   then the reader, then `keep` for what stays. When the owner criticises a figure that passed, sharpen the question that
+   should have caught it, in general words, and replace rather than add.
    In autocast the deck builder enforces the same for decks (`contracts:` in the deck spec).
-6. **One figure at a time with the owner.** Record their words on it (`figure_read.py comment`), so that every later
-   reader of the set checks for the same fault, and their acceptance (`accept`) before the next figure goes out.
+6. **One figure at a time with the owner.** Record their words on it (`figure_read.py comment`), so that its next
+   reader checks that the fault is gone, and their acceptance (`accept`) before the next figure goes out.
 
 **A comment is about the set, not the figure it was made on.** Apply it at once to every figure with the same
 fault and say so ("the noise level is now on all four"). 18 Dec: the noise level, the problem names and the
