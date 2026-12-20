@@ -141,8 +141,10 @@ careful editing:
   with (b)'s tools is what produces garbage. Re-sign the section list (0b).
 - **U2** — re-author affected sections **whole**, never patch; untouched
   sections carry over and are listed as such.
-- **U3** — re-certify globally: guard, build, render review, cold read of the
-  **whole** PDF (not the diff), then step 6.
+- **U3** — re-certify: guard, build and render review on the whole PDF (they
+  cost seconds), cold read of the changed sections only, with the answer up
+  front and the section list as context, then step 6. Sections a reader has
+  passed or the owner has accepted are not read again (owner, 20 Dec 2026).
 - A foreign report gates on artifacts, not provenance: adopt it (rebuild the
   section list and registers) if sound, else treat as case (c).
 

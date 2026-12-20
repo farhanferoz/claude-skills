@@ -96,7 +96,10 @@ Copy this checklist and track it:
   runs past its box or the page's edge (headless Chromium; `references/rules.md`, rule 14). The render step also saves each
   section's glance crop as its own image: heading, lead, first figure and takeaway at the opening view, nothing unfolded
   or moved.
-- [ ] 6. **Independent cold read of every version the owner will see**: a fresh agent with
+- [ ] 6. **Independent cold read of what is new, never of the whole page again** (owner, 20 Dec 2026: "A whole page, then this is
+  very ridiculous wastage"): `python3 assets/explainer_publish.py --to-read DRAFT SERVED AGREEMENT` prints the sections that
+  need one (changed since they were served, or never served and not accepted by the owner). Nothing printed, no reader. For
+  those sections only: a fresh agent with
   `references/cold-reader-prompt.md`, the glance crops (given first, alone), the rendered crops, the build's word table
   (the written check's measures, printed by `written_table`), the fix list and each section's questions: for each slider,
   what moving it to its other end does, and for each objective the section meets, that objective asked as a question.

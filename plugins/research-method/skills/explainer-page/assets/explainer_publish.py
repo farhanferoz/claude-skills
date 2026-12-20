@@ -14,8 +14,16 @@ or the line `no points`. An [open] point needs another read. A [small] one (the 
 report is honest or a fix is small, so `publish` prints both.
 
     python explainer_publish.py DRAFT_DIR SERVED_DIR REPORT AGREEMENT
+    python explainer_publish.py --to-read DRAFT_DIR SERVED_DIR AGREEMENT
 
-Besides the points, the report carries, for every `<h2 id>` of the draft, a `read <id>:` line, a `glance <id>:` line (the
+Only new content is read (20 Dec 2026, the owner, of a third read of a page whose first 12 of 14 sections they had approved: "this is
+very ridiculous wastage"). A section needs no reader while it is word for word the served one, or when the owner has accepted it and it
+was never served; `--to-read` prints the sections left, which is all a reader is sent. The report answers for those sections
+alone, and for the fix list's items that the report of the served version has not already answered yes or outside. With no section left,
+no report is asked for. `publish` prints the sections it let through unread: a section changed after the owner accepted it and before
+it was first served is in that list, so look at it.
+
+Besides the points, the report carries, for every `<h2 id>` to be read, a `read <id>:` line, a `glance <id>:` line (the
 section's step of the story, written from its opening-view crop alone) and an `answer <id> <n>:` line, and one
 `fix <n>: yes|no|outside <section>, <place>` line for every item of the fix list beside the agreement file. A `no`, a
 `partly`, a missing line or an `outside` naming a section of this draft is refused (10 Dec 2026).
@@ -105,6 +113,32 @@ def section_ids(page_html: str) -> list[str | None]:
     return reader.ids
 
 
+#: A section's number before its question: it moves when a section is added in front, which changes nothing to read (a format fact).
+_NUMBER = re.compile(r"(<h2\b[^>]*>)\s*\d+\.\s*")
+
+
+def section_bodies(page_html: str) -> dict[str, str]:
+    """Each named section's HTML, from its `<h2 id>` to the end of its fold or the next `<h2>`, without its number."""
+    parts = [p.split("</section>", 1)[0] for p in re.split(r"(?=<h2\b)", page_html)[1:]]  # the last one ends before the page's own scripts
+    return {i: _NUMBER.sub(r"\1", part) for part in parts if (i := section_ids(part)[0])}
+
+
+def sections_to_read(page_html: str, served: Path, agreement: Path) -> list[str]:
+    """The draft's sections that need a reader: changed since they were served, or never served and not accepted by the owner."""
+    old = served / "index.html"
+    before = section_bodies(old.read_text()) if old.exists() else {}
+    accepted = Agreement.load(agreement).accepted
+    return [i for i, body in section_bodies(page_html).items() if (before[i] != body if i in before else i.lower() not in accepted)]
+
+
+def answered_before(served: Path) -> set[str]:
+    """The fix-list items that a report of a served version (the marker's lines, one a publish) answered yes or outside."""
+    marker = served / MARKER
+    lines = marker.read_text().splitlines() if marker.exists() else []
+    reports = [Path(line.split(" ", 1)[1]) for line in lines if " " in line]
+    return {n for r in reports if r.is_file() for n, state, _ in _FIX.findall(r.read_text()) if state.lower() in {"yes", "outside"}}
+
+
 def fix_numbers(agreement: Path) -> list[str]:
     """The item numbers of the fix list beside the agreement file (`*fix_list.md`); refuses when there is no such file."""
     lists = sorted(agreement.parent.glob("*fix_list.md"))
@@ -139,8 +173,8 @@ def _section_lines_problems(text: str, ids: Sequence[str]) -> list[str]:
     ]
 
 
-def report_problems(text: str, page: str, ids: Sequence[str] = (), numbers: Sequence[str] = ()) -> list[str]:
-    """Why a reader's report does not clear the page with fingerprint `page`, whose sections are `ids` and whose fix list holds items `numbers`."""
+def report_problems(text: str, page: str, ids: Sequence[str] = (), numbers: Sequence[str] = (), drafted: Sequence[str] = ()) -> list[str]:
+    """Why a reader's report does not clear the page with fingerprint `page`: `ids` are the sections to read, `numbers` the fix-list items to answer, `drafted` every section of the draft."""
     points = _POINT.findall(text)
     small = [p for s, p in points if s == "small"]
     read = re.search(rf"^page: {page}$", text, re.M) or (small and re.search(rf"^fixed as: {page}$", text, re.M) and re.search(r"^page: \w+$", text, re.M))
@@ -150,7 +184,7 @@ def report_problems(text: str, page: str, ids: Sequence[str] = (), numbers: Sequ
     out += [f"unknown state [{s}]: {p}" for s, p in points if s not in STATES]
     out += [f"open: {p}" for s, p in points if s == "open"]
     out += [f"the owner's words are not quoted: {p}" for s, p in points if s == "owner" and not re.search(r'"[^"]+"', p)]
-    return out + _section_lines_problems(text, ids) + _fix_problems(text, ids, numbers)
+    return out + _section_lines_problems(text, ids) + _fix_problems(text, drafted or ids, numbers)
 
 
 def written_problem(draft: Path, agreement: Path) -> str | None:
@@ -186,17 +220,30 @@ def publish(draft: Path, served: Path, report: Path, agreement: Path, now: datet
     ids = section_ids(page_html)
     if problems := acceptance_problems(ids, agreement, now or datetime.now(UTC)):
         raise PublishError(f"{draft} may not be published:\n  " + "\n  ".join(problems))
-    text = report.read_text() if report.exists() else ""
-    problems = report_problems(text, fingerprint(draft), [i for i in ids if i], fix_numbers(agreement))
-    if problems:
-        raise PublishError(f"{report} does not clear {draft}:\n  " + "\n  ".join(problems))
-    print(f"reader's report {report}:\n{text}")
+    unread = sections_to_read(page_html, served, agreement)
+    numbers = fix_numbers(agreement)
+    if carried := [i for i in ids if i and i not in unread]:
+        print(f"not read again (unchanged since served, or accepted by the owner): {', '.join(carried)}")
+    if unread:
+        text = report.read_text() if report.exists() else ""
+        before = answered_before(served)
+        problems = report_problems(text, fingerprint(draft), unread, [n for n in numbers if n not in before], [i for i in ids if i])
+        if problems:
+            raise PublishError(f"{report} does not clear {draft} (sections to read: {', '.join(unread)}, no others):\n  " + "\n  ".join(problems))
+        print(f"reader's report {report}:\n{text}")
     shutil.copytree(draft, served, dirs_exist_ok=True)
     (served / "index.html").write_text(_BANNER.sub("", page_html))
-    (served / MARKER).write_text(f"{fingerprint(draft)} {report}\n")
+    marker = served / MARKER
+    earlier = marker.read_text() if marker.exists() else ""
+    marker.write_text(f"{earlier}{fingerprint(draft)}{f' {report}' if unread else ''}\n")
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 5 and sys.argv[1] == "--to-read":  # noqa: PLR2004 - the flag, two folders and the agreement
+        draft_dir, served_dir, agreed = (Path(a) for a in sys.argv[2:])
+        left = sections_to_read((draft_dir / "index.html").read_text(), served_dir, agreed)
+        print("\n".join(left) if left else "nothing to read: no reader is needed")
+        raise SystemExit(0)
     if len(sys.argv) != 5:  # noqa: PLR2004 - the command's four arguments
         raise SystemExit(__doc__)
     publish(*(Path(a) for a in sys.argv[1:]))

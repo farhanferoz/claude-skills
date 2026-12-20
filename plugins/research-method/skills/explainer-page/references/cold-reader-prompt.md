@@ -1,5 +1,7 @@
 # Cold-reader prompt for an explainer page
 
+Send it only to the sections `explainer_publish.py --to-read` prints, and name them in the prompt; "each section" below means those.
+
 Give a fresh agent this prompt, the page's path, each section's glance crop (alone, before anything else), the rendered
 crops (the opening view and both slider ends, and the narrowest width), the build's word table (the written check's
 measures, printed by `written_table`), the fix list and each section's questions from `<page>_questions.md`, without their

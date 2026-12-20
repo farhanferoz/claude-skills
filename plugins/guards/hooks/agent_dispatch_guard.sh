@@ -189,6 +189,12 @@ READER_RE = re.compile(r"independent\s+reader", re.I)
 # reported was refused 'worker-already-reported', so a fresh reader was spawned at full context cost. Work this model must
 # not do, and a re-read only a reader may give, are reasons the main session cannot do the work, like a reader's need.
 OTHER_MODEL_RE = re.compile(r"must\s+run\s+on\s+another\s+model\s+because\s+\S", re.I)
+# A READER READS ONLY WHAT IS NEW (2026-12-20, owner: "So you are running a reader on the whole page or just the new sections? A whole
+# page, then this is very ridiculous wastage" ... "ensure that other projects also don't"). An Opus reader was sent over a 14-section page whose
+# first 12 sections two readers had read and the owner had approved. So a dispatch earned by an independent reader says, on
+# a line of its own, what is new or changed and what is left out as already read; the caller cannot write that line without
+# looking. The script cannot check that the line is true: it is logged with the pass.
+SCOPE_RE = re.compile(r"^\s*READ SCOPE:\s*new or changed:\s*\S.*;\s*left out, already read or accepted:\s*\S", re.I | re.M)
 # After a worker overclaimed, a stated runtime earns a worker again only when it names what it is calibrated on
 # (owner 2026-11-29 "y": one bad estimate locked workers out for the whole session; ask for a calibrated one instead).
 CALIBRATED_RE = re.compile(r"calibrated\s+(?:on|from|by|against)\s+\S+", re.I)
@@ -312,6 +318,8 @@ if INLINE_MODE != "off":
     has_reason, why = earned(first[len(MARK):]) if marked else (False, "no-mark")
     if kind == "message" and first.startswith(OWNER_MARK):
         has_reason, why = owner_asked(first, str(ti.get("to") or "").strip())
+    if why == "independent-reader" and not SCOPE_RE.search(text):
+        has_reason, why = False, "reader-scope"
     if marked and CALIBRATED_RE.search(first):
         why += ",calibrated"
     # FACT CHECKS (2026-11-05, owner: "Does it work or not?"). The runtime above
@@ -351,6 +359,16 @@ if INLINE_MODE != "off":
               "If this block is wrong, say so and ask (D15)." % (ti.get("to"), MARK, MARK),
               file=sys.stderr)
         sys.exit(2)
+    if not ok and INLINE_MODE == "enforce" and why == "reader-scope":
+        print("Blocked (reader-scope): a reader is sent only to what is new. Content that a reader has read or the owner has "
+              "accepted, and that has not changed since, is not read again, whole documents included.\n"
+              "DO INSTEAD: look up what the last read and the owner's acceptance cover, cut the brief to the rest, and add this "
+              "line to it:\n"
+              "  READ SCOPE: new or changed: <the sections, figures or files>; left out, already read or accepted: <which, or "
+              "none: first read>\n"
+              "If nothing is new or changed, no reader is needed. A small fix after a read is checked in the main session.\n"
+              "If this block is wrong, say so and ask (D15).", file=sys.stderr)
+        sys.exit(2)
     if not ok and INLINE_MODE == "enforce" and why.startswith("overclaimed"):
         print("Blocked (%s): an earlier worker in this session ran far shorter "
               "than its stated runtime, so an unsupported estimate no longer earns a "
@@ -378,6 +396,8 @@ if INLINE_MODE != "off":
             "       %s runtime ~N min (N >= 30) of independent wall-clock while "
             "I do X  -- or --  needs an independent reader because Y  -- or --  "
             "must run on another model because Y\n"
+            "     A reader's brief also carries `READ SCOPE: new or changed: ...; left "
+            "out, already read or accepted: ...`.\n"
             "  3. A SendMessage that adds NO work opens with `INFO:` instead.\n"
             "  4. A request the owner asked for, to another project's session about "
             "what that session owns, opens with `OWNER-ASKED: \"<the whole of the "
