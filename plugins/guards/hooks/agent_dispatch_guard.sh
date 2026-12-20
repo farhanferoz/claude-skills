@@ -61,7 +61,7 @@
 
 payload="$(cat 2>/dev/null || true)"
 
-python3 - "$payload" <<'PY'
+GUARD_DIR="$(dirname "${BASH_SOURCE[0]}")" python3 - "$payload" <<'PY'
 import fnmatch
 import json
 import os
@@ -194,6 +194,27 @@ OTHER_MODEL_RE = re.compile(r"must\s+run\s+on\s+another\s+model\s+because\s+\S",
 CALIBRATED_RE = re.compile(r"calibrated\s+(?:on|from|by|against)\s+\S+", re.I)
 
 
+# A request to another SESSION (2026-12-20). Two changes the owner had approved, to tools that other sessions own, had no
+# allowed form: a session is not a worker, doing it here would change another project's code, and INFO: would be false.
+# Such a message opens with the whole of one message the owner typed in this session, and the transcript must hold it.
+OWNER_MARK = "OWNER-ASKED:"
+
+
+def owner_asked(line, to):
+    """(passes, label) for an OWNER-ASKED line: only to another session, only with a whole message the owner typed here."""
+    if to in _agents():
+        return False, "owner-asked-to-a-worker"
+    sys.path.insert(0, os.environ.get("GUARD_DIR", ""))
+    try:
+        from pathlib import Path
+        from ccage_typed import is_whole_message, typed_rows
+        words = line[len(OWNER_MARK):].strip().strip('"\u201c\u201d')
+        found = any(is_whole_message(words, row) for _, row in typed_rows(Path(str(p.get("transcript_path") or "")), 0.0))
+    except (ImportError, OSError):
+        return False, "owner-words-unreadable"
+    return found, "owner-asked" if found else "owner-words-not-found"
+
+
 def earned(reason):
     """(passes, label) for the text after the mark: a stated runtime >= MIN_RUNTIME_MIN or an independent reader."""
     if READER_RE.search(reason):
@@ -289,6 +310,8 @@ if INLINE_MODE != "off":
     first = text.lstrip().splitlines()[0] if text.strip() else ""
     marked = first.startswith(MARK)
     has_reason, why = earned(first[len(MARK):]) if marked else (False, "no-mark")
+    if kind == "message" and first.startswith(OWNER_MARK):
+        has_reason, why = owner_asked(first, str(ti.get("to") or "").strip())
     if marked and CALIBRATED_RE.search(first):
         why += ",calibrated"
     # FACT CHECKS (2026-11-05, owner: "Does it work or not?"). The runtime above
@@ -356,6 +379,9 @@ if INLINE_MODE != "off":
             "I do X  -- or --  needs an independent reader because Y  -- or --  "
             "must run on another model because Y\n"
             "  3. A SendMessage that adds NO work opens with `INFO:` instead.\n"
+            "  4. A request the owner asked for, to another project's session about "
+            "what that session owns, opens with `OWNER-ASKED: \"<the whole of the "
+            "message they typed here>\"`; the words are looked up.\n"
             "If neither fits, do it inline; if you think this block is wrong, "
             "say so and ask (D15)." % (why, kind, MARK),
             file=sys.stderr)
