@@ -3,6 +3,7 @@
 Run: python3 -m pytest plugins/research-report/skills/results-note -q   (under a second)
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -184,3 +185,6 @@ def test_the_guards_plugin_is_found_in_a_clone_and_in_an_installed_cache(tmp_pat
     assert pi.guards_lib(tmp_path / "plugins/research-report") == tmp_path / "plugins/guards/hooks/lib"
     (tmp_path / "market/guards/0.2.2/hooks/lib").mkdir(parents=True)
     assert pi.guards_lib(tmp_path / "market/research-report/0.1.0") == tmp_path / "market/guards/0.2.2/hooks/lib"
+    (tmp_path / "market/guards/0.10.0/hooks/lib").mkdir(parents=True)
+    os.utime(tmp_path / "market/guards/0.10.0", (0, 0))  # the newer version, in the folder touched longer ago
+    assert pi.guards_lib(tmp_path / "market/research-report/0.1.0") == tmp_path / "market/guards/0.10.0/hooks/lib"

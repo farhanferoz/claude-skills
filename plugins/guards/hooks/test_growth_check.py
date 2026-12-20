@@ -399,7 +399,7 @@ def commit_messages(cmd: str, repo: Path) -> list[CommitMessage]:
         if found is None:
             continue
         kind, value = found
-        own = [bodies[int(n)] for n in BODY_REF.findall(" ".join(segment))]
+        own = [bodies[int(n)] for n in BODY_REF.findall(" ".join(segment)) if int(n) < len(bodies)]
         # `-F -` reads a heredoc; `-m "$(cat <<'EOF' ...)"` holds one (its body is cut out before tokenising).
         if (kind == "F" and value == "-") or (kind == "m" and "<<" in value):
             value = own[0] if own else ""
@@ -457,7 +457,7 @@ def main() -> int:
             "test of the same behaviour, and delete any new test that only repeats one. If tests still grow, add a line\n"
             "to the message: `Tests: +N, <the defect each new test catches that no existing test does>`.\n"
         )
-    if recurrence == "BLOCK" and "Recurrence:" in unsaid(text):
+    if recurrence == "BLOCK" and "Recurrence:" in lacks:
         sys.stderr.write(
             "FIX RECURRENCE: this commit mends a fault (fix or perf) and its message has no `Recurrence:` line.\n"
             "Owner rule (~/.claude/CLAUDE.md, Fix discipline, item 9): before choosing a fix, search for earlier\n"
@@ -466,7 +466,7 @@ def main() -> int:
             "failing case. Then add to the message: `Recurrence: searched <where> for <the failure>: <earlier\n"
             "occurrences, or none>; <the shared cause this commit removes>`.\n"
         )
-    if recurrence == "BLOCK" and "Left:" in unsaid(text):
+    if recurrence == "BLOCK" and "Left:" in lacks:
         sys.stderr.write(
             "ONE BATCH: this commit mends a fault (fix or perf) and its message has no `Left:` line.\n"
             "Owner rule (~/.claude/CLAUDE.md, 'Fix in one batch, test once'): list every known fault of the same job\n"

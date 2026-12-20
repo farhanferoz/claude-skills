@@ -13,9 +13,10 @@ mkdir -p "$R/tests"; printf 'def test_a():\n    assert 1\n' > "$R/tests/test_x.p
 git -C "$R" add -A && git -C "$R" commit -qm init
 fails=0
 check() {  # expected-exit  command  (run from cwd $T, so the repo must come from -C or cd)
-    local got
-    jq -nc --arg c "$2" --arg d "$T" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | bash "$GUARD" 2>/dev/null
+    local got said
+    said=$(jq -nc --arg c "$2" --arg d "$T" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | bash "$GUARD" 2>&1 >/dev/null)
     got=$?
+    [ "$got" = 2 ] && [ -z "$said" ] && got="2 without a word"   # a refusal names its remedy
     local shown="${2//$T/\$T}"; shown="${shown%%$'\n'*}"   # one line, without the temp directory
     [ "$got" = "$1" ] && echo "ok   want $1 got $got  $shown" || { echo "FAIL want $1 got $got  $shown"; fails=$((fails + 1)); }
 }
@@ -148,6 +149,7 @@ cd $R && git commit -F - -- $B <<'EOF'
 fix: the flag
 EOF"                                                                                        # another command's heredoc
 check 2 "cd $R && git commit -m \"fix: a$BOTH\" -- $B && git commit -m 'fix: b' -- $B"      # one fix does not speak for another
+check 2 "cd $R && git commit -m 'fix: read HEREDOC_BODY_7' -- $B"                            # our own word in a message
 check 0 "cd $R && git commit -m 'fix: the flag' -m 'Recurrence: searched git log: none
 Left: none known' -- $B"
 exit "$fails"

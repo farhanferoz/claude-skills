@@ -39,6 +39,12 @@ from pathlib import Path
 
 
 
+def version_order(folder: Path) -> tuple[list[int], float]:
+    """Sorts installed versions: by the numbers in the folder's name, then by age for names without any (a commit's)."""
+    numbers = folder.name.split(".")
+    return [int(n) for n in numbers] if all(n.isdecimal() for n in numbers) else [], folder.stat().st_mtime
+
+
 def guards_lib(plugin: Path) -> Path:
     """The guards plugin's shared checks: beside `plugin` in a clone, or in its newest installed version.
 
@@ -48,7 +54,7 @@ def guards_lib(plugin: Path) -> Path:
     installed = [v for v in (plugin.parent.parent / "guards").glob("*") if (v / "hooks" / "lib").is_dir()]
     if clone.is_dir() or not installed:
         return clone
-    return max(installed, key=lambda v: v.stat().st_mtime) / "hooks" / "lib"
+    return max(installed, key=version_order) / "hooks" / "lib"
 
 
 NOTE_CHECK_DIR = guards_lib(Path(__file__).resolve().parents[3])
