@@ -1,6 +1,6 @@
 {
   "name": "workers",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Model-pinned worker agents (task-worker, task-worker-medium, utility-worker, adjudicator, claude, general-purpose) and the routing policy that says which to use when.",
   "author": {
     "name": "Farhan Feroz"

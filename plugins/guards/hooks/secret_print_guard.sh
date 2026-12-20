@@ -88,7 +88,12 @@ for c in commands(ti.get("command") or ""):
 if seen:
     out("allow", "secrets reference, no printing command")
 PY
-)" <<<"$input")"
+)" <<<"$input")" || {
+    # A crash is not a clean verdict. Exit 1 blocks the call where the hook is registered with
+    # "onFailure": "block"; elsewhere Claude Code shows the failure and goes on.
+    echo "secret_print_guard: its own check crashed (see above); repair $(dirname "${BASH_SOURCE[0]}")/lib or python3" >&2
+    exit 1
+}
 [ -z "$verdict" ] && exit 0
 decision="${verdict%%	*}"; why="${verdict#*	}"
 what="$(printf '%s' "$input" | jq -r '.tool_name + " " + ((.tool_input.command // .tool_input.file_path // .tool_input.path // "")|tostring)' 2>/dev/null)"

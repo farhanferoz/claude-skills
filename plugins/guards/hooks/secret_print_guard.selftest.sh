@@ -46,6 +46,12 @@ bash_case 0 "unrelated command" "git status --short"
 tool_case 0 "Read an ordinary file" "Read" '{"file_path":"/home/user/dev/webapp/backend/core/secrets.py"}'
 tool_case 0 "Grep tool file list" "Grep" '{"pattern":"key","path":"/home/user/dev/webapp/backend/secrets"}'
 
+# A crash of the check itself is a failure (exit 1), never an allow
+mkdir -p "$WORK/nolib"; cp "$HOOK" "$WORK/nolib/"
+REAL_HOOK=$HOOK; HOOK="$WORK/nolib/secret_print_guard.sh"
+bash_case 1 "its command parser missing" 'cat secrets/llm_config.json'
+HOOK=$REAL_HOOK
+
 # The allow path is logged too
 grep -q ' allow ' "$WORK/secret_print_guard.log" && { PASS=$((PASS+1)); echo "  ok    allow decisions are logged"; } \
   || { FAIL=$((FAIL+1)); echo "  FAIL  no allow line in the log"; }
