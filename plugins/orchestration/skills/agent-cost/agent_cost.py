@@ -45,6 +45,20 @@ from typing import Optional
 #
 # REVIEW THIS TABLE whenever new models ship or pricing windows lapse.
 PRICING_PER_MILLION_USD = {
+    # Fable and Mythos 5.1 and 5.2: cache hits are 0.025x input. Verified 2026-12-20
+    # against platform.claude.com/docs/en/about-claude/pricing.
+    "claude-fable-5-2": {
+        "input": 8.00, "output": 40.00, "cache_write": 10.00, "cache_read": 0.20,
+    },
+    "claude-mythos-5-2": {
+        "input": 8.00, "output": 40.00, "cache_write": 10.00, "cache_read": 0.20,
+    },
+    "claude-fable-5-1": {
+        "input": 10.00, "output": 50.00, "cache_write": 12.50, "cache_read": 0.25,
+    },
+    "claude-mythos-5-1": {
+        "input": 10.00, "output": 50.00, "cache_write": 12.50, "cache_read": 0.25,
+    },
     "claude-fable-5": {
         "input": 10.00, "output": 50.00, "cache_write": 12.50, "cache_read": 1.00,
     },
