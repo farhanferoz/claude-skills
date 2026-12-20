@@ -38,6 +38,10 @@ are its own ("obviously scale is generic", 22:03:31), and the owner's own part-3
 - Attractive means clear, not decorated. Nothing goes in that carries no information for the section's message (Mayer 2023,
   coherence: lessons without "seductive details—sentences that gave interesting but irrelevant facts" did better;
   Sanderson: "Avoid pointless animations").
+- Organised to be opened, not scrolled. Every section starts closed as its heading, the question and its short answer, and a click opens it;
+  sections stand under a few part titles (the problem, the idea, how it works, the result). The closed page is the index, so no table of
+  contents stands above it. Build it with `foldable` of `assets/explainer_fold.py`; the publish step refuses a page that does not fold
+  (owner, 20 Dec 2026: "it has too much stuff. And an index right at the top. Can we just have collapsed sections?").
 - One visual vocabulary for the page: one colour per quantity in figures, equation terms and words, the same mark for the
   same object, figures large enough to read at the narrowest width, equations as short aligned lines with their terms
   coloured as in the figures, a worked case with numbers a reader can check by hand, and no dense table in the opening view.

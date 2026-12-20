@@ -25,7 +25,8 @@ has the owner's acceptance or a clearing review in their absence in the agreemen
 
 The written page is checked again here (10 Dec 2026): `publish` reads the page the owner named as the standard from the
 agreement file (`explainer_agreement.standard_page`, never from a file the builder writes) and refuses when the agreement
-names none or the draft's index.html breaks `explainer_budget.check_written` against it.
+names none or the draft's index.html breaks `explainer_budget.check_written` against it. A page of several sections is refused unless each
+one folds to its heading (`explainer_fold`, 20 Dec 2026).
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ from pathlib import Path
 
 from explainer_agreement import Agreement, AgreementError, standard_page
 from explainer_budget import BANNER_ID, BudgetError, Standard, check_written
+from explainer_fold import fold_problem
 
 #: The file that marks a folder as the one the owner views (a format fact).
 MARKER = ".published"
@@ -179,7 +181,7 @@ def acceptance_problems(ids: Sequence[str | None], agreement: Path, now: datetim
 def publish(draft: Path, served: Path, report: Path, agreement: Path, now: datetime | None = None) -> None:
     """Copy the read draft, without its banner, over the folder the owner views, once its written page holds the standard, every section is cleared and a reader's report clears it."""
     page_html = (draft / "index.html").read_text()
-    if problem := banner_problem(page_html) or written_problem(draft, agreement):
+    if problem := banner_problem(page_html) or fold_problem(page_html) or written_problem(draft, agreement):
         raise PublishError(f"{draft} may not be published:\n  {problem}")
     ids = section_ids(page_html)
     if problems := acceptance_problems(ids, agreement, now or datetime.now(UTC)):

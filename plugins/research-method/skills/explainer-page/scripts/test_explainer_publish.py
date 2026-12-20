@@ -185,3 +185,12 @@ def test_a_section_with_neither_the_owners_acceptance_nor_a_clearing_review_is_n
     report.write_text(read(draft))
     with pytest.raises(PublishError, match="a section .<h2>. has no id"):
         publish(draft, served, report, agreement, NOW)
+
+
+def test_a_page_of_sections_that_do_not_fold_is_not_published(folders: tuple[Path, Path, Path], agreement: Path) -> None:
+    draft, served, report = folders
+    (draft / "index.html").write_text(page("new") + '<h2 id="t">T</h2><p data-slot="lead">more</p>')
+    report.write_text(read(draft))
+    with pytest.raises(PublishError, match="2 of 2 sections do not fold"):
+        publish(draft, served, report, agreement, NOW)
+    assert (served / "index.html").read_text() == "old"
