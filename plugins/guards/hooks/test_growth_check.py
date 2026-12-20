@@ -23,7 +23,14 @@ Fix recurrence (owner, 2026-11-29: "No point finding a problem doing a temporary
 gap in our process?"): a commit whose subject is a fix (`fix:`, `fix(scope):`, `fix!:`, or a plain `Fix`/`Fixes`/
 `Fixed`) must carry a `Recurrence:` line of at least three words: what was searched for the same failure, what earlier
 occurrences it found (or none), and the shared cause the commit removes. A cluster home quota failed jobs three
-times (15 Nov, 29 Nov twice) because each fix patched that day's job only. The subject is read from the first
+times (15 Nov, 29 Nov twice) because each fix patched that day's job only.
+
+One batch (owner, 2026-12-20: "when you find a problem, fix it, fix all the problem once, then run the test, so that we
+don't just go into this doom loop"; "Is there a flaw in our process? Is this project wide? Fix it if it is"): the same
+commit must carry a `Left:` line, the known faults of the same job it does not mend, each with its reason, or `none
+known`. That day a speed fault was mended, the training restarted, 5% gained: 15 faults of the same kind were in the
+step and one had been mended. Both commits were typed `perf`, which no check read; a `perf` subject counts as a fix now.
+The subject is read from the first
 -m/--message value, a -F/--file message file, or a `-F -` heredoc; a commit that gives none on its command line
 (editor, -C/-c reuse, --no-edit, --fixup) is not checked, and logged so.
 
@@ -49,10 +56,13 @@ from pathlib import Path
 
 COMMIT = re.compile(r"(^|[;&|`(])\s*git\b[^;&|]*\scommit(\s|$)")
 TESTS_LINE = re.compile(r"(^|[\s\"'])Tests:\s*\S")
-# A fix subject: conventional `fix`, `fix(scope)`, `fix!`, or a plain leading Fix/Fixes/Fixed (fixup!/Revert are not).
-FIX_SUBJECT = re.compile(r"^(fix(\([^)]*\))?!?:|fix(es|ed)?\b(?!!))", re.I)
+# A fix subject: conventional `fix` or `perf` (a speed fault mended), with a scope or `!`, or a plain leading
+# Fix/Fixes/Fixed (fixup!/Revert are not).
+FIX_SUBJECT = re.compile(r"^((fix|perf)(\([^)]*\))?!?:|fix(es|ed)?\b(?!!))", re.I)
 # The recurrence paragraph: `Recurrence:` and at least three words (what was searched, what it found).
 RECURRENCE_LINE = re.compile(r"(^|[\s\"'])Recurrence:[ \t]*\S+([ \t]+\S+){2,}")
+# What the fix leaves unmended: `Left:` and at least two words (`none known`, or each known fault with its reason).
+LEFT_LINE = re.compile(r"(^|[\s\"'])Left:[ \t]*\S+[ \t]+\S+")
 COUNTERS: list[tuple[re.Pattern[str], re.Pattern[str]]] = [
     (re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$|(^|/)tests?/[^/]*\.py$"), re.compile(r"^\s*(async\s+)?def test_", re.M)),
     (re.compile(r"_test\.go$"), re.compile(r"^func Test", re.M)),
@@ -384,14 +394,20 @@ def subject(cmd: str, repo: Path) -> str | None:
     return None
 
 
+def unsaid(text: str) -> list[str]:
+    """The lines a fix's message lacks."""
+    asked = (("Recurrence:", RECURRENCE_LINE), ("Left:", LEFT_LINE))
+    return [name for name, line in asked if not line.search(text)]
+
+
 def recurrence_verdict(cmd: str, repo: Path, text: str) -> str:
-    """`n/a` (not a fix, or no subject on the command line), `ALLOW` (has the paragraph) or the mode (BLOCK/OBSERVE)."""
+    """`n/a` (not a fix, or no subject on the command line), `ALLOW` (says both) or the mode (BLOCK/OBSERVE)."""
     first = subject(cmd, repo)
     if first is None:
         return "n/a-no-subject"
     if not FIX_SUBJECT.match(first):
         return "n/a"
-    if RECURRENCE_LINE.search(text):
+    if not unsaid(text):
         return "ALLOW"
     return os.environ.get("CCLAUDE_RECURRENCE_MODE", "BLOCK").upper()
 
@@ -410,7 +426,9 @@ def main() -> int:
     log = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "test_growth_check.log"
     with log.open("a", encoding="utf-8") as out:
         out.write(f"{datetime.now().isoformat(timespec='seconds')} {verdict} repo={repo} tests={found.total:+d} "
-                  f"untracked_test_files_not_added={found.left_out} files={found.sources} recurrence={recurrence}\n")
+                  f"untracked_test_files_not_added={found.left_out} files={found.sources}"
+                  f"{'' if recurrence in ('ALLOW', 'n/a', 'n/a-no-subject') else ' lacks=' + ','.join(unsaid(text))}"
+                  f" recurrence={recurrence}\n")
     if verdict == "BLOCK":
         sys.stderr.write(
             f"TEST GROWTH: this commit adds {found.total} test(s) ({'; '.join(found.grown[:6])}) and its message does not say why.\n"
@@ -418,14 +436,21 @@ def main() -> int:
             "test of the same behaviour, and delete any new test that only repeats one. If tests still grow, add a line\n"
             "to the message: `Tests: +N, <the defect each new test catches that no existing test does>`.\n"
         )
-    if recurrence == "BLOCK":
+    if recurrence == "BLOCK" and "Recurrence:" in unsaid(text):
         sys.stderr.write(
-            "FIX RECURRENCE: this is a fix commit and its message has no `Recurrence:` line.\n"
+            "FIX RECURRENCE: this commit mends a fault (fix or perf) and its message has no `Recurrence:` line.\n"
             "Owner rule (~/.claude/CLAUDE.md, Fix discipline, item 9): before choosing a fix, search for earlier\n"
             "occurrences of the same failure (CHANGELOG, DECISIONS, `git log --grep`, the error text). If it happened\n"
             "before, the fix goes at the cause the occurrences share, for everything that cause reaches, not only the\n"
             "failing case. Then add to the message: `Recurrence: searched <where> for <the failure>: <earlier\n"
             "occurrences, or none>; <the shared cause this commit removes>`.\n"
+        )
+    if recurrence == "BLOCK" and "Left:" in unsaid(text):
+        sys.stderr.write(
+            "ONE BATCH: this commit mends a fault (fix or perf) and its message has no `Left:` line.\n"
+            "Owner rule (~/.claude/CLAUDE.md, 'Fix in one batch, test once'): list every known fault of the same job\n"
+            "and of the same kind, mend all that change no result in this commit, then test once. Then add to the\n"
+            "message: `Left: <each known fault not mended here>: <why>`, or `Left: none known, searched <where>`.\n"
         )
     return 2 if "BLOCK" in (verdict, recurrence) else 0
 

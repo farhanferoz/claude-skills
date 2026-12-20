@@ -115,4 +115,23 @@ check 0 "cd $R && git add tests/test_new.py && git commit -m 'fix' -- $B"
 check 2 "cd $R && git add tests/test_new.py && git commit -m 'fix' -- tests/test_new.py"
 check 0 "cd $R && git commit -m 'fix' -- $B && git commit -m 'more' -- $B"
 check 2 "cd $R && git commit -m 'fix' -- $B && git commit -m 'more' -- $A"   # one of two commits grows
+# --- A fix says what it leaves unmended, and a speed fix is a fix (2026-12-20) ---
+export CCLAUDE_RECURRENCE_MODE=BLOCK
+BOTH=$'\n\nRecurrence: searched git log for it: none\nLeft: none known'
+reset; printf 'x = 3\n' > "$R/$B"
+check 0 "cd $R && git commit -am 'feat: add a switch'"                                     # not a fix
+check 2 "cd $R && git commit -am 'perf(data): keep the card busy
+
+Recurrence: searched git log and src for pin_memory'"                                       # 59f97d32, the incident
+check_log "lacks=Left:"
+check 2 "cd $R && git commit -am 'perf: faster
+
+Left: none known'"
+check_log "lacks=Recurrence:"
+check 0 "cd $R && git commit -am \"perf(data): keep the card busy$BOTH\""
+check 0 "cd $R && git commit -am \"fix: the flag$BOTH\""
+check 2 "cd $R && git commit -am 'fix: the flag
+
+Recurrence: searched git log for it: none
+Left:'"                                                                                     # an empty line says nothing
 exit "$fails"
