@@ -28,7 +28,7 @@ In this order:
 2. One header line: labels, data, snapshot date.
 3. **Question**: what the note asks.
 4. **Answer**: numbered findings, one or two sentences each, with their numbers.
-5. **Notation**: a table of every symbol.
+5. **Notation**: a table of every symbol, headed `| Symbol | Meaning |`.
 6. **Definitions**: every named term, before it is used.
 7. Numbered sections. Each opens with its figure or table, whose title states the section's one message, then short
    prose. A derivation section uses display maths where there is no stored result.
@@ -60,35 +60,34 @@ before the visuals plan (step 1 below), which draws what the ledger asks for.
    with the reader before drawing. Use the `figure-workflow` skill.
 2. **Figures and numbers from data.** Figures come from tracked code reading stored records. A claims ledger
    (claim | value | source) is generated from the same data pull, so no number in the prose is typed by hand.
-3. **Before every send to the reader**, in this order, logged as one line in `send_log.md` beside the notes
-   (`references/note_sets.md`, section 5): the whole-note audit (`references/doc_standard.md`, "One whole-doc audit
-   before showing the reader"), `note_check.py` from the `guards` plugin, your prose-style skill's pass (if you have one) over the
-   prose, `scripts/ledger_check.py` for a set, and the dry run below.
+3. **Before every send to the reader**, logged as one line in `send_log.md` beside the notes (`references/note_sets.md`, section 5):
+   the whole-note audit (`references/doc_standard.md`, "One whole-doc audit before showing the reader"), your prose-style skill's
+   pass (if you have one) over the prose, `scripts/ledger_check.py` for a set, and the dry run below.
 4. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
-   `--banned-terms FILE --reading-copy NOTE.html`, without `--publish`. It writes `body.md`, `rendered.html` and the
-   reading copy, and prints the formula counts. Send the reader the reading copy: it is what will be posted.
-5. **Publish.** Add `--publish` only after the reader's go. Add `--parent N` to attach a new issue as a sub-issue of
-   issue N, and `--labels a,b` to label it.
+   `--banned-terms FILE --out DIR`, without `--publish`. It refuses what a script can judge (below), draws the page as GitHub shows
+   it (`page.html`, `page.pdf`), and writes `reader_brief.md` for the sections nobody has read.
+5. **Independent read.** Send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only new or changed sections are ever
+   read: the script compares with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
+6. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
+   a new issue as a sub-issue of issue N, and `--labels a,b` to label it.
 
-What the script does, in order: drops `## Internal sources`; refuses internal codes (absolute paths, decision codes,
-job numbers; a project adds its own with `--internal-pattern REGEX`, repeatable); refuses a backslash before
-punctuation inside maths (below), two equations joined in one display, a project's banned terms (`--banned-terms`),
-a reference with no link, a link to a front page or a person's page, and the word "homepage"; joins hard wraps; uploads each local image and swaps in the returned URL (a dry run uploads nothing and shows placeholders);
-renders the body with GitHub's own Markdown renderer and refuses on a code block, on italics inside maths, or on a
-`$$` left unrendered; with `--reading-copy`, writes the pandoc HTML the reader reads and refuses it unless every
-display formula came out as maths.
+What the script refuses: internal codes above `## Internal sources` (absolute paths, decision codes, job numbers; a project adds its
+own with `--internal-pattern REGEX`, repeatable); a project's banned terms; a reference with no link, a link to a front page or a
+person's page; maths that GitHub will not draw or a reader cannot follow (`note_check.py`: a command GitHub refuses, a symbol in no
+table, a long formula in a sentence, two equations in one display); a code block, italics inside maths or a `$$` left in GitHub's
+render; a formula the page does not draw; a section no reader has cleared. `--notation OVERVIEW.md` lets the symbol tables of a set's
+overview hold for its other notes.
 
 ## Maths on GitHub
 
 Display maths is `$$` on its own lines with a blank line before and after; inline maths is `$...$`. Never a
-` ```math ` fence (a guard refuses it in every `.md`). The render check is the proof, not this rule: the dry run's
-`rendered.html` must show the formulas as math elements.
+` ```math ` fence (a guard refuses it in every `.md`).
 
-GitHub applies Markdown's backslash escapes inside maths, so `\,` prints a comma, `\{` a bare brace and `\\` a
-single backslash (seen 2026-12-07). Write a thin space as a plain space, `\{ \}` as `\lbrace \rbrace`, `\|` as
-`\Vert` or `\parallel`, and each line of a multi-line display as its own `$$` block. The script refuses the
-escapes with their line numbers. One equation per display: two relations joined by `\quad`, `\qquad` or a word are
-refused, and a condition such as k = 1..K goes in the text.
+GitHub's API calls a formula maths that its page then refuses: the page draws in the browser, with 15 commands forbidden
+(`\operatorname` among them; the list is in `note_check.py`) and a limit on the braces of a page. So the proof is the page the dry run
+draws, not the API's render. GitHub also applies Markdown's backslash escapes inside maths, so `\,` prints a comma: write a thin space
+as a plain space, `\{ \}` as `\lbrace \rbrace`, `\|` as `\Vert` or `\parallel`, and each line of a multi-line display as its own `$$`
+block. One equation per display; a condition such as k = 1..K goes in the text.
 
 ## Files
 

@@ -7,7 +7,7 @@ This skill packages a research-report authoring loop that was built and calibrat
 | Skill file | Calibration source | Role |
 |---|---|---|
 | `references/contract.md` | research-report genre contract | the 6+1 rules; enforcement section adapted to skill-relative paths |
-| `references/doc-standard.md` | base research-doc authoring standard | source-first, define-before-narrate, math-as-math, whole-doc audit, hard guards |
+| `../results-note/references/doc_standard.md` | base research-doc authoring standard | source-first, define-before-narrate, math-as-math, whole-doc audit |
 | `scripts/report_guard.sh` | hard grep guard | code-refs, denylist, math-in-backticks, section-0, bare √, thematic rules — verbatim |
 | `assets/book_chapter.tex` | pdflatex book-chapter template | mathpazo/helvet/microtype, numbered equations, float-here figures — verbatim |
 | `assets/references.bib` | verified shared bibliography | starter entries (all checked against source); per-report `references.bib` overrides |

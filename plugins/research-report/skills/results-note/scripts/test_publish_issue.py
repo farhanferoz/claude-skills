@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import github_page
 import publish_issue as pi
 
 INLINE = '<math-renderer class="js-inline-math" style="display: inline-block">$x$</math-renderer>'
@@ -28,21 +29,6 @@ def test_internal_sources_dropped_and_code_above_refused() -> None:
         pi.build_body("# T\n\nRan as job 1234567.\n\n## Internal sources\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)
     identifiers = "arXiv:physics/0605197, doi:10.1080/0015198X.2026.1, papers.cfm?abstract_id=6615698.\n"
     assert "0605197" in pi.build_body(identifiers, Path("."), pi.INTERNAL_CODE_RES, _no_upload)  # published identifiers are not job numbers
-
-
-@pytest.mark.parametrize(
-    ("note", "fragment"),
-    [
-        ("# T\n\n$$\na = b\\, c\n$$\n", r"line 4: '\\\\,'"),
-        ("# T\n\nThe set $\\{x\\}$ here.\n", r"line 3: '\\\\\{'"),
-        ("# T\n\nText\n$$w = -\\,\\eta$$\n", r"line 4: '\\\\,'"),
-    ],
-)
-def test_markdown_escapes_in_maths_refused(note: str, fragment: str) -> None:
-    with pytest.raises(pi.NoteRefusedError, match=fragment):
-        pi.build_body(note, Path("."), pi.INTERNAL_CODE_RES, _no_upload)
-    allowed = "Code `$a\\,b$` stays, $\\sum_k x_k$ is maths, and a price is \\$5.\n"
-    assert "\\sum_k" in pi.build_body(allowed, Path("."), pi.INTERNAL_CODE_RES, _no_upload)
 
 
 def test_project_pattern_adds_to_the_shared_list() -> None:
@@ -94,6 +80,8 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     note.write_text("Wrapped\nline.\n\n![A](a.png)\n\n## Internal sources\n\n/home/x\n")
     monkeypatch.setattr(pi, "render_markdown", lambda body, repo: f"<p>{INLINE}</p>")
     monkeypatch.setattr(pi, "upload", lambda *a, **k: _no_upload(Path("x")))
+    monkeypatch.setattr(pi, "_gh", lambda *args: "")
+    monkeypatch.setattr(github_page, "draw", lambda rendered, title, pictures, out, browser: (out / "page.html", out / "page.pdf"))
     out = tmp_path / "out"
     code = pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json")])
     body = (out / "body.md").read_text()
@@ -101,15 +89,10 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     assert "Wrapped line." in body
     assert "https://example.invalid/uploaded/a.png" in body
     assert "/home/x" not in body
-
-
-def test_two_equations_in_one_display_refused_and_a_chain_allowed() -> None:
-    with pytest.raises(pi.NoteRefusedError, match="line 3: two equations|two equations"):
-        pi.refuse_joined_equations("# T\n\n$$\n\\hat y = \\sum_k p_k m_k \\qquad \\hat s^2 = \\sum_k p_k v_k\n$$\n")
-    with pytest.raises(pi.NoteRefusedError, match="two equations"):
-        pi.refuse_joined_equations("$$R_K \\ge R_\\infty \\quad J_f = E[(f'/f)^2]$$\n")
-    pi.refuse_joined_equations("$$\nh_1 \\le h_2 \\le h_3 = c \\quad\n$$\n\n$$\nP(y \\le q_k) = F(\\alpha_k - \\eta)\n$$\n")  # one relation chain each
-    pi.refuse_joined_equations("Code `$$a = 1 \\quad b = 2$$` is not maths.\n")
+    brief = (out / "reader_brief.md").read_text()
+    assert str(out / "page.pdf") in brief
+    assert "<SECTIONS>" not in brief
+    assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json"), "--publish"]) == 1
 
 
 def test_banned_terms_refused_in_prose_with_their_replacement(tmp_path: Path) -> None:
@@ -146,13 +129,43 @@ def test_direct_references_allowed() -> None:
     )
 
 
-def test_reading_copy_refused_when_a_display_breaks(tmp_path: Path) -> None:
-    good = "# T\n\nText with `$$` in code.\n\n$$\na = 1\n$$\n\nand $b$.\n"
-    assert pi.write_reading_copy(good, tmp_path, tmp_path / "good.html") == 1
-    assert '<math display="block"' in (tmp_path / "good.html").read_text()
-    broken = "# T\n\n$$\na = 1\n\nb = 2\n$$\n"  # a blank line inside a display ends it
-    with pytest.raises(pi.NoteRefusedError, match="0 of 1 display formulas"):
-        pi.write_reading_copy(broken, tmp_path, tmp_path / "broken.html")
-    assert not (tmp_path / "broken.html").exists()
-    with pytest.raises(pi.NoteRefusedError, match="1 of 2 display formulas"):
-        pi.write_reading_copy("# T\n\n$$\na = 1\n$$\n\n$$\n\\badmacro{x}\n$$\n", tmp_path, tmp_path / "macro.html")
+NOTE = "# T\n\nOne line.\n\n## Notation\n\n| Symbol | Meaning |\n|---|---|\n| $x$ | an input |\n\n## Result\n\nHere $x$ is large.\n"
+
+
+def test_maths_of_the_shared_checker_stops_a_note_and_an_overview_defines_for_its_set() -> None:
+    with pytest.raises(pi.NoteRefusedError, match="undefined-symbol"):
+        pi.build_body("# T\n\nHere $x$ is large.\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)
+    assert pi.build_body("# T\n\nHere $x$ is large.\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload, notation=NOTE)
+    with pytest.raises(pi.NoteRefusedError, match="refuses .*operatorname"):
+        pi.build_body(NOTE + "\n$\\operatorname{Var}(x)$\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)
+
+
+def test_only_a_report_on_these_words_lets_a_section_through() -> None:
+    marks = list(pi.sections(NOTE))
+    assert list(pi.sections(NOTE).values()) == ["T", "Notation", "Result"]
+    report = "".join(f"read {m} s: says it\n" for m in marks)
+    with pytest.raises(pi.NoteRefusedError, match="not read: .*'Result'"):
+        pi.refuse_unread(NOTE, "", "")
+    pi.refuse_unread(NOTE, "", report + "no points\n")
+    with pytest.raises(pi.NoteRefusedError, match="open: the sign is wrong"):
+        pi.refuse_unread(NOTE, "", report + "- [open] the sign is wrong\n")
+    changed = NOTE.replace("large", "small")
+    assert list(pi.unread(changed, NOTE, "").values()) == ["Result"]  # what is posted word for word needs no reader
+    with pytest.raises(pi.NoteRefusedError, match="'Result'"):
+        pi.refuse_unread(changed, "", report + "no points\n")
+    new = next(iter(pi.unread(changed, NOTE, "")))
+    pi.refuse_unread(changed, "", report + f"- [small] a word => changed it\nfixed as {new}\n")
+
+
+def test_a_figure_address_is_not_a_change() -> None:
+    assert pi.unread("## A\n\n![F](https://up/1.png)\n", "## A\n\n![F](https://up/2.png)\n", "") == {}
+
+
+@pytest.mark.skipif(not any(Path.home().glob(github_page.PLAYWRIGHT_BROWSERS)), reason="no browser to draw with")
+def test_the_page_holds_drawn_formulas_and_names_one_that_is_not(tmp_path: Path) -> None:
+    page, pdf = github_page.draw(f"<p>{INLINE}{INLINE.replace('$x$', '$a &amp;lt; b$')}</p>", "T", {}, tmp_path)
+    assert page.read_text().count("<math ") == 2  # noqa: PLR2004 - both, the one with the API's twice-escaped sign included
+    assert "<script" not in page.read_text()
+    assert pdf.stat().st_size > 0
+    with pytest.raises(github_page.PageError, match=r"1 formulas are not drawn.*\n.*badmacro"):
+        github_page.draw(f"<p>{INLINE}{INLINE.replace('$x$', '$' + chr(92) + 'badmacro x$')}</p>", "T", {}, tmp_path)

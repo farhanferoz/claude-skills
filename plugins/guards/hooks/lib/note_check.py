@@ -7,9 +7,16 @@ reads as a ragged column; it shows a ```math fence as grey code, not as an equat
 opens nothing; and a figure drawn wide with small fonts is scaled down until its labels cannot be read. Each check
 here finds one of those, with the line it is on.
 
-Used by three callers, so the rule exists once:
+The maths checks (owner, 2026-12-20, of seven notes posted as GitHub issues: "First thing I see and I find a problem";
+"the maths looks so ugly"; "this has to be a generic fix"): the rule "every symbol is defined" stood in five written
+standards and no note was ever held to it, and GitHub's renderer reports a formula as maths that its page then refuses
+to draw. `undrawable_maths` finds what GitHub's page will not draw, `unreadable_maths` what a reader cannot follow.
+
+Used by every caller below, so each rule exists once:
   * note_format_guard.sh (PreToolUse, Write|Edit): hard wraps and math fences in the text being written;
   * note_handover_guard.sh (Stop): every check on each vault note a reply names, plus the Obsidian link rule;
+  * results-note's publish_issue.py: both maths checks on every note posted as an issue;
+  * writing_style_guard.py (PreToolUse, where installed): `undrawable_maths` on any text a `gh` command posts;
   * this file as a command: `python3 note_check.py NOTE.md [...]` before handing a note over (exit 1 on a finding).
 
 The figure check needs numpy, scipy and pillow. Without them it raises FigureCheckUnavailable, which the callers
@@ -18,6 +25,7 @@ report as "figures not checked", never as a pass.
 from __future__ import annotations
 
 import argparse
+import itertools
 import os
 import re
 import sys
@@ -36,6 +44,9 @@ PT_PER_CSS_PX = 0.75
 CAP_HEIGHT_PER_EM = 0.729
 X_HEIGHT_PER_EM = 0.547
 FIGURE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+# Longest formula left inside a sentence, in drawn symbols. Measured 2026-12-20: of 199 formulas inside sentences in the ten
+# notes the owner had accepted, two are longer; the note they called ugly had eight.
+DEFAULT_MAX_INLINE = 20
 MAX_REPORTED = 8  # findings listed per kind; the count is always given in full
 # Facts of the glyph-detection method (smallest_text_px), calibrated on matplotlib renders of known font sizes.
 INK_CONTRAST = 96          # grey levels below the local background that count as ink; anti-aliased edges fall below
@@ -55,6 +66,10 @@ class Kind(StrEnum):
     MATH_FENCE = "math-fence"
     DEAD_LINK = "dead-link"
     SMALL_FIGURE_TEXT = "small-figure-text"
+    UNDRAWN_MATHS = "maths-github-will-not-draw"
+    JOINED_EQUATIONS = "two-equations-in-one-display"
+    LONG_INLINE = "long-formula-in-a-sentence"
+    UNDEFINED_SYMBOL = "undefined-symbol"
 
 
 @dataclass(frozen=True)
@@ -353,12 +368,162 @@ def small_figure_text(path: str, text: str, page_width_px: int = DEFAULT_PAGE_WI
     return found
 
 
+# Facts of GitHub's maths syntax: display maths between $$ marks (on their own lines or not), inline maths between single $
+# marks on one line; a $ after a backslash is a literal dollar.
+DISPLAY_MATH_RE = re.compile(r"\$\$(.+?)\$\$", re.DOTALL)
+INLINE_MATH_RE = re.compile(r"(?<![\\$])\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)")
+CODE_SPAN_RE = re.compile(r"(`[^`]*`)")
+# Facts of GitHub's page, read on 2026-12-20 from the script that draws its formulas (chunk-lazy-element-math-renderer):
+# a formula whose source holds one of these shows as a red error box with its source; so does one with more than 1,000
+# opening braces, and every formula after the page's 2,000th. GitHub's Markdown API still reports all of them as maths.
+GITHUB_REFUSED_MACROS = ("DeclareMathOperator", "DeclarePairedDelimiters", "renewtagform", "newtagform", "colorbox", "fcolorbox", "hphantom",
+                         "vphantom", "phantom", "operatorname", "Newextarrow", "definecolor", "mathchoice", "unicode", "mmlToken")
+GITHUB_MAX_BRACES = 1000
+GITHUB_MAX_BRACES_PAGE = 2000
+# Fact: CommonMark lets a backslash escape any ASCII punctuation, and GitHub applies that inside $...$ and $$...$$ too
+# (rendered 2026-12-07: \, \{ \} \; \\ \| \! \: all lost their backslash), so such a TeX command changes silently.
+ESCAPED_IN_MATH_RE = re.compile(r"\\[!-/:-@\[-`{-~]")
+# Facts of LaTeX: the spacing commands and words that join two relations in one display, and the relation signs.
+DISPLAY_JOINER_RE = re.compile(r"\\q?quad\b|\\text\{\s*(?:and|or|where)\s*\}")
+RELATION_RE = re.compile(r"(?<![<>!=\\])=(?!=)|\\(?:le|leq|ge|geq|approx|neq|equiv)\b|(?<!\\)[<>]")
+# Facts of LaTeX: commands whose argument is words, the fonts and accents that make a letter another symbol, the Greek letters.
+_WORDS = re.compile(r"\\(?:text\w*|mathrm|mathop|operatorname|begin|end)\s*\{(?:[^{}]|\{[^{}]*\})*\}")
+_SUBSCRIPT = re.compile(r"_\s*(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|\\[A-Za-z]+|[^\s{])")
+_TRANSPOSE = re.compile(r"\^\s*(?:\{\s*)?(?:T\b|\\top\b)(?:\s*\})?")
+_MARKED = r"\\(?:hat|widehat|bar|overline|tilde|widetilde|vec|dot|check|mathbb|mathcal|mathbf|mathfrak|mathscr|boldsymbol)"
+_GREEK = (r"\\(?:(?:var)?(?:epsilon|theta|rho|sigma|phi|pi|kappa)|alpha|beta|gamma|delta|zeta|eta|iota|lambda|mu|nu|xi|tau|upsilon|chi|psi|omega"
+          r"|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|ell)(?![A-Za-z])")
+_SYMBOL = re.compile(rf"(?:({_MARKED})\s*(?:\{{\s*)?)?({_GREEK}|(?<![\\A-Za-z])[A-Za-z])|\\[A-Za-z]+")
+KNOWN_SYMBOLS = {r"\pi"}  # a constant every reader knows; Euler's number is written \exp, since a bare e reads as a variable
+_SECTION = re.compile(r"^##\s+(.*)$", re.MULTILINE)
+_SYMBOL_TABLE = re.compile(r"^\|\s*\**symbols?\**\s*\|.*\n\|[\s:|-]+\n((?:\|.*(?:\n|$))*)", re.MULTILINE | re.IGNORECASE)
+_GLOBAL_SECTION = re.compile(r"notation|symbols", re.IGNORECASE)
+
+
+def blank(match: re.Match[str]) -> str:
+    """The match as spaces, its line breaks kept, so that every offset after it stays."""
+    return re.sub(r"[^\n]", " ", match.group(0))
+
+
+def masked_code(text: str) -> str:
+    """`text` with fenced code and code spans blanked, offsets kept."""
+    lines, fenced = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            lines.append(" " * len(line))
+        else:
+            lines.append(" " * len(line) if fenced else CODE_SPAN_RE.sub(blank, line))
+    return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Formula:
+    """One formula: its source without the $ marks, where that starts and ends in the text, and whether it has its own line."""
+
+    tex: str
+    start: int
+    end: int
+    display: bool
+
+
+def formulas(text: str) -> list[Formula]:
+    """Every formula outside code, in reading order."""
+    masked = masked_code(text)
+    found = [Formula(m.group(1), m.start(1), m.end(1), True) for m in DISPLAY_MATH_RE.finditer(masked)]
+    found += [Formula(m.group(1), m.start(1), m.end(1), False) for m in INLINE_MATH_RE.finditer(DISPLAY_MATH_RE.sub(blank, masked))]
+    return sorted(found, key=lambda f: f.start)
+
+
+def _line(text: str, offset: int) -> int:
+    return text.count("\n", 0, offset) + 1
+
+
+def undrawable_maths(text: str) -> list[Finding]:
+    """Formulas that GitHub's page shows as an error or changes silently: refused commands, too many braces, eaten backslashes."""
+    found, braces = [], 0
+    for f in formulas(text):
+        line = _line(text, f.start)
+        refused = [m for m in GITHUB_REFUSED_MACROS if "\\" + m in f.tex]
+        if refused:
+            found.append(Finding(Kind.UNDRAWN_MATHS, line, "GitHub refuses \\%s and shows the source in a red box; write \\mathrm{...} for an operator's name" % ", \\".join(refused)))
+        eaten = sorted({m.group(0) for m in ESCAPED_IN_MATH_RE.finditer(f.tex)})
+        if eaten:
+            found.append(Finding(Kind.UNDRAWN_MATHS, line, "GitHub drops the backslash of %s; write a space as a plain space, \\lbrace \\rbrace for braces, "
+                                 "\\Vert for a norm, and each line of a multi-line display as its own $$ block" % " ".join(eaten)))
+        braces += f.tex.count("{")
+        if f.tex.count("{") > GITHUB_MAX_BRACES:
+            found.append(Finding(Kind.UNDRAWN_MATHS, line, "over %d opening braces in one formula; split it" % GITHUB_MAX_BRACES))
+    if braces > GITHUB_MAX_BRACES_PAGE:
+        found.append(Finding(Kind.UNDRAWN_MATHS, 0, "%d opening braces in the note's formulas; GitHub draws none after the first %d, so split the note" % (braces, GITHUB_MAX_BRACES_PAGE)))
+    return found
+
+
+def symbols(tex: str) -> list[str]:
+    """The symbols of a formula, each with its accent or font and without its subscript: `\\hat f_k(x)` gives `\\hat f` and `x`."""
+    plain = _TRANSPOSE.sub(" ", _SUBSCRIPT.sub(" ", _WORDS.sub(" ", tex)))
+    if r"\int" in plain:
+        plain = re.sub(r"(?<![A-Za-z])d(?=\s*[A-Za-z\\])", " ", plain)
+    return [" ".join(filter(None, m.groups())) for m in _SYMBOL.finditer(plain) if m.group(2)]
+
+
+def _size(tex: str) -> int:
+    """How many symbols a reader sees in a formula: letters, digits and signs, a command counted as one."""
+    words = re.sub(r"\\(?:text\w*|mathrm|mathop|left|right|[bB]igg?[lr]?)(?![A-Za-z])", "", re.sub(_MARKED + r"(?![A-Za-z])", "", tex))
+    return len(re.sub(r"[{}\s_^]", "", re.sub(r"\\[A-Za-z]+", "X", words)))
+
+
+def _defined(text: str) -> set[str]:
+    """The symbols that the symbol tables of a text define: all of a first cell, and a lone one named in a meaning ("row $i$")."""
+    known: set[str] = set()
+    for table in _SYMBOL_TABLE.finditer(text):
+        for row in table.group(1).splitlines():
+            cells = re.split(r"(?<!\\)\|", row.strip().strip("|"))
+            for f in formulas(cells[0]):
+                known.update(symbols(f.tex))
+            for f in formulas("|".join(cells[1:])):
+                lone = symbols(f.tex)
+                known.update(lone if len(lone) == 1 and _size(f.tex) == 1 else [])
+    return known
+
+
+def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: str = "") -> list[Finding]:
+    """Formulas a reader cannot follow: a symbol no table defines, a long formula inside a sentence, two equations in one display.
+
+    A symbol is defined by a table headed "Symbol": one in a section whose heading names notation or symbols, or above the first
+    section, holds for the whole note; any other holds for its own section. `shared`: another note whose symbol tables hold here too
+    (the overview of a set).
+    """
+    found = []
+    for f in formulas(text):
+        line = _line(text, f.start)
+        if f.display and sum(bool(RELATION_RE.search(piece)) for piece in DISPLAY_JOINER_RE.split(f.tex)) > 1:
+            found.append(Finding(Kind.JOINED_EQUATIONS, line, "%r; give each its own $$ block (a condition such as k = 1..K goes in the text)" % " ".join(f.tex.split())[:70]))
+        if not f.display and _size(f.tex) > max_inline:
+            found.append(Finding(Kind.LONG_INLINE, line, "%r has %d symbols (at most %d in a sentence); put it on its own $$ lines" % (f.tex[:60], _size(f.tex), max_inline)))
+    cuts = [0, *(m.start() for m in _SECTION.finditer(masked_code(text))), len(text)]
+    sections = [(start, text[start:end]) for start, end in itertools.pairwise(cuts) if end > start]
+    everywhere = (KNOWN_SYMBOLS | _defined(shared)).union(*(_defined(body) for _, body in sections if not (head := _SECTION.match(body)) or _GLOBAL_SECTION.search(head.group(1))))
+    for start, body in sections:
+        missing: dict[str, int] = {}
+        known = everywhere | _defined(body)
+        for f in formulas(body):
+            for symbol in symbols(f.tex):
+                if symbol not in known:
+                    missing.setdefault(symbol, _line(text, start + f.start))
+        found += [Finding(Kind.UNDEFINED_SYMBOL, line, "$%s$ is in no symbol table that holds here; add it to the note's Notation table, or to one in this section" % symbol)
+                  for symbol, line in missing.items()]
+    return found
+
+
 def check_note(path: str, *, figures: bool = True, page_width_px: int = DEFAULT_PAGE_WIDTH_PX,
                min_pt: float = DEFAULT_MIN_TEXT_PT) -> list[Finding]:
     """Every check on one note. Raises FigureCheckUnavailable when `figures` and the libraries are missing."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
     found = hard_wraps(text) + math_fences(text) + dead_links(path, text)
+    if _SYMBOL_TABLE.search(text):  # a note that lists its symbols is held to the list; a working note without one is not
+        found += unreadable_maths(text)
     if figures:
         found += small_figure_text(path, text, page_width_px, min_pt)
     return found

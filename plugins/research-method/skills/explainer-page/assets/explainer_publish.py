@@ -49,14 +49,15 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
+# The reader's report is shared with results-note; it lives in the guards plugin, a sibling of this one in the marketplace layout.
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "guards" / "hooks" / "lib"))
 from explainer_agreement import Agreement, AgreementError, standard_page
 from explainer_budget import BANNER_ID, BudgetError, Standard, check_written
 from explainer_fold import fold_problem
+from reader_report import point_problems, points
 
 #: The file that marks a folder as the one the owner views (a format fact).
 MARKER = ".published"
-_POINT = re.compile(r"^- \[(\w+)\] (.+)$", re.M)
-STATES = {"open", "small", "fixed", "owner"}
 #: A reader's answer to one fix-list item: `fix <n>: yes|no|partly|outside <section>, <place>` (a format fact).
 _FIX = re.compile(r"^fix (\d+): *(\w+)[ \t]*([^,\n]*)", re.M | re.I)
 #: A fix list's items are its table rows that start with the item's number (a format fact).
@@ -175,16 +176,10 @@ def _section_lines_problems(text: str, ids: Sequence[str]) -> list[str]:
 
 def report_problems(text: str, page: str, ids: Sequence[str] = (), numbers: Sequence[str] = (), drafted: Sequence[str] = ()) -> list[str]:
     """Why a reader's report does not clear the page with fingerprint `page`: `ids` are the sections to read, `numbers` the fix-list items to answer, `drafted` every section of the draft."""
-    points = _POINT.findall(text)
-    small = [p for s, p in points if s == "small"]
+    small = [p for s, p in points(text) if s == "small"]
     read = re.search(rf"^page: {page}$", text, re.M) or (small and re.search(rf"^fixed as: {page}$", text, re.M) and re.search(r"^page: \w+$", text, re.M))
     out = [] if read else [f"it does not name this page (page: {page}): have this version read"]
-    out += [f"no fix is named after '=>': {p}" for p in small if not re.search(r"=> *\S", p)]
-    out += [] if points or re.search(r"^no points$", text, re.M) else ["it lists no points and does not say 'no points'"]
-    out += [f"unknown state [{s}]: {p}" for s, p in points if s not in STATES]
-    out += [f"open: {p}" for s, p in points if s == "open"]
-    out += [f"the owner's words are not quoted: {p}" for s, p in points if s == "owner" and not re.search(r'"[^"]+"', p)]
-    return out + _section_lines_problems(text, ids) + _fix_problems(text, drafted or ids, numbers)
+    return out + point_problems(text) + _section_lines_problems(text, ids) + _fix_problems(text, drafted or ids, numbers)
 
 
 def written_problem(draft: Path, agreement: Path) -> str | None:

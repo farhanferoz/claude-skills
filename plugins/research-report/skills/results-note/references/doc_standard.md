@@ -17,11 +17,11 @@ Follow it for any doc that explains code, maths, or experiment results.
   which split (train / val / test) it plots.
 
 ## 2. Define before you narrate
-- Write a **Notation** block first: every symbol defined once.
+- Write a **Notation** block first: a table headed `| Symbol | Meaning |` with every symbol, defined once. A long note gives a section
+  that brings its own symbols such a table at its start; a symbol there holds for that section. One symbol, one meaning.
 - Write a **Definitions** block next: every named term, with its formula when one
   exists, *before* it appears in prose.
-- **No dangling symbols.** If `c` appears, `c` is defined there or links to where it is.
-  Define inline; the appendix *derives*, it is not where basic terms are introduced.
+- The appendix *derives*; it is not where basic terms are introduced.
 - Expand every acronym on first use.
 
 ## 3. Figures: code + caption + prose must agree
@@ -51,25 +51,29 @@ from different data states.
   `sqrt(`, it is a formula pretending to be code: convert it.
 - Inside math delimiters write **pure-ASCII LaTeX** (`\lambda`, `\sigma`, `\sqrt{}`,
   `\lVert`), not unicode glyphs, so rendering never depends on per-doc unicode shims.
-- The build or publish step must enforce this.
+- **A known formula stands first in its textbook form**, with each step from there to the form the note uses: a reader who has to
+  rearrange a formula to recognise it takes it for wrong. (A fitted Gaussian likelihood was once given as `ln(2 pi e S)/2`, right and
+  unrecognisable; `ln(2 pi s^2)/2 + S/(2 s^2)`, then `s^2 = S`, then `ln(2 pi S)/2 + 1/2` is the same in three lines.) Write `\exp(x)`,
+  since a bare `e` reads as a variable.
+- A formula inside a sentence is a symbol or a short relation. A paragraph holds one step of the argument, not a chain of them.
+- `note_check.py` (guards plugin) holds the parts of this that a script can judge; the posting script runs it.
 
 ## 5. One whole-doc audit before showing the reader
 A top-to-bottom pass; fix everything at once, not symptom-by-symptom:
-- [ ] every symbol/term defined before first use
+- [ ] every term defined before first use (symbols: `note_check.py`)
 - [ ] every number traces to a fetched source
 - [ ] all figures and all prose numbers share one stated snapshot (epoch / date / commit)
 - [ ] every figure labelled with its split; caption matches code; prose matches figure
 - [ ] universal claims ("all / every / none / always") checked against each instance
 - [ ] every "Fig N" / "section N" cross-reference resolves and is consistent
 - [ ] every acronym expanded once
-- [ ] the rendered output builds and has been skimmed
 - [ ] **no "section 0"**: the summary stays unnumbered; numbering starts at 1
 - [ ] **math in math mode**: no formulas inside backticks; display math for load-bearing equations; ASCII LaTeX inside `$...$` (section 4b)
 - [ ] **ASCII only inside code spans**: no unicode root, half, norm or bracket glyphs; write `sqrt(...)`
 - [ ] **figures placed in-section**: in a PDF build, use `\floatplacement{figure}{H}` (float package) so figures render where written instead of piling up pages later
 - [ ] **tables**: keep cells single-line; pandoc CLIPS multiline-cell rows at page breaks (silently loses rows)
 - [ ] **plots**: axes dynamic around the data (always including any reference line, e.g. a nominal level); a fixed 0-1 axis squashes clustered curves into unreadability
-- [ ] read the rendered output **page by page**: several of the rules above were only ever caught that way
+- [ ] read the output **as its reader gets it**, page by page: the posted page (`page.pdf` of the dry run) or the built PDF, never another rendering
 
 If a box can't be ticked, fix it before the doc leaves your hands.
 

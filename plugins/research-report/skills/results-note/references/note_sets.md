@@ -67,11 +67,11 @@ every session and every collaborator uses the same list.
 ## 5. The send log
 
 Every send of a draft to the reader is preceded by the whole-note audit (`doc_standard.md` section 5), the
-prose-style skill's pass over the prose (if you have one), `ledger_check.py`, and a dry run with `--reading-copy`, and the send is
+prose-style skill's pass over the prose (if you have one), `ledger_check.py`, and a dry run, and the send is
 logged as one line in `send_log.md` beside the notes:
 
 ```
-2026-12-07 12:58 | B2 | audit ok; style pass; ledger 0 gaps, 1 pending; dry run ok, reading copy 2 displays | sent B2_draft.html
+2026-12-07 12:58 | B2 | audit ok; style pass; ledger 0 gaps, 1 pending; dry run ok, 2 displays; read, 0 open | sent B2/page.pdf
 ```
 
-The reader gets the reading copy the dry run wrote, so what the reader reads is what will be posted.
+The reader gets the `page.pdf` the dry run drew: it is the page that will be posted. A copy made by pandoc or LaTeX is not.

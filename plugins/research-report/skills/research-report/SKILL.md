@@ -32,7 +32,7 @@ Copy this checklist, track it:
 
 - [ ] 0. **Preflight** (R8): `bash scripts/build_report.sh --preflight` —
   checks the toolchain and a 3-line test build; fix before drafting. Read
-  `contract.md` first; `structure.md` at 0b; `doc-standard.md`/
+  `contract.md` first; `structure.md` at 0b;
   `owner-presentation-rules.md` only when needed.
 - [ ] 0a. **Not your draft? Run the definition sweep before any gate**: from
   source, confirm every metric/model/constant/table/headline-number is

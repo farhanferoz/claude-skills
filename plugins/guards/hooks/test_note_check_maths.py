@@ -1,0 +1,57 @@
+"""Tests for the maths checks of lib/note_check.py, on the formulas of 20 December 2026 that reached a reader.
+
+Run: python3 -m pytest plugins/guards/hooks/test_note_check_maths.py -q   (under a second)
+"""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import note_check as nc
+from note_check import Kind
+
+TABLE = "# T\n\n## Notation\n\n| Symbol | Meaning |\n|---|---|\n| $L$, $n$ | the score, and the rows |\n| $r_i$ | the error on row $i$ |\n\n"
+
+
+def _kinds(text: str) -> list[Kind]:
+    return [f.kind for f in nc.undrawable_maths(text) + nc.unreadable_maths(text)]
+
+
+@pytest.mark.parametrize(
+    ("maths", "kinds", "named"),
+    [
+        (r"$$" + "\nL = \\tfrac12 \\ln( 2\\pi e \\sum_{i=1}^n r_i^2 )\n$$", [Kind.UNDEFINED_SYMBOL], "$e$"),  # Euler's number, unnamed
+        (r"The $\operatorname{Var}(r)$ here.", [Kind.UNDRAWN_MATHS], "operatorname"),
+        ("$$\nL = r\\, n\n$$", [Kind.UNDRAWN_MATHS], r"\,"),
+        ("$$\nL = r \\qquad n = 2\n$$", [Kind.JOINED_EQUATIONS], "own $$ block"),
+        ("So $L = r_1 + r_2 + r_3 + r_4 + r_5 + r_6 + r_7$ holds.", [Kind.LONG_INLINE], "at most 20"),
+        (r"The mean $\bar r$ is another symbol than $r_2$.", [Kind.UNDEFINED_SYMBOL], r"\bar r"),
+        ("Row $i$ has $r_i$, and $\\exp(-L/n)$, $\\text{for } r^T$, a price of \\$5 and `$z$` pass.", [], ""),
+    ],
+)
+def test_each_fault_is_found_and_a_sound_line_passes(maths: str, kinds: list[Kind], named: str) -> None:
+    text = TABLE + "## Result\n\n" + maths + "\n"
+    found = nc.undrawable_maths(text) + nc.unreadable_maths(text)
+    assert [f.kind for f in found] == kinds
+    assert all(named in f.detail and text.split("\n")[f.line - 1] for f in found)
+
+
+def test_a_table_inside_a_section_holds_for_that_section_alone() -> None:
+    local = "## 1. A\n\n| Symbol | Meaning |\n|---|---|\n| $w$ | a weight |\n\nWe use $w$.\n\n"
+    assert _kinds(TABLE + local) == []
+    assert _kinds(TABLE + local + "## 2. B\n\nAgain $w$.\n") == [Kind.UNDEFINED_SYMBOL]
+
+
+def test_a_page_with_more_braces_than_github_draws_is_refused() -> None:
+    assert nc.undrawable_maths("$r_{1}$ " * nc.GITHUB_MAX_BRACES_PAGE) == []
+    assert [f.kind for f in nc.undrawable_maths("$r_{1}$ " * (nc.GITHUB_MAX_BRACES_PAGE + 1))] == [Kind.UNDRAWN_MATHS]
+
+
+def test_check_note_holds_a_note_to_its_own_symbol_table_only(tmp_path: Path) -> None:
+    note = tmp_path / "n.md"
+    note.write_text("# Working note\n\nHere $q$ is free.\n")
+    assert nc.check_note(str(note), figures=False) == []
+    note.write_text(TABLE + "Here $q$ is not listed.\n")
+    assert [f.kind for f in nc.check_note(str(note), figures=False)] == [Kind.UNDEFINED_SYMBOL]

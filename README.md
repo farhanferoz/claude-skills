@@ -108,9 +108,9 @@ and no code access can read start to finish.
   results, prose stays short, maths stays rigorous. Bundles the base authoring standard, the shape of a scoping
   issue, the procedure for a set of notes (one item first, a request ledger checked by `ledger_check.py`, the
   decisions of pages the reader already accepted), and `publish_issue.py`, which drops the internal-sources section,
-  refuses internal codes, broken maths, two equations in one display, a project's banned terms and references a
-  reader cannot follow, uploads local images, checks GitHub's own render of the maths, writes the reader's copy, and
-  creates or edits the issue (a dry run first, `--publish` only after the reader's go).
+  refuses internal codes, a project's banned terms, references a reader cannot follow, and maths that GitHub will not draw or a
+  reader cannot follow (an undefined symbol, a long formula in a sentence), draws the page as GitHub shows it, and posts only
+  sections that an independent reader has cleared (a dry run first; needs a Chromium).
 - **`research-report`** — drafts or revises the document against a genre
   contract (no code references, every named object defined inline with its
   formula, load-bearing math derived, evidence shown as tables/figures), then
