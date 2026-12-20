@@ -27,6 +27,7 @@ echo "refused"
 check "hard-wrapped paragraph (Write)"      Write "$N" "$WRAPPED" 2
 check "hard-wrapped paragraph (Edit)"       Edit  "$N" "$WRAPPED" 2
 check "math fence"                          Write "$N" "$FENCE" 2
+check "math fence outside any vault"        Write "$T/plain/note.md" "$FENCE" 2
 echo "allowed"
 check "one line per paragraph"              Write "$N" "$ONELINE" 0
 check "display maths between \$\$ lines"    Write "$N" "$DOLLARS" 0
@@ -41,7 +42,7 @@ case "$OUT" in *"hard-wrap: 1"*"ONE line"*) echo "  PASS  refusal names the find
 OUT=$(python3 -c 'import json,sys; print(json.dumps({"tool_input":{"file_path":sys.argv[1],"content":sys.argv[2]}}))' "$N" "$WRAPPED" \
       | CCLAUDE_NOTE_FORMAT_MODE=observe bash "$HOOK" >/dev/null 2>&1; echo $?)
 [ "$OUT" = 0 ] && echo "  PASS  observe mode allows" || { echo "  FAIL  observe mode (exit $OUT)"; FAILED=1; }
-for want in "REFUSE hard-wrap" "REFUSE math-fence" "ALLOW clean" "ALLOW not-in-a-vault" "observe-would-refuse"; do
+for want in "REFUSE hard-wrap" "REFUSE math-fence" "ALLOW clean" "ALLOW clean-not-in-a-vault" "observe-would-refuse"; do
   grep -q "$want" "$T/cfg/note_format_guard.log" && echo "  PASS  log has '$want'" || { echo "  FAIL  log lacks '$want'"; FAILED=1; }
 done
 [ "$FAILED" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }

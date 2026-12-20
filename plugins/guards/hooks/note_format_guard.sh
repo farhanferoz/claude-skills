@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# PreToolUse (Write|Edit) -- notes guard: refuse writing a Markdown note inside an Obsidian vault (a folder holding
-# .obsidian/) when the text being written has hard-wrapped prose paragraphs or ```math fences.
+# PreToolUse (Write|Edit) -- notes guard: refuse writing a ```math fence into ANY Markdown file, and hard-wrapped prose
+# paragraphs into a Markdown note inside an Obsidian vault (a folder holding .obsidian/).
 #
 # WHY (owner, 2026-11-29, after about an hour lost on notes that read as broken in Obsidian: "How can you ensure that
 # this won't ever happen again?"): Obsidian shows every single newline as a line break, so a paragraph wrapped at
 # 120 columns reads as a ragged column, and it shows a ```math fence as grey code. Both were in notes handed over that
 # day. The detection is lib/note_check.py, shared with note_handover_guard.sh (Stop) and the note_check.py command.
+# 2026-11-30 (owner: "maths messed up is a recurring problem. We have solved it many times before. Why do we have to
+# solve it again and again?"): the fence rule covered vault notes only, so a team report in a GitHub repo
+# kept ```math, and the owner's Markdown viewer showed every equation as code. $$ blocks
+# render on GitHub, in Obsidian, in the owner's viewer and in pandoc, so the fence is refused in every .md file; the
+# hard-wrap rule stays vault-only (a repository's Markdown may wrap its lines).
 #
 # Checks the text the call writes: Write's content, Edit's new_string (only the lines it writes). Fail-open on any
 # parse error. Every decision is logged to $CLAUDE_CONFIG_DIR/note_format_guard.log (default ~/.claude).
@@ -48,23 +53,24 @@ try:
     import note_check
 except ImportError:
     sys.exit(0)
-if note_check.vault_root(path) is None:
-    log("ALLOW", "not-in-a-vault", path)
-    sys.exit(0)
-found = note_check.hard_wraps(text) + note_check.math_fences(text)
+in_vault = note_check.vault_root(path) is not None
+found = (note_check.hard_wraps(text) if in_vault else []) + note_check.math_fences(text)
 if not found:
-    log("ALLOW", "clean", path)
+    log("ALLOW", "clean" if in_vault else "clean-not-in-a-vault", path)
     sys.exit(0)
 kinds = sorted({str(f.kind) for f in found})
 if MODE == "observe":
     log("ALLOW", "observe-would-refuse " + ",".join(kinds), path)
     sys.exit(0)
 log("REFUSE", ",".join(kinds), path)
+where = ("is in an Obsidian vault, where every single newline shows as a line break and" if in_vault
+         else "is Markdown the owner may open in Obsidian or a viewer, where")
 sys.stderr.write(
-    "Notes guard: %s is in an Obsidian vault, where every single newline shows as a line break and a ```math fence "
-    "shows as code. The text has:\n%s\nWrite each paragraph as ONE line (join its lines with spaces; keep blank lines "
-    "between paragraphs) and each display equation between lines holding only $$. If a line break is meant, say "
-    "why and ask.\n" % (path, note_check.summarise(found)))
+    "Notes guard: %s %s a ```math fence shows as code ($$ renders everywhere, GitHub included). The text has:\n%s\n"
+    "Write each display equation between lines holding only $$%s. If this block is wrong, say why and ask.\n"
+    % (path, where, note_check.summarise(found),
+       "; and each paragraph as ONE line (join its lines with spaces; keep blank lines between paragraphs)"
+       if in_vault else ""))
 sys.exit(2)
 PY
 exit $?
