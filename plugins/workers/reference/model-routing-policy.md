@@ -127,17 +127,17 @@ registered globally and seeded per cage by `~/.bashrc.d/claude-overrides.sh`.
 
 ## Model defaults
 
-Aliases on Claude Code 2.1.289 (measured 2026-10-05 with `claude -p --model <alias>`): `sonnet` → `claude-sonnet-5-5`, `opus` → `claude-opus-5-5`, `fable` → `claude-fable-5-1`.
+Aliases: `sonnet` → `claude-sonnet-5-5`, `opus` → `claude-opus-5-5` (measured 2026-10-05); `fable` → `claude-fable-5-2`, `haiku` → `claude-haiku-5-5` (Claude Code changelog 2.1.321 and 2.1.293).
 
-- **Haiku 4.5** — routing, classification, formatting, small summaries, and
+- **Haiku 5.5** — routing, classification, formatting, small summaries, and
   extraction **against an explicit schema**. NOT judgment-laden extraction (which
   claims matter, source quality) — measured in the deep-research validation:
-  Haiku search/extract had invisible misses and had to be upgraded to Sonnet.
+  Haiku 4.5 search/extract had invisible misses and had to be upgraded to Sonnet.
 - **Sonnet 5.5** — default worker: coding, research, file analysis, scoped
   synthesis, test authoring, commits against a precise spec.
 - **Opus 5.5** — planning, arbitration, architecture review, difficult/ambiguous
   debugging, final verification. As orchestrator only when it is the session model.
-- **Fable 5.1** — among the STRONGEST tiers, not a weak or cheap model. When the
+- **Fable 5.2** — among the STRONGEST tiers, not a weak or cheap model. When the
   session runs on Fable it is a fully capable orchestrator AND verifier; never
   auto-pin it, and never route heavy judgment *away* from it on the mistaken
   assumption it is weak. Like every tier here, the choice to use it is the user's.
