@@ -47,6 +47,10 @@ steps, in order, owner present or away:
    In autocast the deck builder enforces the same for decks (`contracts:` in the deck spec).
 6. **One figure at a time with the owner.** Record their words on it (`figure_read.py comment`), so that its next
    reader checks that the fault is gone, and their acceptance (`accept`) before the next figure goes out.
+   An accepted figure stays accepted through changes of wording: no new read, no new showing, until the owner asks for a
+   change or its message changes. They meet it again in the finished page or deck. The main session does not open a
+   figure with Read either, since it shows on their screen: a worker looks and reports in words. 20 Dec: relabelled
+   figures went back to the owner again and again ("The figures I've seen before").
 
 **A comment is about the set, not the figure it was made on.** Apply it at once to every figure with the same
 fault and say so ("the noise level is now on all four"). 18 Dec: the noise level, the problem names and the
