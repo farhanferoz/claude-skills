@@ -13,7 +13,8 @@ returns every simple command as a `Command`:
     command; a command word is the first word after them and after the prefixes sudo,
     env (+ VAR=val), timeout [opts] N, nice [-n N], nohup, time, command, exec, builtin;
   * `$( )` and backticks (outside single quotes) are parsed as commands of their own;
-  * the string given to `bash|sh|zsh -c`, to `eval`, and the remote command of `ssh host ...`
+  * the string given to `bash|sh|zsh -c`, to `eval`, and the remote command of `ssh host ...` or of a wrapper
+    named in ~/.claude/config/ssh_wrappers (one per line: a script that is ssh to one fixed host)
     is parsed too: that text really is executed.
 Word.subst is True when the word holds a `$(`/backtick outside single quotes, which is
 what approval_prompt_guard needs and a quote-stripping tokenizer cannot say.
@@ -224,6 +225,15 @@ def skip_heredoc(s: str, i: int, delim: str, strip: bool) -> int:
     return i
 
 
+def _ssh_wrappers():
+    """The user's own names for `ssh <fixed host>`; none without the file."""
+    try:
+        with open(os.path.expanduser("~/.claude/config/ssh_wrappers"), encoding="utf-8") as fh:
+            return {line.strip() for line in fh if line.strip() and not line.startswith("#")}
+    except OSError:
+        return set()
+
+
 def _emit(words, out):
     """Strip keywords, redirections and prefixes; record the command and recurse into
     `bash -c`, `eval` and `ssh host cmd`."""
@@ -281,3 +291,5 @@ def _emit(words, out):
             k += 2 if args[k] in {"-p", "-i", "-l", "-o", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-E", "-S", "-W"} else 1
         if k + 1 < len(args):  # args[k] is the host
             _parse(" ".join(args[k + 1:]), 0, None, out)
+    elif args and name in _ssh_wrappers():  # every word is the remote command
+        _parse(" ".join(args), 0, None, out)
