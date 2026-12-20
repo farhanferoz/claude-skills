@@ -38,6 +38,10 @@ this procedure govern what goes on the slides. The checker is
      done. Yes, fine, but how we have done it. So that they can understand. They are
      technical people." Teach the practice (what goes wrong without it, how it works),
      and let numbers support it.
+   - 2026-11-23, a research talk: "we are not claiming anything, this is research & not
+     a finished one. I just want to throw ideas." Such a talk states ideas, how they work
+     and open questions; a measurement the owner asks for during the build is answered in
+     chat and never turned into a slide claim.
 2. **Agree the length and the slide list.** 2026-11-22: "I don't want like 50-slide
    deck. Number of slides can remain the same, but the organization has to be better."
    and "And I think we have too many case studies." A fix reorganises; it does not
@@ -82,6 +86,22 @@ Check each before showing a slide.
   - 2026-11-22, what a concept slide should be: "very to the point, something that
     explains what a hook is, what a guard is, what a policy is, how do we enforce
     that, where do they go, some visual, something like that."
+- **Maths: the general formula on top, then the worked example, every symbol defined.**
+  2026-11-23: "slide 6 should define different terms like m etc." and, when a worked
+  table had replaced the formulas, "now actual mathematical expression are gone". A
+  column of expressions beside each table row "made it worse"; the fix the owner chose:
+  "previous was better" and "just have mathematical expression on top". A one-line key
+  under the formula names each symbol.
+- **Name things for what they do, and show the architecture.** 2026-11-23, on a slide
+  that said "router" and "label": "what is router? ... Don't we have a separate
+  network/process to get the width?" and "Why are you making it so confusing?" Write
+  a rule as plain steps, call a component what it is ("a separate small network, the
+  width picker"), and show an idea on the architecture with one easy and one hard
+  example. Three thumbnails of three ideas on one slide were "impossible to understand
+  except for first idea": give each idea room or cut it.
+- **An illustration says it is one, in a few words, and stays simple.** 2026-11-23: "I
+  mean just a small pointer that it is from a simple toy problem" and "don't make it
+  complicated. It is a simple illustration."
 - **Word caps, counted by the checker.** A closed slide (what a viewer reads without
   opening anything): 80 words, diagram labels included. A click-to-open panel: 45
   words, in plain language. History: the cap was 50 on 2026-11-21 and became 80 on
@@ -172,5 +192,7 @@ Take the owner's comments as a pattern, not a patch: find every slide the same
 criticism applies to (see "Slides 1 to 10 look really good. Why haven't you modified
 other slides?" in section 2), fix them in one pass, rerun the checker and re-render.
 If a comment is a question ("Do you agree with that?"), answer it first and agree the
-fix before changing slides. Add any correction that this procedure lacks to it with
+fix before changing slides. Keep the previous version of every slide you change (a commit,
+or a copy beside it) so that "revert slide 6" (2026-11-23) is one step; that day the
+prior version could only be recovered from the session transcript. Add any correction that this procedure lacks to it with
 its date and the owner's words.
