@@ -1,6 +1,6 @@
 ---
 name: utility-worker
-description: Cheap bounded utility worker (Haiku, low effort) — schema extraction, classification, formatting, small summaries, mechanical single-file edits against an exact spec. Use for high-volume bounded subtasks; do NOT use for anything requiring judgment (which claims matter, source quality, design choices) — that goes to task-worker.
+description: Cheap bounded utility worker (Haiku, low effort) — schema extraction, classification, formatting, small summaries, reading logs and test results, exact-text file search, counting, mechanical single-file edits against an exact spec. Use for high-volume bounded subtasks; do NOT use for anything requiring judgment (which claims matter, source quality, design choices) — that goes to task-worker.
 model: haiku
 effort: low
 ---
