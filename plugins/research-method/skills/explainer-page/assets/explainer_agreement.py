@@ -36,6 +36,10 @@ recorded in a fourth table, one row, and `standard_page` refuses the build when 
 The check reads the file; it cannot tell whether a quoted sentence was really said. `agreement_table` prints every
 quote with its time at each build, so the owner sees what was recorded in their name.
 
+When the owner agrees to see the page whole instead of section by section (20 Dec 2026: "You keep on pasting figures here"), their quoted
+words are recorded in the same table as `whole page`. Every section may then be drawn without its own sketch or turn. It accepts no section:
+each one stays NOT ACCEPTED in the banner, and the publish step still refuses the page until the owner has accepted it.
+
 A third table is used only when the owner's own words hand the review of this page's sections to an independent
 adjudicator while they are away (10 Dec 2026: "also adjudicate the demo. Individual parts as well."):
 
@@ -73,6 +77,8 @@ from pathlib import Path
 OBJECTIVES = "objectives"
 #: A section's agreed picture is accepted under its name with this ending, before the section is drawn (a format fact).
 SKETCH = " sketch"
+#: The owner agreed to see the page whole, not section by section: an acceptance under this name (a format fact).
+WHOLE_PAGE = "whole page"
 #: An acceptance (or a review in the owner's absence) of objectives is keyed `objectives <numbers>`, each number `n` or a range `n-m`,
 #: joined by commas or "and" (a format fact).
 _NUMBERS = re.compile(r"^objectives\s+(\d+(?:\s*-\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*-\s*\d+)?)*)$")
@@ -206,6 +212,9 @@ class Agreement:
         lines = [_not_accepted(k) for k in self.unaccepted_objective_rows()]
         sections = [k for k in self.delegated if not is_objectives_key(k) and not k.endswith(SKETCH) and k not in self.accepted]
         sections.sort(key=lambda k: order.index(k) if k in order else len(order))
+        if WHOLE_PAGE in self.accepted:
+            waiting = [s for s in order if s.lower() not in self.accepted and s.lower() not in self.delegated]
+            lines += [f"sections {', '.join(waiting)}: drawn for the owner to judge as one page, NOT ACCEPTED yet"] if waiting else []
         return lines + ([f"sections {', '.join(sections)}: reviewed in the owner's absence, NOT ACCEPTED by the owner"] if sections else [])
 
     def problems(self, sections: Sequence[str], now: datetime | None = None) -> list[str]:
@@ -217,12 +226,12 @@ class Agreement:
         unquoted = [k for k, a in self.accepted.items() if not _QUOTE.search(a.words)]
         out += [f"'{k}' is marked accepted without the owner's quoted words" for k in unquoted]
         out += [f"section '{s}' serves no objective in the table" for s in sections if s.lower() not in served]
-        out += [f"'{k}' is marked accepted but is not a section named in the objectives table" for k in self.accepted if k not in known and not is_objectives_key(k)]
+        out += [f"'{k}' is marked accepted but is not a section named in the objectives table" for k in self.accepted if k not in known and k != WHOLE_PAGE and not is_objectives_key(k)]
         out += self._range_problems(self.accepted, "accepted by the owner")
         out += self._coverage_problems(sections, now)
         out += self._delegation_problems(known, sections, now)
         cleared = self.cleared(now)
-        waiting = [s for s in sections if s.lower() not in cleared]
+        waiting = [s for s in sections if s.lower() not in cleared] if WHOLE_PAGE not in self.accepted else []
         out += [
             f"section '{s}': the owner has not accepted its sketch: send a rough one, record their words as '{s.lower()}{SKETCH}'"
             for s in waiting

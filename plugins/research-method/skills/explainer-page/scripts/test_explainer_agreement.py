@@ -178,3 +178,17 @@ def test_objectives_drawn_in_the_owners_absence_are_printed_not_accepted_and_per
     for row, says in [(NIGHT_ROW.replace(ASKED, "you decide"), "without the owner's quoted words handing"), (NIGHT_ROW.replace("objectives 3", "objectives"), "a row here accepts nothing")]:
         with pytest.raises(AgreementError, match=says):
             check_agreement(["later"], agreement(tmp_path, later + AGREED + '| later sketch | "y" | 2026-12-02 12:11 |\n\n' + ABSENCE + row), NIGHT)
+
+
+def test_a_page_the_owner_judges_whole_is_drawn_at_once_and_accepts_nothing(tmp_path: Path) -> None:
+    whole = '| whole page | "send me the whole page" | 2026-12-20 11:40 |\n'
+    with pytest.raises(AgreementError, match="all wait for the owner"):
+        check_agreement(["toys", "curves"], agreement(tmp_path, OBJECTIVES + UNSKETCHED))
+    agreed = agreement(tmp_path, OBJECTIVES + UNSKETCHED + whole)
+    check_agreement(["toys", "curves"], agreed)
+    assert agreed.not_accepted_lines(["toys", "curves"]) == ["sections toys, curves: drawn for the owner to judge as one page, NOT ACCEPTED yet"]
+    assert not {"toys", "curves"} & agreed.cleared(datetime.now(UTC))
+    with pytest.raises(AgreementError, match="without the owner's quoted words"):
+        check_agreement(["toys"], agreement(tmp_path, OBJECTIVES + AGREED + whole.replace('"', "")))
+    with pytest.raises(AgreementError, match="the owner has not accepted: send the table"):  # the objectives are still theirs to accept
+        check_agreement(["toys", "curves"], agreement(tmp_path, OBJECTIVES + HEAD + whole))
