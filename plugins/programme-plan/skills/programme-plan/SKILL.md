@@ -169,6 +169,16 @@ work starts:
    finding outside the batch is written into the plan for its own batch, never worked on
    the side.
 
+6. **A step's check covers how the owner will meet the result**, not correctness alone: the page
+   as posted, on the device they read on, held to the standard it must meet, with its cost stated.
+7. **What is made many times is shown once first.** One sample, the owner's yes, then the rest.
+8. **Keep a LATER list beside the steps.** Whatever comes up on the way goes there. A new message
+   from the owner changes the list first, then the work.
+9. **Write down and date what will be read, and how, before results are opened.**
+
+Rules 6 to 9 come from a one-day trial (20 December 2026): the order held at every step, and all
+six slips were work called ready before it was checked the way the owner would meet it.
+
 A batch list is a view of the plan, not a second plan: its lines name item ids, and each
 item keeps its own text, carrier and done-when.
 
