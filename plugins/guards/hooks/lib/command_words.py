@@ -34,7 +34,6 @@ from dataclasses import dataclass, field
 
 KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "fi", "done"}
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-REDIRECT = re.compile(r"^\d*[<>]")
 DURATION = re.compile(r"^\d[\d.]*[smhd]?$")
 SHELLS = {"bash", "sh", "zsh", "dash"}
 # `<<DELIM`, `<<-DELIM`, `<<'DELIM'`, `<<"DELIM"`, `<<\DELIM` (bash syntax, a fact)
@@ -57,6 +56,7 @@ PREFIX_VALUE_FLAGS = {
 class Word:
     text: str
     subst: bool = False
+    redirect: bool = False  # opens with an unquoted < or > (or a file descriptor and one)
 
 
 @dataclass
@@ -86,14 +86,14 @@ def _parse(s, i, closer, out):
     """Scan s from i; append Commands to out; stop after `closer` (')' or '`') or at the
     end. Returns the index after the closer."""
     n = len(s)
-    words, cur, subst, started = [], [], False, False
+    words, cur, subst, started, redirect = [], [], False, False, False
     heredocs = []  # (delimiter, strip_tabs) waiting for the next newline
 
     def end_word():
-        nonlocal cur, subst, started
+        nonlocal cur, subst, started, redirect
         if started:
-            words.append(Word("".join(cur), subst))
-        cur, subst, started = [], False, False
+            words.append(Word("".join(cur), subst, redirect))
+        cur, subst, started, redirect = [], False, False, False
 
     def end_command():
         end_word()
@@ -175,6 +175,7 @@ def _parse(s, i, closer, out):
             # A here-string, not a heredoc. Consume all three `<`: stepping one at a time
             # read the last two as a heredoc opener, so `cat <<<"x"` swallowed every
             # following line up to one reading `x` and the commands there vanished.
+            redirect = redirect or not started
             cur.append("<<<")
             started = True
             i += 3
@@ -195,6 +196,8 @@ def _parse(s, i, closer, out):
             end_command()
             i += 1
             continue
+        if c in "<>" and (not started or "".join(cur).isdigit()):
+            redirect = True   # unquoted, so the shell's own; a quoted '> text' is an argument
         cur.append(c)
         started = True
         i += 1
@@ -237,8 +240,7 @@ def _ssh_wrappers():
 def _emit(words, out):
     """Strip keywords, redirections and prefixes; record the command and recurse into
     `bash -c`, `eval` and `ssh host cmd`."""
-    words = [w for w in words if not REDIRECT.match(w.text)] if any(
-        REDIRECT.match(w.text) for w in words) else words
+    words = [w for w in words if not w.redirect]
     assigns = {}
     i = 0
     while i < len(words):

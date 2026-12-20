@@ -88,7 +88,8 @@ RULES: dict[str, tuple[re.Pattern[str], str, str]] = {
         re.compile(
             r"\b(?:delve|delves|delving|testament|cornerstone|beacon|tapestry|game-changer|"
             r"groundbreaking|revolutionize|revolutionise|unwavering|paramount|foster|fostering|"
-            r"harness|harnessing|underpins|underpinning|ever-evolving|multifaceted|seamlessly|"
+            r"harness(?=\s+(?:the|its|their|our)\s+(?:full\s+)?(?:power|potential|strengths?|capabilit))|"
+            r"harnessing|underpins|underpinning|ever-evolving|multifaceted|seamlessly|"
             r"pivotal)\b", re.I),
         "overrepresented vocabulary",
         "lexical",

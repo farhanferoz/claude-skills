@@ -7,6 +7,7 @@ HOOKS_DIR="${HOOKS_DIR:-$(cd "$(dirname "$0")" && pwd)}"
 GUARD="$HOOKS_DIR/commit_provenance_guard.sh"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 export CLAUDE_CONFIG_DIR="$T/cfg"; mkdir -p "$CLAUDE_CONFIG_DIR"
+export CCLAUDE_RECURRENCE_MODE=observe   # the messages here say "fix"; that rule has its own tests
 R="$T/repo"; git init -q "$R" && git -C "$R" config user.email t@t && git -C "$R" config user.name t
 mkdir -p "$R/tests"; printf 'def test_a():\n    assert 1\n' > "$R/tests/test_x.py"
 git -C "$R" add -A && git -C "$R" commit -qm init

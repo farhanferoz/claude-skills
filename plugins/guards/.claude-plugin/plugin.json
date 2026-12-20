@@ -1,6 +1,6 @@
 {
   "name": "guards",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Policy guards that refuse or rewrite risky tool calls and check code hygiene after edits; every decision is logged.",
   "author": {
     "name": "Farhan Feroz"
