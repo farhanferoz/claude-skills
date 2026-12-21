@@ -55,6 +55,27 @@ message; **What is known**, where an earlier study gets one line ("tried under o
 its numbers as results; **What is proposed**; **Assumptions**, each with what would show it wrong; **Links**. An
 illustration of a model is drawn as the code builds it: read the class or function first and cite it.
 
+## The shape of a literature note
+
+A search that asks whether an idea is published, or which ideas to borrow, always ends in one note (the owner, 21 Dec 2026: "we should
+keep notes ... what we found and what are the next items we are doing ... what does the paper say ... organized, not a text wall"). It is
+written from a finished screen (the `literature-screen` skill), never from memory, in this order:
+
+1. Title: the question. Header line: the project, the date of the search, a link to the page where the question was raised (a meeting, a
+   task).
+2. **Question** and **Answer**: two to four numbered findings. The first says plainly how much is already published, and by whom.
+3. **Which paper does which step?** A figure, a row a paper and a column a step of our idea (`coverage_figure.py` of the
+   `literature-screen` skill), then one line that defines each step.
+4. **What does each paper do?** A table: the paper, linked; what it does, in one line; what it lacks for us. One table a family of papers.
+5. **The closest paper against ours**: a table, a row an aspect, its result and ours included. Where the two disagree, how each side
+   measured it.
+6. **What we do next**: a table of steps, the status of each, and what would stop us.
+7. **How we searched**: the count at each stage; the papers not read, each with the reason and what it could change.
+8. `## Internal sources`.
+
+A cell about a paper rests on a quote that `check_quotes.py` has passed. A paper that nobody read in full is named under 7 and judged
+nowhere. The page where the question was raised gets a link back to the note, and its action item is ticked.
+
 ## A set of notes
 
 More than one note for the same reader: read `references/note_sets.md` first. In short: send the overview and ONE

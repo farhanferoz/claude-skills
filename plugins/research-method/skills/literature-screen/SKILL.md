@@ -24,6 +24,7 @@ that text.**
 <screen>/papers/<folder>/     <folder>.pdf, <folder>.txt (pdftotext -layout), <folder>_raw.txt (plain pdftotext)
 <screen>/notes/<strand>.md    one reading note per strand of papers
 <screen>/screen.md            the verdict table
+<screen>/note/                the literature note, its coverage.csv and figure
 ```
 Scripts: `scripts/` in this skill's folder (on this machine `~/.claude/skills/literature-screen/scripts/`; from a plugin
 install, the plugin's `skills/literature-screen/scripts/`). Run them with `python3 -I`; `<scripts>` below stands for it.
@@ -77,6 +78,11 @@ install, the plugin's `skills/literature-screen/scripts/`). Run them with `pytho
    of a table with a `verdict` column needs a quote from its own paper, past the opening, that is one of the quotes
    of a note passing the same check. Report the counts in one line: found, dropped at titles and
    abstracts (per criterion), read in full, not read in full, kept.
+
+7. **End in a note.** Every screen ends in one literature note, whatever its verdict: the `results-note` skill, "The shape of a
+   literature note". Its first figure is `<scripts>/coverage_figure.py coverage.csv --out coverage.png --title "<its one message>"`: a row
+   a paper, a column a step of the idea, each cell `yes`, `partly` or `no` from the checked notes (needs matplotlib, so the project's
+   Python). The fate column of `candidates.md` says "read in full" only for papers that were.
 
 ## Talking to the owner
 Plain words; each verdict with its one quote and page. What a paper does not say is "not in the paper (searched:
