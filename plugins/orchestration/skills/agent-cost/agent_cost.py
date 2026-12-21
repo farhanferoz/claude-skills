@@ -222,9 +222,16 @@ class AgentUsage:
 
 
 def load_meta(meta_path: str, stem: str):
-    """Returns (name, description). Never raises."""
+    """Returns (name, description). Never raises.
+
+    After a /clear the worker writes on in the new session's folder and this file stays in the
+    previous one, so the project's other session folders are searched too."""
     if not os.path.isfile(meta_path):
-        return None, None
+        project = os.path.dirname(os.path.dirname(os.path.dirname(meta_path)))
+        elsewhere = glob.glob(os.path.join(glob.escape(project), "*", "subagents", glob.escape(stem) + ".meta.json"))
+        if not elsewhere:
+            return None, None
+        meta_path = elsewhere[0]
     try:
         with open(meta_path, "r", encoding="utf-8") as fh:
             meta = json.load(fh)

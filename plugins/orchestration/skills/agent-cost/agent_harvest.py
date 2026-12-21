@@ -64,9 +64,9 @@ def _resolve_subagents_dir(explicit: str | None) -> Path:
 
 
 def _name_for(jsonl: Path) -> str:
-    meta = jsonl.with_suffix("").with_suffix(".meta.json")
-    if not meta.is_file():
-        meta = Path(str(jsonl)[: -len(".jsonl")] + ".meta.json")
+    meta = Path(str(jsonl)[: -len(".jsonl")] + ".meta.json")
+    if not meta.is_file():      # after a /clear it stays in the previous session's folder
+        meta = next(jsonl.parent.parent.parent.glob("*/subagents/" + meta.name), meta)
     if meta.is_file():
         try:
             d = json.loads(meta.read_text())

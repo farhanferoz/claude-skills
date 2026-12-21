@@ -241,8 +241,11 @@ def agent_identity(t: Path):
     id, so the meta is authoritative -- but the stem is what `TaskStop` accepts,
     so both are reported."""
     name, desc = "", ""
+    meta = t.with_suffix(".meta.json")
+    if not meta.is_file():      # after a /clear it stays in the previous session's folder
+        meta = next(t.parent.parent.parent.glob("*/subagents/" + meta.name), meta)
     try:
-        m = json.loads(t.with_suffix(".meta.json").read_text())
+        m = json.loads(meta.read_text())
         name = m.get("name") or ""
         desc = m.get("description") or ""
     except (OSError, ValueError):
