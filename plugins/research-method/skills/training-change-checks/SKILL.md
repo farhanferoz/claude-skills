@@ -27,9 +27,10 @@ Done before the code, written in the design note, each step in a few lines:
    full build or study. A miss is traced to the assumption that broke (steps 7 and 8 below), and the note says so.
 
 Worked example, 21 Dec 2026: with exact class probabilities the law of total variance gave the best intervals of three
-ways; with trained classifiers it was the worse by two to four times where the noise followed other inputs, because
-training stopped early leaves the probabilities too spread out. The broken assumption was "the probabilities are exact".
-The paper step alone would have picked the wrong way, the trained case alone would not have said why.
+ways; with trained classifiers it was the worse by two to four times where the noise followed other inputs. The broken
+assumption was "the probabilities are exact": trained ones state the right spread on average but follow its changes too
+weakly. The paper step alone would have picked the wrong way, the trained case alone would not have said why, and the
+first explanation ("too wide") fell to a one-minute check of the stated against the true total.
 
 ## Diagnosing a training failure: the analysis loop
 Before each step, write the one question it answers and the plan item it serves. Anything else that comes up goes
