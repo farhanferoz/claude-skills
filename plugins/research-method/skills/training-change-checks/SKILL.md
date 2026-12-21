@@ -1,6 +1,6 @@
 ---
 name: training-change-checks
-description: Use when a training run fails, stalls or misses its prediction and the cause must be found; when planning the next run of such an investigation or reporting one to the owner; before a change to how a model trains gets its first long run (a new or changed loss, parameterisation, normaliser or centring, bound or clamp, optimiser or schedule); before building a second fix for a training failure; and when choosing a toy or benchmark to validate such a change.
+description: Use when a new model, loss, estimator or uncertainty calculation is designed, before any of it is built (analysis first, on a reduced problem); when a training run fails, stalls or misses its prediction and the cause must be found; when planning the next run of such an investigation or reporting one to the owner; before a change to how a model trains gets its first long run (a new or changed loss, parameterisation, normaliser or centring, bound or clamp, optimiser or schedule); before building a second fix for a training failure; and when choosing a toy or benchmark to validate such a change.
 ---
 
 # Training change checks
@@ -9,6 +9,27 @@ description: Use when a training run fails, stalls or misses its prediction and 
 A training failure is solved by analysis on the smallest problem that keeps its mechanism, not by a search of
 settings; and a change to how a model trains meets its hardest case in minutes before it gets hours. A long run
 that fails costs hours and reports only that it failed. A long run is never a change's first test.
+
+## Designing a model, loss or estimator: analysis first
+(The owner's standing rule, 21 Dec 2026, for statistical, mathematical and learned models in every project: "whatever
+you can, do it, learn from it, apply it".) Most models cannot be worked out whole; a reduced one nearly always can.
+Done before the code, written in the design note, each step in a few lines:
+
+1. **Reduce.** The smallest setting that keeps the question: one input, a known noise law, exact probabilities, linear
+   parts, unlimited rows. Say what was left out.
+2. **Derive.** What the design converges to with unlimited data, and whether that is the thing wanted; what limited rows
+   cost (bias and variance); the gradient each part receives; the special cases that must give back a known model.
+3. **Compute the room.** With exact quantities on the real problems' own laws, nothing trained: the most the design can
+   gain, by problem and by setting. No room, no build.
+4. **Apply it.** What the maths settles goes into the design as settled: a constant that drops out, a parameterisation
+   that carries equal information everywhere, a range, a starting point. What it leaves unsettled is the list to test.
+5. **Predict, then test small.** The prediction in numbers with its assumptions, then one small trained case before the
+   full build or study. A miss is traced to the assumption that broke (steps 7 and 8 below), and the note says so.
+
+Worked example, 21 Dec 2026: with exact class probabilities the law of total variance gave the best intervals of three
+ways; with trained classifiers it was the worse by two to four times where the noise followed other inputs, because
+training stopped early leaves the probabilities too spread out. The broken assumption was "the probabilities are exact".
+The paper step alone would have picked the wrong way, the trained case alone would not have said why.
 
 ## Diagnosing a training failure: the analysis loop
 Before each step, write the one question it answers and the plan item it serves. Anything else that comes up goes
