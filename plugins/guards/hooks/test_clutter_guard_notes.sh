@@ -71,7 +71,7 @@ check "second ongoing doc in a sub-folder of the study"     "$O/has_map/artefact
 check "start_here empty"                                    "$O/empty_start/results_summary.md" 0
 check "start_here key absent"                               "$O/no_start/results_summary.md" 0
 check "start_here names a missing file"                     "$O/missing_file/results_summary.md" 0
-check "writing the file start_here names (not yet written)""$O/self_start/self_summary.md" 0
+check "writing the file start_here names (not yet written)"  "$O/self_start/self_summary.md" 0
 check "sub-study's own study.json shadows the parent's"     "$O/has_map/sub_study/results_summary.md" 0
 check "read_ note with an ongoing word"                     "$O/has_map/read_summary_of_runs.md" 0
 check "brief_ note with an ongoing word"                    "$O/has_map/brief_review_notes.md" 0
