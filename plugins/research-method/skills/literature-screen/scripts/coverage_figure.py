@@ -59,7 +59,7 @@ def draw(rows: list[dict[str, str]], title: str, out: Path) -> None:
         ax.text(x, 0.3, textwrap.fill(step, 14), fontsize=10.5, ha="center", va="bottom")
     for at, row, name in places:
         if row is None:
-            ax.text(0, at, name, fontsize=10.5, color=GREY, va="center", style="italic")
+            ax.text(0, at, name, fontsize=11, color="#555b62", va="center", style="italic")
             continue
         ours = row["paper"].startswith("*")
         colour = OURS if ours else COLOUR
