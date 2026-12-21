@@ -65,10 +65,18 @@ PRICING_PER_MILLION_USD = {
     "claude-mythos-5": {
         "input": 10.00, "output": 50.00, "cache_write": 12.50, "cache_read": 1.00,
     },
+    "claude-opus-5-6": {
+        # Verified 2026-12-21 against platform.claude.com/docs/en/about-claude/pricing.
+        "input": 4.00, "output": 20.00, "cache_write": 5.00, "cache_read": 0.20,
+    },
     "claude-opus-5-5": {
         # Verified 2026-09-29 against platform.claude.com/docs/en/about-claude/pricing:
         # cache hits are 0.05x input on Opus 5.5 (not the usual 0.1x).
         "input": 4.00, "output": 20.00, "cache_write": 5.00, "cache_read": 0.20,
+    },
+    "claude-sonnet-5-6": {
+        # Verified 2026-12-21 against platform.claude.com/docs/en/about-claude/pricing.
+        "input": 2.00, "output": 10.00, "cache_write": 2.50, "cache_read": 0.10,
     },
     "claude-sonnet-5-5": {
         # Cache reads cut from $0.20 to $0.10 (0.05x input) on 2026-10-07; verified
