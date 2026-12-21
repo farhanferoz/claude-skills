@@ -22,20 +22,29 @@ before narrating, one snapshot, maths as maths, the whole-note audit, the claims
 
 ## The shape of a note
 
-In this order:
+A note with experiments has this order. A reader who knows none of the work must understand section 1 before any result.
 
 1. Title.
 2. One header line: labels, data, snapshot date.
-3. **Question**: what the note asks.
-4. **Answer**: numbered findings, one or two sentences each, with their numbers.
-5. **Notation**: a table of every symbol, headed `| Symbol | Meaning |`.
-6. **Definitions**: every named term, before it is used.
-7. Numbered sections. Each opens with its figure or table, whose title states the section's one message, then short
-   prose. A derivation section uses display maths where there is no stored result.
-8. **Limits**.
-9. **References**.
-10. `## Internal sources`, always LAST: job ids, decision codes, local paths. The heading is matched exactly. It is
+3. **Question**: what the note asks, in two or three sentences.
+4. **Answer**: three to five numbered findings, one or two sentences each, with their numbers.
+5. **What do we compare?** A table of every model, the rivals too: what it predicts, what trains it, its architecture, how many
+   settings were tried, how many networks are averaged, and the training time. Below it, one line for each term of the note, the
+   error and the ± among them. A term is defined here once.
+6. **The test problems**: a figure of the data, the equations with their symbol table (`| Symbol | Meaning |`), and a table with
+   the name of each problem as the other tables use it.
+7. **Result sections**, numbered. The heading is the question that the section answers. It opens with its figure or table, whose
+   title states the one message, and at most three sentences stand beside it. Where a method chooses, one section shows what it
+   chose on each problem.
+8. **Conclusion**: a table of where the method helps, where it does not and what it falls back to, then what to use.
+9. **Limits**, at most four.
+10. **All numbers**: the full table. The sections above it show only what their message needs.
+11. **References**.
+12. `## Internal sources`, always LAST: job ids, decision codes, local paths. The heading is matched exactly. It is
     dropped from everything published, and an internal code above it stops the publish.
+
+A note without experiments (a method, a derivation) has **Notation** and **Definitions** in place of 5 and 6, and display maths
+where there is no stored result.
 
 ## The shape of a scoping issue
 
