@@ -11,8 +11,8 @@ settings; and a change to how a model trains meets its hardest case in minutes b
 that fails costs hours and reports only that it failed. A long run is never a change's first test.
 
 ## Designing a model, loss or estimator: analysis first
-(The owner's standing rule, 21 Dec 2026, for statistical, mathematical and learned models in every project: "whatever
-you can, do it, learn from it, apply it".) Most models cannot be worked out whole; a reduced one nearly always can.
+A standing rule for statistical, mathematical and learned models in every project. Most models cannot be worked out
+whole; a reduced one nearly always can.
 Done before the code, written in the design note, each step in a few lines:
 
 1. **Reduce.** The smallest setting that keeps the question: one input, a known noise law, exact probabilities, linear

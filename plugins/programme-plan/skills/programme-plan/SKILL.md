@@ -5,7 +5,9 @@ description: >-
   parallel workstreams running for weeks or months. Use when starting such a
   programme, when an existing plan has drifted from reality, when plan files have
   multiplied and nobody can say "what do we do next", or when asked to reorganise a
-  planning mess. NOT for a single multi-step task — use writing-plans.
+  planning mess; and whenever agreed work is about to be carried out: how a pile is
+  cut into batches, how a batch starts and ends, and what keeps results from going
+  backwards. NOT for writing a single multi-step task's plan — use writing-plans.
 
 ---
 
@@ -165,22 +167,63 @@ work starts:
 4. **Write the list into the plan** as lines `- Batch N, <name>: <items>. Validation: ...`,
    in order. Mark a finished batch DONE in its head, before the first colon (`- Batch 2 DONE, <name>: ...`); a DONE further along the line (an item's own) does not count. The session-start hook prints the first
    open one as CURRENT BATCH.
-5. **One batch a session:** work it, validate it, review it, checkpoint, clear, next. A
-   finding outside the batch is written into the plan for its own batch, never worked on
-   the side.
-
+5. **One batch a session.** *Start:* read the batch's line, the design it names and the
+   rulings on it; state its validation and its prediction. *End:* the validation has run,
+   the review is done, the line is marked DONE with its evidence; checkpoint, clear.
+   Nothing of the next batch starts before that. A finding outside the batch is written
+   into the plan for its own batch, never worked on the side. A batch whose last part
+   waits for a machine or a person is closed, and that part becomes a line of its own.
 6. **A step's check covers how the owner will meet the result**, not correctness alone: the page
    as posted, on the device they read on, held to the standard it must meet, with its cost stated.
 7. **What is made many times is shown once first.** One sample, the owner's yes, then the rest.
-8. **Keep a LATER list beside the steps.** Whatever comes up on the way goes there. A new message
-   from the owner changes the list first, then the work.
+8. **Keep a LATER list beside the steps.** Whatever comes up on the way goes there. A message
+   from the owner in the middle of a batch: a question is answered at once, a request is
+   placed. The list changes first, then the work; unless they put it first, they get one line
+   on its place and what it would delay. What an open session of another project owns goes to
+   that session, in the owner's words.
 9. **Write down and date what will be read, and how, before results are opened.**
+10. **One open batch for each session slot.** Each slot has its own plan file with one open
+    batch in it, and no two slots write the same files. Jobs of a later batch may run in the
+    background; their results are read in their own batch. A file the slots share (the rulings)
+    is read again in the same step that writes it, and a second slot that changes code does so
+    in its own worktree.
 
 Rules 6 to 9 come from a one-day trial (20 December 2026): the order held at every step, and all
 six slips were work called ready before it was checked the way the owner would meet it.
 
 A batch list is a view of the plan, not a second plan: its lines name item ids, and each
 item keeps its own text, carrier and done-when.
+
+### What keeps a batch from going backwards
+
+One standard for every research project, agreed between two that run long studies:
+
+1. **Old numbers first.** After a change to shared code, what it touches gives its stored
+   numbers again before any new result counts: a stored model scored again, a stored search
+   replayed, or one training step on a fixed batch, on the same rows and random draws. Exactly
+   on the same set-up; on another machine, within the difference two runs of the unchanged code
+   show. A change meant to alter results shows old and new side by side on the same rows, seeds
+   and settings, and names the quoted results it touches: those stop counting until scored again.
+2. **What works stays the method** until its replacement is shown better on the same set-up and
+   the owner adopts it. The same set-up means that the new one inherits from the old and states
+   only its differences, each with a reason, in a list made by a program. With the owner away
+   nothing that alters results is adopted: results and a recommendation wait. A change shown to
+   alter no result goes in at once.
+3. **A settled question stays settled.** Search the project's rulings before a proposal, a new
+   direction, or saying that something cannot be done: the whole file, not the part a session is
+   shown; the newest ruling on the topic counts. Reopening one names what is new since.
+4. **Two independent reads:** the design by a strong reader before it is built, the code by
+   another before it is merged, or before the job is sent where a cluster runs the code it was
+   sent with. Neither reads its own work. A read has a written end, the known answers it checks;
+   a small fix already diagnosed is checked by the main session, and nothing already read is
+   read again.
+5. **The first finished unit is read before the rest is trusted,** against the prediction written
+   for it. It is a unit the study keeps, never a trial run. The rest is queued behind its check,
+   so no card waits for a reader; where all start together, the first saved results are read
+   while they run, with the stopping point written beforehand.
+
+A new model, loss or estimator starts on paper before any of this: the
+`training-change-checks` skill, "Designing a model, loss or estimator".
 
 ## Many agents on one plan
 
