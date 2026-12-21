@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SessionStart — ensure a `tokenol serve --persist` writer is running.
 #
-# WHY THIS EXISTS. The dashboard is started by hand in a screen session and
-# nothing supervises it. With --persist that is not merely a missing dashboard:
+# WHY THIS EXISTS. The dashboard used to be started by hand, with
+# nothing supervising it. With --persist that is not merely a missing dashboard:
 # the WRITER dies too, and history stops being recorded while everything still
 # looks normal. That exact silent-stop is what produced the 2026-05-04 ->
 # 08-27 gap, which is unrecoverable — the JSONL was pruned before it was ever
@@ -24,8 +24,10 @@
 # ~/.config/systemd/user/tokenol.service is the real supervisor
 # (Restart=on-failure, MemoryMax, journald logging), so this hook no longer
 # owns the process, it only nudges a stopped unit. `start` on an already active
-# unit is a no-op. The screen path below survives only as a fallback for a
-# machine where the unit is not installed.
+# unit is a no-op. A machine without the unit gets no server: the DGX has the
+# tokenol command for its reports only, and its transcripts are mirrored to the
+# laptop's server (tokenol decision D9). Until 2026-12-21 a screen fallback
+# started one there as soon as the command was installed.
 #
 # Silent by design: SessionStart stdout is injected into the model's context.
 
@@ -34,7 +36,6 @@ set -u
 TOKENOL_DIR="${TOKENOL_HISTORY_DIR:-$HOME/.tokenol}"
 PIDFILE="$TOKENOL_DIR/serve.pid"
 LOCKFILE="$TOKENOL_DIR/.autostart.lock"
-SCREEN_NAME="tokenol"
 
 # --- Is a writer already alive? -------------------------------------------
 alive() {
@@ -57,8 +58,7 @@ alive() {
 alive && exit 0
 
 # --- Not running. Start it, once. -----------------------------------------
-command -v tokenol >/dev/null 2>&1 || exit 0
-command -v screen  >/dev/null 2>&1 || exit 0
+systemctl --user cat tokenol.service >/dev/null 2>&1 || exit 0
 
 mkdir -p "$TOKENOL_DIR" 2>/dev/null || exit 0
 
@@ -71,18 +71,5 @@ flock -n 9 2>/dev/null || exit 0
 # Re-check under the lock: another session may have just started it.
 alive && exit 0
 
-# The unit is the supervisor; the hook only nudges it. Falls through to screen
-# only where the unit is not installed, so a machine without it still gets a
-# server rather than silently none.
-if systemctl --user start tokenol.service 2>/dev/null; then
-    exit 0
-fi
-
-# Don't stack windows in an existing session of the same name.
-if screen -ls 2>/dev/null | grep -q "[.]${SCREEN_NAME}[[:space:]]"; then
-    screen -S "$SCREEN_NAME" -X stuff $'tokenol serve --persist\n' 2>/dev/null
-else
-    screen -dmS "$SCREEN_NAME" tokenol serve --persist 2>/dev/null
-fi
-
+systemctl --user start tokenol.service 2>/dev/null
 exit 0
