@@ -46,8 +46,8 @@ as a manual. Motivate, then build.
    a title that wraps is over budget whatever its word count. A shipped example:
    **"Predicting the covariance, not just the variance"**.
 4. **The section list is a movement list.** Step 0b is not skipped — a note still
-   declares its spine and writes `SECTION_LIST.md` — but the rows are movements with
-   a word budget, and the manifest is `per-subject` unless the note genuinely
+   declares its spine and writes `SECTION_LIST.md` — but the rows are movements, and
+   the manifest is `per-subject` unless the note genuinely
    stages an argument.
 
 ## What is not relaxed

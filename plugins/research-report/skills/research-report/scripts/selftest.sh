@@ -110,10 +110,11 @@ with open(sys.argv[1], "w") as f:
         f.write(f"## {i}. Subject {i}\n\n{w}\n\n")
     f.write(f"## 6. The overgrown section\n\n{big}\n")
 PY
-if bash "$GUARD" "$TMP/skew.md" >/dev/null 2>&1; then
-  echo "FAIL: guard passed a document with one section dominating it"; fail=1
+out="$(bash "$GUARD" "$TMP/skew.md" 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && grep -q "does it carry more than one job" <<<"$out"; then
+  echo "ok: one section dominating the document is pointed out, not refused"
 else
-  echo "ok: guard rejected section-size skew"
+  echo "FAIL: section-size skew refused the document or went unsaid"; fail=1
 fi
 
 # --- a well-proportioned document with a declared spine must PASS -------------
@@ -308,6 +309,28 @@ if bash "$GUARD" "$TMP/short_section/report.md" >/dev/null 2>&1; then
   echo "ok: a single under-budget section warns without failing"
 else
   echo "FAIL: an under-budget section hard-failed the guard (should warn)"; fail=1
+fi
+
+# every section far from its planned length: still a warning (owner, 2026-12-20: no
+# number of words refuses a document); and an empty words cell says nothing at all
+mkfixture all_short
+sed -i 's/ 60 | \([01]\) | \([01]\) |$/ 900 | \1 | \2 |/' "$TMP/all_short/SECTION_LIST.md"
+for i in 3 4 5; do
+  printf '| 1 | Topic %s | 900 | 0 | 0 |\n' "$i" >> "$TMP/all_short/SECTION_LIST.md"
+  printf '\n## %s. Topic %s\n\n%s\n' "$i" "$i" "$WORDS" >> "$TMP/all_short/report.md"
+done
+out="$(bash "$GUARD" "$TMP/all_short/report.md" 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && grep -q "5 of 5 sections are far from their planned length" <<<"$out"; then
+  echo "ok: a draft far from every planned length is told so, not refused"
+else
+  echo "FAIL: planned lengths refused a draft, or said nothing of it"; fail=1
+fi
+sed -i 's/ 900 | / | /' "$TMP/all_short/SECTION_LIST.md"
+out="$(bash "$GUARD" "$TMP/all_short/report.md" 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && ! grep -q "planned length\|word budget" <<<"$out"; then
+  echo "ok: a section list without lengths is accepted and warns of none"
+else
+  echo "FAIL: a section list without lengths was refused or warned about"; fail=1
 fi
 
 # prose living in an UNBUDGETED subsection counts toward its parent's budget:

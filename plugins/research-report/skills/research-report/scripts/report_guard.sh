@@ -248,9 +248,9 @@ if len(sized) >= 4:
     med = statistics.median(s[2] for s in sized)
     for n, title, w, _, _ in sized:
         if w > SKEW * med and w / total > SHARE:
-            bad.append((n, f"section is {w} words — {w/med:.1f}x the {med:.0f}-word median "
-                           f"and {100*w/total:.0f}% of the document — it is carrying more "
-                           f"than one job, split it: {title!r}"))
+            notes.append(f"line {n}: section is {w} words — {w/med:.1f}x the "
+                         f"{med:.0f}-word median and {100*w/total:.0f}% of the document "
+                         f"— does it carry more than one job? {title!r}")
 
 # --- 12. Evidence per section, and the structure manifest (notices). ----------
 # A long section with no figure is where evidence hides in prose (contract rule 7).
@@ -477,9 +477,10 @@ else:
             if sec["figures"] < bf:
                 bad.append((sec["line"], f"section {sec['title']!r} has {sec['figures']} "
                                          f"figure(s), budget says {bf}"))
-            # Words are a WARNING, never a failure: a hard floor is satisfied by
-            # padding, which is worse than brevity. The signal is the PATTERN --
-            # many sections short at once is the sprint signature.
+            # Words are a WARNING, never a failure, one section or all of them: a
+            # hard floor is satisfied by padding, which is worse than brevity, and
+            # the right length is the fresh reader's to judge (owner, 2026-12-20). An
+            # empty words cell says nothing of length and warns of nothing.
             if bw and sec["words"] < 0.7 * bw:
                 notes.append(f"line {sec['line']}: section {sec['title']!r} is "
                              f"{sec['words']} words against a {bw}-word budget "
@@ -491,10 +492,9 @@ else:
                              f"another section's job")
         short = [n for n in notes if "against a" in n and "%)" in n]
         if len(short) >= max(3, len(budget) // 3):
-            bad.append((0, f"{len(short)} of {len(budget)} sections are off their agreed "
-                           f"budget. That is not a per-section miss, it is a draft written "
-                           f"against a different document than the one that was agreed — "
-                           f"re-author, do not pad."))
+            notes.append(f"{len(short)} of {len(budget)} sections are far from their "
+                         f"planned length: was the draft written against another "
+                         f"document than the one agreed? Never pad to a number.")
 
 # --- 14. Results tables are generated from the readout, never typed. ----------
 #     Twelve hand-retyped tables shipped in a shape the readout never produced,

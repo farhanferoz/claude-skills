@@ -140,3 +140,12 @@ why each rule exists. `SKILL.md` links here rather than re-telling these.
 - **2026-11-30** — pdflatex refused `∼` (and 21 other characters: Greek, maths-italic letters, ∞ ∈ ∀ ◦ … ’ ˝) in quotes
   copied from paper PDFs, building the temporal-coherence literature extracts through ~/.claude/scripts/share_note;
   `assets/book_chapter.tex` now maps all 22.
+- **2026-12-21** — two things the owner asked for on 20 December. **1.** A mode for a note that figures carry
+  (`references/figure-led-note.md`), so that a topic is enough and the standard is not restated: a note on a method for
+  readers new to it had taken two days, four cold reads and two adjudications, and the owner had to ask for the equations,
+  the factors in the comparisons, a figure in the heaviest section and the speed-ups that had been left out. "Yes, add the
+  mode, but it has to be validated": a fresh session gets the next real topic and nothing else. NOT VALIDATED YET.
+  **2.** No number of words refuses a document any more ("Is it hard-coded? That is a really bad idea if it is
+  hard-coded. Yes, we need to not have text wall, but there has to be flexibility in the word numbers"). A section far
+  from its planned length, many of them at once, or one section that dominates the document is pointed out; tables and
+  figures that were planned and are missing still refuse. An empty words cell in `SECTION_LIST.md` is accepted.

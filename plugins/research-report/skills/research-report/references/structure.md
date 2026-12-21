@@ -96,8 +96,9 @@ Warning signs that a section has more than one job:
 - it is more than about **three times** the median section length;
 - it contains a construction detail belonging to a subject described elsewhere.
 
-The size rule is mechanical and the guard enforces it, because an oversized section is the
-most reliable visible symptom of a structural problem: corrections pile into whichever
+The guard points out an oversized section and refuses nothing: length is the reader's to
+judge. Look at it all the same, because it is the most reliable visible symptom of a
+structural problem: corrections pile into whichever
 section is nearest the topic, and the section that keeps growing is the one whose job was
 never pinned down.
 
@@ -105,7 +106,8 @@ never pinned down.
 
 A heading is a label for the content, not a comment on it.
 
-- **Name the subject**: "Financing cost of the levered book", "Marginal contribution of the
+- **Name the subject** (a figure-led note states the finding: `figure-led-note.md`):
+  "Financing cost of the levered book", "Marginal contribution of the
   credit sleeve", "The month-end overlay".
 - **No register commentary**: not "in plain terms", "honest reading", "the headline
   result", "what actually happened", "how correlated they really are". These tell the

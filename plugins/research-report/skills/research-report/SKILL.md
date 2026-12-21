@@ -4,9 +4,9 @@ description: >-
   Author or revise a shareable technical note or research report as a self-contained
   book chapter, with a contract guard, a pdflatex build and a fresh-reader cold-read
   gate. Use when writing or revising a research report, model note, derivation
-  writeup, experiment/results note, or technical note for colleagues; when asked to
-  make a document self-contained or readable cold; or when finalizing one before
-  sharing.
+  writeup, experiment/results note, or technical note for colleagues; when asked for a
+  note that explains a method to readers new to it, led by figures; when asked to make a
+  document self-contained or readable cold; or when finalizing one before sharing.
 
 ---
 
@@ -16,14 +16,11 @@ Write a shareable technical note so a reader **with no project context and no
 code access** can follow it start to finish. The recurring failure: a
 self-audit from inside the working context fills gaps silently, so undefined
 terms, code references, asserted math, and jargon keep shipping. The fix: a
-loop with hard gates the author cannot fool — a definitions register, a grep
-guard, a render review, a fresh-context cold reader — each backed by a
-refusal, not a sentence. Incidents behind each rule: `CHANGELOG.md`.
+loop of gates that refuse — a definitions register, a grep guard, a render
+review, a fresh cold reader. Incidents behind each rule: `CHANGELOG.md`.
 
-**`GUARD: clean` is a floor, never the bar** — it says nothing about depth or
-whether anyone can follow the document; the last word belongs to the cold
-read. **Time pressure compresses scope, never the gate set** — write less,
-narrow scope, hand over less; never skip a step. If the schedule genuinely
+**`GUARD: clean` is a floor, never the bar**: the last word belongs to the cold
+read. **Time pressure compresses scope, never the gate set.** If the schedule
 does not fit, name the gate you propose to drop and let whoever asked decide.
 
 ## The loop
@@ -38,8 +35,8 @@ Copy this checklist, track it:
   source, confirm every metric/model/constant/table/headline-number is
   actually stated, not assumed known. Authoring work, not a cold-read finding.
 - [ ] 0b. **Choose the spine** (`structure.md` rule 1), declare
-  `<!-- report-structure: ... -->`, write `SECTION_LIST.md` with each
-  section's budget — enforced unconditionally. Sign-off is OFF by default
+  `<!-- report-structure: ... -->`, write `SECTION_LIST.md`: each section's
+  tables and figures, enforced; lengths only warn. Sign-off is OFF by default
   (never infer it from a forward-leaning reply); `REPORT_REQUIRE_SIGNOFF=1`
   makes a missing `<!-- agreed-by: ... -->` fatal.
 - [ ] 0b+. **Pre-draft gate** — `bash scripts/predraft_gate.sh <report dir>`:
@@ -54,7 +51,7 @@ Copy this checklist, track it:
   on a table metric column with no matching heading (name match only). Draft
   past an authoring gap; never build past one.
 - [ ] 1. Draft or revise against the contract below; per finished section
-  report `§X: N words of M, tables i/j, figures k/l`.
+  report `§X: tables i/j, figures k/l`.
 - [ ] 1b. Reconcile the artifact ledger (rule 7): every table/figure surfaced
   or consciously excluded; declare `<!-- report-figures: ... -->`.
 - [ ] 2. Guard: `bash scripts/report_guard.sh <doc.md>` → fix → re-run until
@@ -83,8 +80,7 @@ Copy this checklist, track it:
 - [ ] 6. Hand over: `bash scripts/build_report.sh --shareable <doc.md>` —
   refuses on an open ledger row, a stale cold read, or an unreviewed render.
 
-The author's own re-read counts for nothing: it is exactly the read that
-already missed the gaps.
+The author's own re-read counts for nothing.
 
 ## Draft against the contract
 
@@ -103,9 +99,10 @@ already missed the gaps.
 7. **Show the evidence you have** — every result the conclusion rests on is a
    table or figure, never a prose paraphrase of its headline cell.
 
-A **short note** — two to six pages, no numbered sections — is a mode of this
-genre, not another one: `short-note.md` for its four deltas, and build with
-`--note`. See `examples.md` for before/after fixes.
+Two modes, each a page of deltas: a **short note** for colleagues, no numbered
+sections (`short-note.md`, build with `--note`); a **figure-led note** for
+readers new to the subject, asked for by its topic alone
+(`figure-led-note.md`, read it first). Before/after fixes: `examples.md`.
 
 ## Build, cold read, and the CLASS rule
 
