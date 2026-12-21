@@ -53,7 +53,8 @@ the four usage counters (`input_tokens`, `cache_creation_input_tokens`,
 `cache_read_input_tokens`, `output_tokens`) across every response row, reads
 `name`/`description` from the sibling `.meta.json` for identity (falling
 back to the filename if the meta is missing or corrupt), and prices the
-total against a per-model rate table.
+total at the prices in Claude Code's own list (each config dir's
+`.claude.json`), or a fallback table when the list lacks the model.
 
 **Unknown model id → the cost is reported as `unknown`/`null`, never
 guessed.** A missing number is recoverable; a plausible-looking wrong one
@@ -100,7 +101,5 @@ resolve.
   Anthropic doesn't publish flat per-model dollar figures for them, and the
   four usage counters don't distinguish 5-minute vs 1-hour TTL. Treat costs
   as a close estimate, not an exact invoice reconciliation.
-- `claude-sonnet-5` is priced at its introductory rate, active only through
-  2026-08-31 — the pricing table has a comment marking where to revert it.
 - This is a read-only, on-demand report. It does not watch, alert, or hook
   into anything — run it whenever you want a snapshot.

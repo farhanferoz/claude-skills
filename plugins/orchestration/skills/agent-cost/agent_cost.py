@@ -14,6 +14,8 @@ rule replaces every non-alphanumeric character in the absolute cwd with '-'.
 """
 
 import argparse
+import functools
+import glob
 import json
 import os
 import re
@@ -24,7 +26,7 @@ from typing import Optional
 
 
 # ---------------------------------------------------------------------------
-# Pricing table.
+# Pricing table: the FALLBACK. rates_for() asks Claude Code's own price list first.
 #
 # Source: the `claude-api` skill's cached "Current Models" pricing table
 # (cache date 2026-06-24), read via the Skill tool on 2026-07-15 while
@@ -121,6 +123,38 @@ PRICING_PER_MILLION_USD = {
     },
 }
 
+# Claude Code keeps the current prices in every config dir's .claude.json, under this
+# key. Internal and undocumented, so a missing or changed list falls back to the table.
+_CLAUDE_LIST_KEY = "additionalModelCostsCache"
+_CLAUDE_FIELDS = {"input": "inputTokens", "output": "outputTokens",
+                  "cache_write": "promptCacheWriteTokens", "cache_read": "promptCacheReadTokens"}
+
+
+def _rates_from_claude_entry(entry: dict) -> dict:
+    """One entry of Claude Code's list in the table's shape; KeyError/TypeError if it changed."""
+    rates = {ours: float(entry[theirs]) for ours, theirs in _CLAUDE_FIELDS.items()}
+    if entry.get("longPrompt"):
+        rates["long_prompt"] = {"threshold": int(entry["longPrompt"]["abovePromptTokens"]),
+                                **_rates_from_claude_entry(entry["longPrompt"])}
+    return rates
+
+
+@functools.lru_cache(maxsize=None)
+def rates_for(model: Optional[str], home: Optional[str] = None) -> Optional[dict]:
+    """Rates for a model: Claude Code's newest list that has it, else the table, else None."""
+    if not model:
+        return None
+    home = home or os.path.expanduser("~")
+    paths = glob.glob(f"{home}/.claude*/.claude.json") + glob.glob(f"{home}/.claude.json")
+    for path in sorted(paths, key=os.path.getmtime, reverse=True):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return _rates_from_claude_entry(json.load(fh)[_CLAUDE_LIST_KEY][model])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return PRICING_PER_MILLION_USD.get(model)
+
+
 AGENT_STEM_RE = re.compile(r"^agent-(?P<id>.+)$")
 
 
@@ -169,7 +203,7 @@ class AgentUsage:
         if self.total_tokens == 0:
             return 0.0, None
         model = self.primary_model
-        rates = PRICING_PER_MILLION_USD.get(model) if model else None
+        rates = rates_for(model)
         if rates is None:
             return None, f"unpriced model: {model!r}"
         long_rates = rates.get("long_prompt")
@@ -270,7 +304,7 @@ def parse_transcript(jsonl_path: str, usage: AgentUsage) -> None:
             model = message.get("model")
             if model:
                 usage.model_counts[model] += 1
-            long_rates = PRICING_PER_MILLION_USD.get(model, {}).get("long_prompt")
+            long_rates = (rates_for(model) or {}).get("long_prompt")
             prompt = counts["input"] + counts["cache_write"] + counts["cache_read"]
             if long_rates and prompt > long_rates["threshold"]:
                 usage.long_prompt_tokens.update(counts)
@@ -565,6 +599,21 @@ def _selftest_long_prompt_responses_priced_at_long_rates() -> int:
         os.unlink(path)
 
 
+def _selftest_claude_list_wins_and_a_changed_one_falls_back() -> int:
+    """A model only in Claude Code's list is priced; an entry of another shape uses the table."""
+    import tempfile
+
+    rates = dict.fromkeys(_CLAUDE_FIELDS.values(), 7)
+    with tempfile.TemporaryDirectory() as home:
+        with open(f"{home}/.claude.json", "w", encoding="utf-8") as fh:
+            json.dump({_CLAUDE_LIST_KEY: {"claude-nova-7": rates, "claude-opus-5-6": {"in": 1}}}, fh)
+        ok = ((rates_for("claude-nova-7", home) or {}).get("input") == 7
+              and rates_for("claude-opus-5-6", home) == PRICING_PER_MILLION_USD["claude-opus-5-6"]
+              and rates_for("claude-vega-9", home) is None)
+    print(f"  {'ok  ' if ok else 'FAIL'} Claude Code's price list first, the table as fallback")
+    return 0 if ok else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Per-agent token/cost rollup for Claude Code subagent transcripts."
@@ -584,7 +633,8 @@ def main(argv=None) -> int:
 
     if args.selftest:
         return (_selftest_usage_counted_once_per_api_response()
-                or _selftest_long_prompt_responses_priced_at_long_rates())
+                or _selftest_long_prompt_responses_priced_at_long_rates()
+                or _selftest_claude_list_wins_and_a_changed_one_falls_back())
 
     subagents_dir, message, fatal = resolve_subagents_dir(args.path)
     if subagents_dir is None:
