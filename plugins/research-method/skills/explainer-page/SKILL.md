@@ -68,7 +68,7 @@ Copy this checklist and track it:
   files that its data exist for the toy and setting named: a joined table can hide an older run that has them.
   The style of an approved page is not its content: what it explained was agreed first, term by term.
 - [ ] 1. **Agree each section's message in writing**, the one claim the section makes, before drawing, and again for every section
-  added later. "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask. Where a
+  added later. The messages go into the agreement file (`## Messages`), and so do the owner's own words on who reads the page (`## Reader`). "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask. Where a
   section compares arms (two forms, two settings), write down too what each arm is in general and what the page sets
   it to (a parameter at 0 is a special case, said on the page), where each arm is at its best, and what the opening
   view of every slider shows (`references/rules.md`, rule 17).
@@ -93,14 +93,19 @@ Copy this checklist and track it:
   NOT ACCEPTED line of the agreement). Break it once on a new page and see the build refuse it.
 - [ ] 5. **Render and look at the whole page** after every change, at the opening view and both slider ends, every
   section, not only the one changed, and once at the narrowest width it will be shown at (a builder setting): nothing
-  runs past its box or the page's edge (headless Chromium; `references/rules.md`, rule 14). The render step also saves each
-  section's glance crop as its own image: heading, lead, first figure and takeaway at the opening view, nothing unfolded
-  or moved.
+  runs past its box or the page's edge (headless Chromium; `references/rules.md`, rule 14).
+- [ ] 5b. **First glance, by the build itself.** The builder's last line is `check_glance` (below). It takes each section's glance crop
+  (heading, lead, first figure and takeaway at the opening view, nothing unfolded or moved) and refuses while a section has no passing
+  read of that very picture. One fresh reader takes all that are left: send the prompt that `figure_read.py dispatch <page>` prints, as it is,
+  and add nothing about the reader. Fix each thing found, or put on record why it stays (`keep`). A picture that
+  is only the set-up, with the answer in the second one, fails: put the answer first, or make the opening claim no more than it shows.
+  After two reads the page goes to the owner with its open questions stated, not to a third reader. A sketch, or another page with a slider
+  or a chart, needs the same before the owner sees it: `explainer_glance.py PAGE --message ... --reader ...`.
 - [ ] 6. **Independent cold read of what is new, never of the whole page again** (owner, 20 Dec 2026: "A whole page, then this is
   very ridiculous wastage"): `python3 assets/explainer_publish.py --to-read DRAFT SERVED AGREEMENT` prints the sections that
   need one (changed since they were served, or never served and not accepted by the owner). Nothing printed, no reader. For
   those sections only: a fresh agent with
-  `references/cold-reader-prompt.md`, the glance crops (given first, alone), the rendered crops, the build's word table
+  `references/cold-reader-prompt.md`, the glance crops (given first, alone, where step 5b has not had them read), the rendered crops, the build's word table
   (the written check's measures, printed by `written_table`), the fix list and each section's questions: for each slider,
   what moving it to its other end does, and for each objective the section meets, that objective asked as a question.
   Their answers are written first in `<page>_questions.md` and never given to the reader. The author, not the script,
@@ -159,6 +164,16 @@ or sketch only while its report's last `Recommendation:` line names `ship` alone
 the objectives, and puts nothing on the page; the handover lists each such section first and asks for the owner's
 acceptance. Tests: `python3 -m pytest scripts/test_explainer_agreement.py -q`.
 
+## Using the first-glance check
+
+`assets/explainer_glance.py` holds `check_glance(page, sections, to_read, agreement, width)`: the page as built, its `<h2 id>`s in order, those that
+need a reader (id to the agreement file's name for the section: `sections_to_read` of `explainer_publish`, or every section the owner has not
+accepted), and the agreement file. It draws the page in a headless Chromium, writes the pictures into `<page>_glance/` beside the page, ties
+them to this version of it and raises `GlanceError` with the one command that gets the rest read. A section whose picture did not change keeps
+its read. The reads are `figure_read.py`'s (figure-workflow), with the reader described by the owner's words alone: a read made under another
+description does not count. Its guard also holds an interactive page that is sent or named to the owner without them. Where `figure_read.py`
+is not installed the pictures are taken, and the cold read's `glance` lines stand in. Tests: `scripts/test_explainer_glance.py`.
+
 ## Using the definition check and publishing
 
 `assets/explainer_defined.py` holds `check_defined(title, blocks, words, figures, marks)`: the section's equations as TeX
@@ -168,8 +183,8 @@ unnamed trace or shape. It cannot judge whether a definition is clear; the reade
 `assets/explainer_publish.py` first, so it cannot write into the owner's folder, and writes `draft_banner(agreement.not_accepted_lines())`
 at the top of the draft. `publish(draft, served, report, agreement)` refuses a draft without exactly one banner, a section
 (`<h2 id>`) with neither the owner's acceptance nor a clearing review in their absence (an adjudication ending
-`Recommendation: ship`, before the row's end), and a report that lacks, for any section, a `read <id>:`, a `glance <id>:` and
-an `answer <id>` line, or for any item of the fix list beside the agreement (`*fix_list.md`) a `fix <n>: yes|no|outside <section>, <place>`
+`Recommendation: ship`, before the row's end), a section left at first glance, and a report that lacks, for any section, a `read <id>:` and
+an `answer <id>` line (and a `glance <id>:` line where the first-glance check is not installed), or for any item of the fix list beside the agreement (`*fix_list.md`) a `fix <n>: yes|no|outside <section>, <place>`
 line, or that answers `no` or `partly`, or `outside` for a section of this draft. It strips the banner from the served copy and only that.
 Tests: `scripts/test_explainer_defined.py`, `scripts/test_explainer_publish.py`.
 

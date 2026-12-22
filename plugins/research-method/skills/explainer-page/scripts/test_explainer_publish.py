@@ -12,10 +12,19 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
+import explainer_glance  # noqa: E402
 from explainer_budget import BANNER_ID  # noqa: E402
 from explainer_publish import PublishError, check_draft, draft_banner, fingerprint, publish, sections_to_read  # noqa: E402
 
 NOW = datetime(2026, 12, 10, 22, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def _no_figure_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are of the report alone; test_explainer_glance has the page's first-glance record."""
+    monkeypatch.setattr(explainer_glance, "TOOL_DIRS", ())
+
+
 BODY = '<h2 id="s">S</h2><p data-slot="lead">{}</p>'
 
 

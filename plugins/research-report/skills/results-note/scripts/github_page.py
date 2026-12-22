@@ -80,7 +80,8 @@ def mathjax() -> Path:
     return path
 
 
-def _run(command: list[str]) -> str:
+def run_browser(command: list[str]) -> str:
+    """What the browser prints when run on a page of our own with `command` (its program first); explainer-page takes its pictures with it too."""
     with tempfile.TemporaryDirectory(prefix="note-page-") as profile:
         base = [command[0], "--headless", "--no-sandbox", "--disable-gpu", "--allow-file-access-from-files", f"--user-data-dir={profile}"]
         done = subprocess.run([*base, *command[1:]], capture_output=True, text=True, timeout=BROWSER_SECONDS, check=False)
@@ -115,7 +116,7 @@ def draw(rendered: str, title: str, pictures: dict[str, Path], out: Path, browse
         draft.write(f'{body}<script>{SETUP}</script><script src="{mathjax().as_uri()}"></script><script>{DRAW}</script></body></html>')
     source = Path(draft.name)
     try:
-        page.write_text(_run([program, f"--virtual-time-budget={DRAW_MILLISECONDS}", "--dump-dom", source.as_uri()]))
+        page.write_text(run_browser([program, f"--virtual-time-budget={DRAW_MILLISECONDS}", "--dump-dom", source.as_uri()]))
     finally:
         source.unlink()
     shown = page.read_text()
@@ -123,5 +124,5 @@ def draw(rendered: str, title: str, pictures: dict[str, Path], out: Path, browse
     if bad:
         sources = [html.unescape(re.sub(r"<[^>]+>", " ", b)).split() for b in bad]
         raise PageError(f"{len(bad)} formulas are not drawn on the page:\n  " + "\n  ".join(" ".join(s)[:120] for s in sources))
-    _run([program, "--no-pdf-header-footer", f"--print-to-pdf={pdf}", page.as_uri()])
+    run_browser([program, "--no-pdf-header-footer", f"--print-to-pdf={pdf}", page.as_uri()])
     return page, pdf

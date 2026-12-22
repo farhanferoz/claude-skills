@@ -23,8 +23,9 @@ alone, and for the fix list's items that the report of the served version has no
 no report is asked for. `publish` prints the sections it let through unread: a section changed after the owner accepted it and before
 it was first served is in that list, so look at it.
 
-Besides the points, the report carries, for every `<h2 id>` to be read, a `read <id>:` line, a `glance <id>:` line (the
-section's step of the story, written from its opening-view crop alone) and an `answer <id> <n>:` line, and one
+Besides the points, the report carries, for every `<h2 id>` to be read, a `read <id>:` line, an `answer <id> <n>:` line and, only where the
+figure check is not installed, a `glance <id>:` line (the section's step of the story, written from its opening-view crop alone): where it is,
+`explainer_glance` has had each section read at first glance, and `publish` refuses a page with one left. It also carries one
 `fix <n>: yes|no|outside <section>, <place>` line for every item of the fix list beside the agreement file. A `no`, a
 `partly`, a missing line or an `outside` naming a section of this draft is refused (10 Dec 2026).
 
@@ -52,6 +53,7 @@ from pathlib import Path
 from explainer_agreement import Agreement, AgreementError, standard_page
 from explainer_budget import BANNER_ID, BudgetError, Standard, check_written
 from explainer_fold import fold_problem
+from explainer_glance import crops_folder, reading_tool
 from sibling_plugin import sibling_plugin
 
 # The reader's report is shared with results-note; it lives in the guards plugin.
@@ -131,10 +133,10 @@ def section_bodies(page_html: str) -> dict[str, str]:
     return {i: _NUMBER.sub(r"\1", part) for part in parts if (i := section_ids(part)[0])}
 
 
-def sections_to_read(page_html: str, served: Path, agreement: Path) -> list[str]:
+def sections_to_read(page_html: str, served: Path | None, agreement: Path) -> list[str]:
     """The draft's sections that need a reader: changed since they were served, or never served and not accepted by the owner."""
-    old = served / "index.html"
-    before = section_bodies(old.read_text()) if old.exists() else {}
+    old = served / "index.html" if served else None
+    before = section_bodies(old.read_text()) if old and old.exists() else {}
     accepted = Agreement.load(agreement).accepted
     return [i for i, body in section_bodies(page_html).items() if (before[i] != body if i in before else i.lower() not in accepted)]
 
@@ -171,8 +173,8 @@ def _fix_problems(text: str, ids: Sequence[str], numbers: Sequence[str]) -> list
 
 
 def _section_lines_problems(text: str, ids: Sequence[str]) -> list[str]:
-    """A `read`, a `glance` and an `answer` line for every section of the draft."""
-    kinds = {"read": r"read {id}:", "glance": r"glance {id}:", "answer": r"answer {id}\b"}
+    """A `read` and an `answer` line for every section to read, and a `glance` line where no first-glance record is kept."""
+    kinds = {"read": r"read {id}:", "answer": r"answer {id}\b"} | ({} if reading_tool() else {"glance": r"glance {id}:"})
     return [
         f"section '{i}': the report has no `{kind} {i}` line"
         for i in ids
@@ -230,11 +232,20 @@ def publish(draft: Path, served: Path, report: Path, agreement: Path, now: datet
         text = report.read_text() if report.exists() else ""
         before = answered_before(served)
         problems = report_problems(text, fingerprint(draft), unread, [n for n in numbers if n not in before], [i for i in ids if i])
+        if (tool := reading_tool()) and (left := tool.page_refusal((draft / "index.html").resolve(), text, tool.settings())):
+            problems.append(f"{left[1]}\n  (for publishing, the line goes into this report)")
         if problems:
             raise PublishError(f"{report} does not clear {draft} (sections to read: {', '.join(unread)}, no others):\n  " + "\n  ".join(problems))
         print(f"reader's report {report}:\n{text}")
-    shutil.copytree(draft, served, dirs_exist_ok=True)
-    (served / "index.html").write_text(_BANNER.sub("", page_html))
+    page = served / "index.html"
+    shutil.copytree(draft, served, dirs_exist_ok=True, ignore=shutil.ignore_patterns(crops_folder(page).name))
+    page.write_text(_BANNER.sub("", page_html))
+    if tool := reading_tool():  # the same page without its banner; with nothing left to read it may have no pictures, and the owner may still be told of it
+        drawn, conf = (draft / "index.html").resolve(), tool.settings()
+        if tool.page_crops(drawn, conf) is None:
+            tool.register_page(page.resolve(), {}, [], "", conf)
+        else:
+            tool.same_page(drawn, page.resolve(), conf)
     marker = served / MARKER
     earlier = marker.read_text() if marker.exists() else ""
     marker.write_text(f"{earlier}{fingerprint(draft)}{f' {report}' if unread else ''}\n")

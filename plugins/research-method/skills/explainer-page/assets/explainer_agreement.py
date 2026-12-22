@@ -33,6 +33,22 @@ recorded in a fourth table, one row, and `standard_page` refuses the build when 
     |---|---|---|---|
     | standard | /path/to/covariance_forms_explainer.html | "The demo we did for ARFC ... is a pretty good one" | 2026-12-10 18:56 |
 
+Who reads the page, in the owner's own words, and the one message of each section are two more tables. The first-glance check
+(`explainer_glance`) hands the reader's description to whoever reads, word for word, and judges each section against its message (22 Dec 2026: a
+brief had credited the reader with knowledge the owner had said is missing):
+
+    ## Reader
+
+    | What | Owner's words | Time (UTC) |
+    |---|---|---|
+    | reader | "someone who knows algebra and has never seen a neural network" | 2026-12-22 00:01 |
+
+    ## Messages
+
+    | Section | Message |
+    |---|---|
+    | toys | Three toys, each harder for a different reason |
+
 The check reads the file; it cannot tell whether a quoted sentence was really said. `agreement_table` prints every
 quote with its time at each build, so the owner sees what was recorded in their name.
 
@@ -377,6 +393,33 @@ def standard_page(agreement: Path) -> tuple[Path, str]:
         msg = f"{agreement}: the standard page {page} has no quoted words of the owner: {remedy}"
         raise AgreementError(msg)
     return (Path(page) if Path(page).is_absolute() else agreement.parent / page), words
+
+
+#: The row of the "Reader" table that says who the page is for (a format fact).
+READER = "reader"
+#: The heading of the table of the sections' messages (a format fact).
+MESSAGES = "messages"
+
+
+def reader_words(agreement: Path) -> str:
+    """The owner's words on who reads the page, without their quotation marks, from the `## Reader` table; raises AgreementError when there are none."""
+    rows = _rows_under(agreement.read_text(), READER)
+    quoted = _QUOTE.search(rows[0][1]) if rows and len(rows[0]) > 1 else None
+    if not quoted:
+        msg = (f"{agreement} does not say who reads the page: record the owner's own words as a row `| reader | \"<their words>\" | <time> |` under '## Reader'. "
+               "Never describe the reader yourself: what you add is what the owner may lack")
+        raise AgreementError(msg)
+    return quoted.group(0).strip('"')
+
+
+def section_messages(agreement: Path, sections: Sequence[str]) -> dict[str, str]:
+    """The one message of each of ``sections``, from the `## Messages` table; raises AgreementError naming those without one."""
+    held = {r[0].strip().lower(): r[1].strip() for r in _tables(agreement.read_text()).get(MESSAGES, []) if len(r) > 1}
+    missing = [s for s in sections if not held.get(s.lower())]
+    if missing:
+        msg = f"{agreement} has no message for section {', '.join(missing)}: write the one sentence each must give, as agreed (step 1), as a row `| <section> | <message> |` under '## Messages'"
+        raise AgreementError(msg)
+    return {s: held[s.lower()] for s in sections}
 
 
 def check_agreement(sections: Sequence[str], agreement: Agreement, now: datetime | None = None) -> None:
