@@ -27,8 +27,8 @@ criticisms that survive a check against the text.
    part of an application may be entered into one). Refuse to run this on anything we are reviewing for a funder.
 2. **The author reviews first.** Run the panel only after the author has read and commented on the draft. It is a
    defect finder for a draft the author already stands behind, not a substitute for the author's judgement.
-3. **Every criticism quotes the text, and the moderator checks it.** Reviewing models misquote and claim things are
-   missing when they are not. Nothing reaches the author unverified.
+3. **Every criticism quotes the text, and the moderator checks it** (with a single reviewer, you do). Reviewing models
+   misquote and claim things are missing when they are not. Nothing reaches the author unverified.
 4. **Ordinary reviewers, section by section, no debate.** No critical or lenient personas (they bias scores), no
    rebuttal round (performance fell after one), and reviews go area by area (this beat a persona council on real
    EPSRC proposals). At most two panel rounds per draft.
@@ -52,7 +52,7 @@ criticisms that survive a check against the text.
 
 | Input | Where | What |
 |---|---|---|
-| Funder profile | `profiles/<name>.md` in this skill | Reviewer role, writing rules, score scale and severity grades, moderation rules, panel defaults. `ukri_dpr` covers UKRI calls using distributed peer review. Write a new profile for another funder. |
+| Funder profile | `profiles/<name>.md` in this skill | Reviewer role, writing rules, score scale and severity grades, moderation rules, panel defaults. `ukri_dpr` covers UKRI calls using distributed peer review, `hpc_technical_assessment` a computing centre's technical check of an application for computing time. Write a new profile for another funder. |
 | Run config | the application's own folder, e.g. `<bid>/review/run_config.md` | `## FIELD` sections: PROFILE, FUNDER_CALL, FUNDER_TEXT, AREAS, SECTION_MAP, FIT_CHECKS, PENDING_ITEMS, DOCUMENTS, COMPLIANCE, ROSTER, BRIEF_FIDELITY_AGENT, MODERATOR_AGENT, RULINGS_FILE, THESIS, RULINGS_CHECKLIST, SECTION_LIST. Start from `templates/run_config_template.md`. |
 | Pending items | marked `{...}` in the draft, plus an optional table of who completes what | Converted to `[PENDING: ...]` or `[DRAFT VALUE: ...]`; never counted as weaknesses. |
 
@@ -95,6 +95,8 @@ Scripts are in this skill's `scripts/` folder. `<cfg>` is the run config, `<out>
 - Entry: Phase 2 done.
 - Action: `python3 scripts/assemble.py <cfg> <out>`.
 - Exit: one prompt per reviewer plus `brief_fidelity.md` and `moderator.md` in `<out>/prompts/`, and `<out>/plan.json`.
+  With one reviewer and no RULINGS_FILE those two are left out: Phases 5 and 6 fall away, and you check each point of the
+  review against the text yourself.
   Open one reviewer prompt and check that the documents, pending items and funder text are filled in.
 
 ### Phase 4. Panel
@@ -130,7 +132,8 @@ Scripts are in this skill's `scripts/` folder. `<cfg>` is the run config, `<out>
 
 - [ ] Compliance checked; review copies hold no internal notes; every placeholder converted and listed.
 - [ ] Every reviewer worked from the same review copies and saw nothing else.
-- [ ] Every issue in the report quotes the draft and was verified by the moderator; dropped criticisms are listed.
+- [ ] Every issue in the report quotes the draft and was verified by the moderator, or by you with a single reviewer;
+      dropped criticisms are listed.
 - [ ] Every proposed fix was checked against the author's rulings.
 - [ ] No outcome or ranking predicted from the panel's scores.
 
@@ -139,6 +142,7 @@ Scripts are in this skill's `scripts/` folder. `<cfg>` is the run config, `<out>
 - `prompts/reviewer.md`, `prompts/brief_fidelity.md`, `prompts/moderator.md`: the templates, each with a table of its
   fields.
 - `profiles/ukri_dpr.md`: the UKRI distributed peer review profile.
+- `profiles/hpc_technical_assessment.md`: a computing centre's technical assessment, one reviewer.
 - `templates/run_config_template.md`: a blank run config to copy for a new application.
 - `references/evidence_and_prior_work.md`: the studies and the existing tools this design rests on.
 

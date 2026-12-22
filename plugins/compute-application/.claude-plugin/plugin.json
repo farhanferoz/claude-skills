@@ -1,0 +1,9 @@
+{
+  "name": "compute-application",
+  "version": "0.1.0",
+  "description": "Procedure for applying for computing time or cloud credits: the rules and the real form first, one list of questions to the applicant, facts from one dated file, hours counted from measured units, a program that checks limits, sums, names, links and leftover notes, and one read in the assessor's role before the applicant sees the text.",
+  "author": {
+    "name": "Farhan Feroz"
+  },
+  "homepage": "https://github.com/farhanferoz/claude-skills"
+}

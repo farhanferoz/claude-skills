@@ -153,7 +153,8 @@ submit it, and get back only the criticisms that hold up against the text.
   critical or lenient personas, no rebuttal round), a check of the draft
   against the author's own brief and rulings, and a moderator that verifies
   every quoted criticism and ranks the fixes. Funders are described by profile
-  files; a UKRI distributed peer review profile is included. For your own
+  files; two are included, UKRI distributed peer review and a computing
+  centre's technical assessment. For your own
   drafts only: funders forbid putting other applicants' work into AI tools.
 - **Requires** Python 3.11+, Poppler (`pdfinfo`, `pdftotext`), and for some
   steps MuPDF's `mutool` and `pandoc` with `pdflatex`. Reviewers on a second
@@ -164,6 +165,26 @@ submit it, and get back only the criticisms that hold up against the text.
 
 ```
 /plugin install review-panel@claude-skills
+```
+
+### compute-application
+
+Apply for supercomputer time, a GPU allocation or cloud credits without
+collecting the same facts twice.
+
+- **`compute-application`** — takes the rules and the real form first, then one
+  list of questions to the applicant, then facts from one dated file, the case
+  for the machine, hours counted as runs times a measured unit, the text in the
+  form's own fields, and one read in the assessor's role before the applicant
+  sees it. `check_application.py` refuses what a program can decide: a field
+  over its limit, hours that do not add up, a plan longer than the people's
+  time, somebody named who is not on the application, a link where links are
+  refused, a note left over, and a figure whose number is not in the words
+  quoted from its source.
+- **Requires** Python 3.11+. The assessor's read uses the `review-panel` plugin.
+
+```
+/plugin install compute-application@claude-skills
 ```
 
 ### orchestration
