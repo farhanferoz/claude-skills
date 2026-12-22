@@ -44,8 +44,24 @@ A note with experiments has this order. A reader who knows none of the work must
 12. `## Internal sources`, always LAST: job ids, decision codes, local paths. The heading is matched exactly. It is
     dropped from everything published, and an internal code above it stops the publish.
 
-A note without experiments (a method, a derivation) has **Notation** and **Definitions** in place of 5 and 6, and display maths
-where there is no stored result.
+A note without experiments (a derivation) has **Notation** and **Definitions** in place of 5 and 6, and display maths where there is no
+stored result.
+
+## The shape of a note about a method
+
+A note that explains a model or a method is one its reader can work with alone. In this order, in place of 3 to 6 above:
+
+1. **The first page**, above the first heading: what it is, how good it is, what is still open.
+2. **What does it look like?** The architecture as a figure, and the loss as an equation.
+3. **How do we get the answer and its uncertainty?** For ONE input, start to end: a figure, then a small table of every number with a last
+   column that says where it comes from (the network, the training rows, the left-out rows, a formula).
+4. **How do we use everything we train?** In the answer and in its uncertainty.
+5. **What do we assume, and where does it fail?** The simpler method beside it: does it fail there too?
+6. The result sections, then 8 to 12 above.
+
+One example runs from the first figure to the test of the assumption. Before its owner sees it, the note passes the **reader's exam**
+(`references/method_exam.md`): a fresh reader calculates another input from the note alone, and answers what its owner would otherwise have to
+ask. The exam takes the place of step 1 of the reader's brief; the other steps stay.
 
 ## The shape of a scoping issue
 
@@ -102,7 +118,7 @@ installed, a note with an open line is not posted, and it is shown only when the
 4. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
    `--banned-terms FILE --out DIR`, without `--publish`. It refuses what a script can judge (below), draws the page as GitHub shows
    it (`page.html`, `page.pdf`), and writes `reader_brief.md` for the sections nobody has read.
-5. **Independent read.** Send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only new or changed sections are ever
+5. **Independent read.** A note about a method passes its exam first (above). Then send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only new or changed sections are ever
    read: the script compares with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
 6. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
    a new issue as a sub-issue of issue N, and `--labels a,b` to label it.

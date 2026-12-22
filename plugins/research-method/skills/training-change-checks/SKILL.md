@@ -23,6 +23,8 @@ Done before the code, written in the design note, each step in a few lines:
    gain, by problem and by setting. No room, no build.
 4. **Apply it.** What the maths settles goes into the design as settled: a constant that drops out, a parameterisation
    that carries equal information everywhere, a range, a starting point. What it leaves unsettled is the list to test.
+   Work ONE input through on paper, from what goes in to the answer and its uncertainty: where each number comes from, what is assumed, where
+   it fails (questions 3 to 9 of the `results-note` skill's `references/method_exam.md`). A step that cannot be filled in is not designed.
 5. **Predict, then test small.** The prediction in numbers with its assumptions, then one small trained case before the
    full build or study. A miss is traced to the assumption that broke (steps 7 and 8 below), and the note says so.
 
