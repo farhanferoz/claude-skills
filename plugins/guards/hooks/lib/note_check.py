@@ -12,10 +12,15 @@ The maths checks (owner, 2026-12-20, of seven notes posted as GitHub issues: "Fi
 standards and no note was ever held to it, and GitHub's renderer reports a formula as maths that its page then refuses
 to draw. `undrawable_maths` finds what GitHub's page will not draw, `unreadable_maths` what a reader cannot follow.
 
+The picture check (owner, 2026-12-22, of a page with two figures followed by four sections of tables: "is this our
+standard?"): the standard itself said "a figure or a table". `unpictured_results` finds each section that gives its
+numbers before any picture of them. It does not see whether the picture shows those numbers.
+
 Used by every caller below, so each rule exists once:
   * note_format_guard.sh (PreToolUse, Write|Edit): hard wraps and math fences in the text being written;
   * note_handover_guard.sh (Stop): every check on each vault note a reply names, plus the Obsidian link rule;
-  * results-note's publish_issue.py: both maths checks on every note posted as an issue;
+  * results-note's publish_issue.py: both maths checks and the picture check on every note posted as an issue;
+  * agreed_list.py (where installed): the picture check on a note handed to its owner;
   * writing_style_guard.py (PreToolUse, where installed): `undrawable_maths` on any text a `gh` command posts;
   * this file as a command: `python3 note_check.py NOTE.md [...]` before handing a note over (exit 1 on a finding).
 
@@ -47,6 +52,10 @@ FIGURE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 # Longest formula left inside a sentence, in drawn symbols. Measured 2026-12-20: of 199 formulas inside sentences in the ten
 # notes the owner had accepted, two are longer; the note they called ugly had eight.
 DEFAULT_MAX_INLINE = 20
+# How many numbers make a section one of results: in the cells of its tables, or in its sentences. Measured 2026-12-22 on 32 posted notes and
+# the refused page: its four sections hold 6 to 21 in tables; sentences without a table hold 8 at most, in limits and proposals.
+DEFAULT_TABLE_NUMBERS = 3
+DEFAULT_PROSE_NUMBERS = 10
 MAX_REPORTED = 8  # findings listed per kind; the count is always given in full
 # Facts of the glyph-detection method (smallest_text_px), calibrated on matplotlib renders of known font sizes.
 INK_CONTRAST = 96          # grey levels below the local background that count as ink; anti-aliased edges fall below
@@ -70,6 +79,7 @@ class Kind(StrEnum):
     JOINED_EQUATIONS = "two-equations-in-one-display"
     LONG_INLINE = "long-formula-in-a-sentence"
     UNDEFINED_SYMBOL = "undefined-symbol"
+    UNPICTURED_RESULT = "results-without-a-picture"
 
 
 @dataclass(frozen=True)
@@ -502,8 +512,7 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
             found.append(Finding(Kind.JOINED_EQUATIONS, line, "%r; give each its own $$ block (a condition such as k = 1..K goes in the text)" % " ".join(f.tex.split())[:70]))
         if not f.display and _size(f.tex) > max_inline:
             found.append(Finding(Kind.LONG_INLINE, line, "%r has %d symbols (at most %d in a sentence); put it on its own $$ lines" % (f.tex[:60], _size(f.tex), max_inline)))
-    cuts = [0, *(m.start() for m in _SECTION.finditer(masked_code(text))), len(text)]
-    sections = [(start, text[start:end]) for start, end in itertools.pairwise(cuts) if end > start]
+    sections = _sections(text)
     everywhere = (KNOWN_SYMBOLS | _defined(shared)).union(*(_defined(body) for _, body in sections if not (head := _SECTION.match(body)) or _GLOBAL_SECTION.search(head.group(1))))
     for start, body in sections:
         missing: dict[str, int] = {}
@@ -517,15 +526,57 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
     return found
 
 
+# Sections that stay tables or text, by the headings the results-note skill gives them.
+_NO_PICTURE_NEEDED = re.compile(r"(?:\d+\.\s*)?(?:what do we compare|the closest paper|how we searched|conclusion|all numbers|references|internal sources)\b", re.IGNORECASE)
+_PICTURE = re.compile(r"!\[[^\]]*\]\(|!\[\[|<img\b", re.IGNORECASE)
+_NUMBER_CELL = re.compile(r"[*_~$\s\u2248<>\u2212+-]*\d[\d,]*(?:\.\d+)?\s*(?:%|points?\b|\u00b1|\(|to\b|and\b|,|/|of\b|[*_\s]*$)")
+_DECIMAL = re.compile(r"(?<![\w.])\d+\.\d+")
+
+
+def _sections(text: str) -> list[tuple[int, str]]:
+    """(offset, text) of the part above the first `## ` heading and of each section."""
+    cuts = [0, *(m.start() for m in _SECTION.finditer(masked_code(text))), len(text)]
+    return [(start, text[start:end]) for start, end in itertools.pairwise(cuts) if end > start]
+
+
+def unpictured_results(path: str, text: str, posted: str = "", table_numbers: int = DEFAULT_TABLE_NUMBERS,
+                       prose_numbers: int = DEFAULT_PROSE_NUMBERS) -> list[Finding]:
+    """The sections that give results in numbers with no picture before them, each by its heading.
+
+    `path`: the note's file; a local picture counts only when its file is there. `posted`: the version its readers have, where a section under
+    the same heading may stand without a picture (a wrong number in an old note is corrected without waiting for a figure). The summary
+    above the first heading is held to its tables only.
+    """
+    missing = {line for line, embed, _, found in links(path, text) if embed and found is None}
+    allowed = {f.detail for f in unpictured_results(path, posted)} if posted else set()
+    found = []
+    for start, body in _sections(text):
+        head = _SECTION.match(body)
+        if head and _NO_PICTURE_NEEDED.match(head.group(1)):
+            continue
+        first, tables, prose = _line(text, start), 0, 0
+        for n, line in enumerate(masked_code(body).split("\n"), first):
+            if _PICTURE.search(line) and n not in missing:
+                break
+            if line.startswith("|"):
+                tables += sum(bool(_NUMBER_CELL.match(cell)) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))[1:])
+            else:
+                prose += len(_DECIMAL.findall(line)) if head else 0
+        name = head.group(1).strip() if head else "above the first heading"
+        if (tables >= table_numbers or prose >= prose_numbers) and name not in allowed:
+            found.append(Finding(Kind.UNPICTURED_RESULT, first, name))
+    return found
+
+
 def check_note(path: str, *, figures: bool = True, maths: bool = False, page_width_px: int = DEFAULT_PAGE_WIDTH_PX,
                min_pt: float = DEFAULT_MIN_TEXT_PT) -> list[Finding]:
-    """The checks on one note. `maths`: hold it to its symbol tables too, as a posted note is; a working note may define a symbol in
+    """The checks on one note. `maths`: hold it to its symbol tables and to a picture for each result too, as a posted note is; a working note may define a symbol in
     words (2026-12-20: ten notes of another project do). Raises FigureCheckUnavailable when `figures` and the libraries are missing."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
     found = hard_wraps(text) + math_fences(text) + dead_links(path, text)
     if maths:
-        found += undrawable_maths(text) + unreadable_maths(text)
+        found += undrawable_maths(text) + unreadable_maths(text) + unpictured_results(path, text)
     if figures:
         found += small_figure_text(path, text, page_width_px, min_pt)
     return found
@@ -550,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("notes", nargs="+")
     ap.add_argument("--page-width", type=int, default=DEFAULT_PAGE_WIDTH_PX, help="page width in CSS px")
     ap.add_argument("--min-pt", type=float, default=DEFAULT_MIN_TEXT_PT, help="smallest acceptable figure text")
-    ap.add_argument("--maths", action="store_true", help="also hold the note to its symbol tables and to the formulas GitHub draws, as a posted note is")
+    ap.add_argument("--maths", action="store_true", help="as a posted note: also its symbol tables, the formulas GitHub draws, and a picture before the numbers of each result")
     ap.add_argument("--no-figures", action="store_true", help="skip the figure text check")
     ap.add_argument("--unwrap", action="store_true", help="write each note with its hard wraps joined (one line per paragraph) in place of checking")
     args = ap.parse_args(argv)

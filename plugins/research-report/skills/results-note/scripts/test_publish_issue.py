@@ -208,10 +208,16 @@ def test_a_note_that_lacks_what_was_agreed_is_refused(tmp_path: Path) -> None:
     """22 December 2026: a first page was handed over without the figures its owner had asked for."""
     check = tmp_path / "agreed_list.py"
     check.write_text("import sys\nprint('open:', sys.argv[1:])\nsys.exit('--new' in sys.argv)\n")
-    with pytest.raises(pi.NoteRefusedError, match="open: .*note.md.*--new"):
-        pi.refuse_open_lines(tmp_path / "note.md", new=True, agreed=check)
-    pi.refuse_open_lines(tmp_path / "note.md", new=False, agreed=check)
-    pi.refuse_open_lines(tmp_path / "note.md", new=True, agreed=tmp_path / "absent.py")
+    note, posted, absent = tmp_path / "note.md", tmp_path / "posted.md", tmp_path / "absent.py"
+    with pytest.raises(pi.NoteRefusedError, match="open: .*note.md.*--posted.*posted.md.*--new"):
+        pi.refuse_unfinished(note, posted, new=True, agreed=check)
+    pi.refuse_unfinished(note, posted, new=False, agreed=check)
+    note.write_text("# T\n\n## 1. The error\n\n| Noise | A | B |\n|---|---|---|\n| little | 0.13 | 0.10 |\n| much | 0.49 | 0.56 |\n")
+    posted.write_text("")
+    with pytest.raises(pi.NoteRefusedError, match="1. The error"):  # where nobody keeps agreed lists, a result still needs its picture
+        pi.refuse_unfinished(note, posted, new=True, agreed=absent)
+    posted.write_text(note.read_text())
+    pi.refuse_unfinished(note, posted, new=False, agreed=absent)
 
 
 def test_the_story_pages_of_a_project(tmp_path: Path) -> None:

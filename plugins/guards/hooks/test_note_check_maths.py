@@ -1,4 +1,4 @@
-"""Tests for the maths checks of lib/note_check.py, on the formulas of 20 December 2026 that reached a reader.
+"""Tests for the maths and picture checks of lib/note_check.py, on what reached a reader on 20 and 22 December 2026.
 
 Run: python3 -m pytest plugins/guards/hooks/test_note_check_maths.py -q   (under a second)
 """
@@ -54,3 +54,29 @@ def test_a_working_note_is_held_to_its_tables_only_when_asked(tmp_path: Path) ->
     note.write_text(TABLE + "Here $q$, the share of rows, is defined in words.\n")
     assert nc.check_note(str(note), figures=False) == []
     assert [f.kind for f in nc.check_note(str(note), figures=False, maths=True)] == [Kind.UNDEFINED_SYMBOL]
+
+
+ROWS = "| Noise | A | B |\n|---|---|---|\n| little | 0.13 | 95% |\n| much | **0.49 \u00b1 0.02** | 7 |\n"
+PICTURE = "![the error](https://example.org/error.png)\n\n"
+
+
+@pytest.mark.parametrize(
+    ("body", "bare"),
+    [
+        ("## 5. Is it better?\n\n" + ROWS, True),
+        ("## 5. Is it better?\n\n" + PICTURE + ROWS, False),
+        ("## 5. Is it better?\n\n" + ROWS + "\n" + PICTURE, True),  # the table opens it, not the picture
+        ("## 5. Is it better?\n\n" + "- it falls from 0.49 to 0.13 and 0.10\n" * 4, True),  # the table written as sentences
+        ("## 5. Limits\n\n" + "- it falls from 0.49 to 0.13 and 0.10\n" * 2, False),
+        ("## 9. All numbers\n\n" + ROWS, False),
+        ("## 1. What do we compare?\n\n" + ROWS, False),
+        ("## 5. The rows\n\n| Row | Comes from |\n|---|---|\n| 1 | the network |\n| 2 | 10 inputs of it |\n", False),
+        (ROWS, True),  # above the first heading
+    ],
+)
+def test_a_result_opens_with_its_picture(body: str, bare: bool) -> None:
+    """22 December 2026: four sections of tables after two figures; "is this our standard?" """
+    found = nc.unpictured_results("n.md", "# T\n\n" + body)
+    assert bool(found) == bare
+    assert not found or found[0].detail in (*body.split("\n")[0].split("## "), "above the first heading")
+    assert nc.unpictured_results("n.md", "# T\n\n" + body, posted=body) == []  # a correction of what its readers have

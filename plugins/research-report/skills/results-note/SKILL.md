@@ -3,7 +3,7 @@ name: results-note
 description: >-
   Write, revise or post a results note, study write-up or scoping issue as a GitHub
   issue or a repository note, alone or as a set (a project's open questions, a study's
-  items): figures and tables carry the results, prose stays short, maths stays rigorous.
+  items): figures carry the results, full tables go to the end, prose stays short, maths stays rigorous.
   Covers the note's shape and the scoping issue's, the procedure from a visuals plan to
   a posted issue, the request ledger that checks every ask is answered, and
   publish_issue.py, which uploads the figures, refuses internal codes, broken maths,
@@ -16,7 +16,7 @@ description: >-
 
 ## The standard
 
-Figures and tables carry the results. Prose stays short. Maths stays rigorous. The base rules (source-first, define
+Figures carry the results, and the full tables stand at the end. Prose stays short. Maths stays rigorous. The base rules (source-first, define
 before narrating, one snapshot, maths as maths, the whole-note audit, the claims ledger) are in
 `references/doc_standard.md`; a project adds its own layer in its own repository.
 
@@ -33,12 +33,13 @@ A note with experiments has this order. A reader who knows none of the work must
    error and the ± among them. A term is defined here once.
 6. **The test problems**: a figure of the data, the equations with their symbol table (`| Symbol | Meaning |`), and a table with
    the name of each problem as the other tables use it.
-7. **Result sections**, numbered. The heading is the question that the section answers. It opens with its figure or table, whose
-   title states the one message, and at most three sentences stand beside it. Where a method chooses, one section shows what it
-   chose on each problem.
+7. **Result sections**, numbered. The heading is the question that the section answers. Every one opens with a figure of its result,
+   whose title states the one message, and one or two sentences stand beside it; its tables go to section 10. Only the worked example of
+   one input keeps small tables, below its figure. A section that gives its numbers before any picture of them holds the whole note, when
+   it is shown and when it is posted. Where a method chooses, one section shows what it chose on each problem.
 8. **Conclusion**: a table of where the method helps, where it does not and what it falls back to, then what to use.
 9. **Limits**, at most four.
-10. **All numbers**: the full table. The sections above it show only what their message needs.
+10. **All numbers**: the full tables. The sections above it show only what their message needs.
 11. **References**.
 12. `## Internal sources`, always LAST: job ids, decision codes, local paths. The heading is matched exactly. It is
     dropped from everything published, and an internal code above it stops the publish.
@@ -87,7 +88,7 @@ before the visuals plan (step 1 below), which draws what the ledger asks for.
 **The agreed list** comes first for any note discussed with the owner: a file beside the note (or one folder above), written
 from the discussion itself, with `For: <note>` in its first lines and the table `| # | Agreed | The owner's words | On the page |`.
 "On the page" names a picture of the note or a section it has; only the owner's words drop a line. With `agreed_list.py`
-installed, a note with an open line is neither shown nor posted, and a new issue needs a list (`agreed_list.py`'s own help has the forms).
+installed, a note with an open line is not posted, and it is shown only when the first line of the message names what is open; a new issue needs a list (`agreed_list.py`'s own help has the forms).
 
 ## Procedure
 
@@ -106,7 +107,8 @@ installed, a note with an open line is neither shown nor posted, and a new issue
 6. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
    a new issue as a sub-issue of issue N, and `--labels a,b` to label it.
 
-What the script refuses: internal codes above `## Internal sources` (absolute paths, decision codes, job numbers; a project adds its
+What the script refuses: a section with its result in tables or text and no picture before it (a section already posted that way may be
+corrected as it is); internal codes above `## Internal sources` (absolute paths, decision codes, job numbers; a project adds its
 own with `--internal-pattern REGEX`, repeatable); a project's banned terms; a reference with no link, a link to a front page or a
 person's page; maths that GitHub will not draw or a reader cannot follow (`note_check.py`: a command GitHub refuses, a symbol in no
 table, a long formula in a sentence, two equations in one display); a code block, italics inside maths or a `$$` left in GitHub's

@@ -12,8 +12,9 @@ Steps, in order:
 3. Render the body with GitHub's Markdown renderer, refuse a code block, italics inside maths, or a ``$$`` left unrendered, and
    draw the page as GitHub shows it (``github_page``): ``page.html`` and ``page.pdf`` in ``--out``.
 4. Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
-   ``reader_brief.md`` for them, unless a line agreed with the owner is not on the page (``agreed_list.py``, where it is
-   installed): the page is drawn to look at, and nothing more. A new issue needs such a list. A dry run (the default) stops
+   ``reader_brief.md`` for them, unless a section gives its result in tables or text before any picture of it
+   (``note_check.unpictured_results``; a section posted that way may stay), or a line agreed with the owner is not on the page
+   (``agreed_list.py``, where it is installed): the page is drawn to look at, and nothing more. A new issue needs such a list. A dry run (the default) stops
    here; it uploads and posts nothing.
 5. ``--publish``: refuse unless the reader's report (``--read FILE``) clears every one of those sections; then upload the figures
    (cached by content hash), create the issue or replace its body, and with ``--parent`` attach it as a sub-issue. A new issue
@@ -274,17 +275,20 @@ def refuse_unaccepted_pictures(pictures: list[Path], cache: dict[str, str], reco
         raise NoteRefusedError((asked.stdout or asked.stderr).strip())
 
 
-def refuse_open_lines(note: Path, *, new: bool, agreed: Path = AGREED_LIST) -> None:
-    """Refuses a note that lacks something agreed with its owner, and a new one without a list of it; a machine without the check passes.
+def refuse_unfinished(note: Path, posted: Path, *, new: bool, agreed: Path = AGREED_LIST) -> None:
+    """Refuses a note with a result that has no picture, one that lacks something agreed with its owner, and a new one without a list of that.
 
-    On 22 December 2026 a page was handed over as ready without the figures its owner had asked for.
+    ``posted``: the file with the version its readers have, empty for a new note. A machine without the list's check looks for the pictures only.
+    On 22 December 2026 a page was handed over as ready without the figures its owner had asked for, and then with four results in tables only.
 
     Raises:
         NoteRefusedError: with the open lines and what to do.
     """
     if not agreed.is_file():
+        if found := note_check.unpictured_results(str(note), shareable_text(note.read_text()), posted.read_text()):
+            raise NoteRefusedError("open each of these sections with a figure of its result, and move its full table to the end:\n" + note_check.summarise(found))
         return
-    asked = subprocess.run([sys.executable, str(agreed), "check", str(note), *(["--new"] if new else [])], capture_output=True, text=True, check=False)
+    asked = subprocess.run([sys.executable, str(agreed), "check", str(note), "--posted", str(posted), *(["--new"] if new else [])], capture_output=True, text=True, check=False)
     if asked.returncode:
         raise NoteRefusedError((asked.stdout or asked.stderr).strip())
 
@@ -529,8 +533,9 @@ def main(argv: list[str] | None = None) -> int:
         counts = check_render(rendered)
         page, pdf = github_page.draw(rendered, args.title or note.stem, local, out_dir, args.browser)
         print(f"[publish_issue] {counts.inline} inline and {counts.display} display formulas drawn as GitHub's page draws them: {page} and {pdf}")
-        refuse_open_lines(note, new=args.issue is None)
         posted = _gh("api", f"repos/{args.repo}/issues/{args.issue}", "--jq", ".body") if args.issue else ""
+        (out_dir / "posted.md").write_text(posted)
+        refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):
             write_brief(out_dir, pdf, left)
