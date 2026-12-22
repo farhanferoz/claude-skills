@@ -191,7 +191,7 @@ work starts:
     batch in it, and no two slots write the same files. Jobs of a later batch may run in the
     background; their results are read in their own batch. A file the slots share (the rulings)
     is read again in the same step that writes it, and a second slot that changes code does so
-    in its own worktree.
+    in its own worktree. See "Sessions side by side".
 
 Rules 6 to 9 come from a one-day trial (20 December 2026): the order held at every step, and all
 six slips were work called ready before it was checked the way the owner would meet it.
@@ -229,6 +229,37 @@ One standard for every research project, agreed between two that run long studie
 
 A new model, loss or estimator starts on paper before any of this: the
 `training-change-checks` skill, "Designing a model, loss or estimator".
+
+## Sessions side by side
+
+Batches that share no files and wait on nothing of each other can run in several sessions of one
+project at once (ccage slots: `CCAGE_SLOT=<name> ccage-auto` in the project folder). It saves
+time, not tokens: the session limits go as many times faster, and the owner becomes the bottleneck.
+
+1. **Propose, never start.** Show the owner one table: each session, its batches in order, what
+   the sessions share, what each needs from the owner, and that the limits go N times as fast.
+   Nothing is set up before their yes to this split; a yes to one split is not a yes to the next.
+2. **Set up, by the main session.** Back up what is split. The main plan becomes the index (which
+   session has which batches) and each slot gets its own plan file; a batch lives in one file
+   only. Lines of RESUME move word for word into `RESUME.<slot>.md`, whose `### Plan` names the
+   slot's plan and whose `### Next` starts with the first action. Check by program that no line
+   was lost, that the new files are git-excluded, and that the session-start hook prints the
+   right CURRENT BATCH for every slot. A new slot has no project memory: link its memory folder to
+   the main one, after merging any notes it holds. Then give the owner the commands; a new slot
+   needs one sign-in.
+3. **While they run.** A slot works only the batches of its own plan, under all the rules above;
+   what it finds for another goes there by message (`SendMessage`), and into the plan that owns it.
+   One session owns each shared piece (library code, an outside page or service); the others ask it.
+   A ruling goes into the shared DECISIONS at once, by a small edit after reading the file again,
+   and to the session it touches. Code in one worktree a session, never in the main folder.
+4. **Close a slot** when its last batch is DONE with evidence, its code is merged, its worktree
+   removed and no job or worker of its own runs: it runs `/checkpoint`, tells the main session, and
+   ends. The main session checks the evidence, folds its RESUME and HISTORY into the main ones and
+   its DONE lines into the index, then deletes the slot's files. With other slots still open it
+   does this for that slot's files alone, by the steps of `/checkpoint --merge-slots`, which by
+   itself takes ALL slots and is for the last one.
+5. **A slot whose work turns out to depend on another's stops and says so:** the split is changed
+   with the owner, not worked around.
 
 ## Many agents on one plan
 
