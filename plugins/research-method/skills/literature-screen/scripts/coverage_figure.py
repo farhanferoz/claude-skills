@@ -23,6 +23,8 @@ COLOUR, OURS, GREY = "#1f5a93", "#c8651b", "#8a8f96"
 MARKS = ("yes", "partly", "no")
 RADIUS = 0.13  # data units
 ROW, HEADING, GROUP_GAP = 0.4, 0.42, 0.12  # data units: a paper's row, a group's heading, the space before a new group
+HEADER_LETTER, HEADER_LETTERS = 0.085, 14  # inches a letter of a step's name takes, and the most letters in a line of it
+TITLE_LETTERS, TITLE_LINE = 70, 0.22  # letters in a line of the title, and its height in inches
 
 
 def mark(ax: plt.Axes, x: float, y: float, value: str, colour: str) -> None:
@@ -47,8 +49,10 @@ def draw(rows: list[dict[str, str]], title: str, out: Path) -> None:
             y -= HEADING
         places.append((y, row, None))
         y -= ROW
-    top = 1.35
     scale = 8.0 / width  # inches a data unit: the figure is 8 inches wide, so its text shows at its own size on an 800-pixel page
+    title = textwrap.fill(title, TITLE_LETTERS)
+    top = 1.35 + title.count("\n") * TITLE_LINE / scale
+    letters = min(HEADER_LETTERS, int(gap * scale / HEADER_LETTER))  # many steps leave narrow columns: their names break earlier, so that two never touch
     fig, ax = plt.subplots(figsize=(8.0, (top - y + 0.75) * scale))
     ax.set(xlim=(0, width), ylim=(y - 0.35, top + 0.4), aspect="equal")
     ax.axis("off")
@@ -56,7 +60,7 @@ def draw(rows: list[dict[str, str]], title: str, out: Path) -> None:
     ax.text(0, top + 0.3, title, fontsize=13, fontweight="bold", va="top")
     centres = [left + gap * (i + 0.5) for i in range(len(steps))]
     for x, step in zip(centres, steps, strict=True):
-        ax.text(x, 0.3, textwrap.fill(step, 14), fontsize=10.5, ha="center", va="bottom")
+        ax.text(x, 0.3, textwrap.fill(step, letters), fontsize=10.5, ha="center", va="bottom")
     for at, row, name in places:
         if row is None:
             ax.text(0, at, name, fontsize=11, color="#555b62", va="center", style="italic")
