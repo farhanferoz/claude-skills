@@ -54,7 +54,7 @@
 # Commands with no `timeout` at all are not logged (that is every Bash call).
 # ESCAPE HATCH: prefix one call with CCLAUDE_TIMEOUTGUARD_MODE=observe (log only).
 
-exec python3 -c "$(cat <<'PY'
+exec python3 -I -c "$(cat <<'PY'
 import datetime, json, os, re, sys
 
 GRACE = "5"

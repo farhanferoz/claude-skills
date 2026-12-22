@@ -21,7 +21,7 @@ input="$(cat 2>/dev/null)" || exit 0
 [ -z "$input" ] && exit 0
 log="${REPEAT_ERROR_LOG:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/repeat_error_guard.log}"
 
-verdict="$(HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" python3 -c "$(cat <<'PY'
+verdict="$(HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" python3 -I -c "$(cat <<'PY'
 import json, os, sys
 sys.path.insert(0, os.environ["HOOK_LIB"])
 from repeat_error import Settings, Tracker, signatures, suggestion

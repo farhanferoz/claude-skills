@@ -9,7 +9,7 @@
 
 payload="$(cat 2>/dev/null || true)"
 
-cwd="$(python3 - "$payload" <<'PY' 2>/dev/null
+cwd="$(python3 -I - "$payload" <<'PY' 2>/dev/null
 import json, sys
 try:
     print(json.loads(sys.argv[1]).get("cwd", ""))

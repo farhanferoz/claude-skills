@@ -44,7 +44,7 @@ WINDOW="${CLAUDE_FANOUT_WINDOW_SEC:-60}"
 payload="$(cat)"
 
 # Session-scoped state; falls back to a shared file if the id is absent.
-sid="$(printf '%s' "$payload" | python3 -c '
+sid="$(printf '%s' "$payload" | python3 -I -c '
 import json,sys
 try:
     d=json.load(sys.stdin)

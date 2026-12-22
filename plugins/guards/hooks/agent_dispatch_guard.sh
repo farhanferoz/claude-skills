@@ -61,7 +61,7 @@
 
 payload="$(cat 2>/dev/null || true)"
 
-GUARD_DIR="$(dirname "${BASH_SOURCE[0]}")" python3 - "$payload" <<'PY'
+GUARD_DIR="$(dirname "${BASH_SOURCE[0]}")" python3 -I - "$payload" <<'PY'
 import fnmatch
 import json
 import os

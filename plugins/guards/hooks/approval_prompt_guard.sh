@@ -31,7 +31,7 @@
 # $CLAUDE_CONFIG_DIR/approval_prompt_guard.log.
 # Tests: ~/.claude/tests/test_approval_prompt_guard.py
 
-HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" exec python3 -c "$(cat <<'PY'
+HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" exec python3 -I -c "$(cat <<'PY'
 import datetime, os, re, sys, json
 
 sys.path.insert(0, os.environ["HOOK_LIB"])

@@ -100,7 +100,7 @@ fi
     # under THIS cage that has a subagents/ directory — which at a session start
     # is the previous session, since this one has spawned nothing yet. That is
     # exactly the wanted target and it costs no path logic of our own.
-    hookcwd="$(printf '%s' "$payload" | python3 -c 'import json,sys
+    hookcwd="$(printf '%s' "$payload" | python3 -I -c 'import json,sys
 try: print(json.load(sys.stdin).get("cwd") or "")
 except Exception: pass' 2>/dev/null)"
     # The PROJECT, not the payload's cwd: agent_cost.py resolves the cage from
@@ -112,7 +112,7 @@ except Exception: pass' 2>/dev/null)"
     [ -n "$projdir" ] && [ -d "$projdir" ] && cd "$projdir" 2>/dev/null
 
     if [ -n "$agentcost" ]; then
-        line="$(python3 "$agentcost" --json 2>/dev/null | python3 -c '
+        line="$(python3 "$agentcost" --json 2>/dev/null | python3 -I -c '
 import json, sys
 try:
     d = json.load(sys.stdin)

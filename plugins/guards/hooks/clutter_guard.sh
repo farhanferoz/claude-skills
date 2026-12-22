@@ -17,7 +17,7 @@
 # fuzziest kind — which is exactly the case that needs an out.
 payload="$(cat 2>/dev/null || true)"
 
-python3 - "$payload" "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" <<'PY'
+python3 -I - "$payload" "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" <<'PY'
 import json, os, re, sys, time
 
 MODE = os.environ.get("CCLAUDE_CLUTTER_MODE", "enforce")

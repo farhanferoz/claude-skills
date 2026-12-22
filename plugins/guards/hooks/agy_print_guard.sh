@@ -33,7 +33,7 @@ mode="${CCLAUDE_AGYGUARD_MODE:-block}"
 # `agy-run`, `legacy_agy`, prose in a heredoc or a quoted argument, and `-p` belonging to
 # some other command on the line never match.
 # Prints "print" (block-worthy), "mention" (text says agy, parse says no print-mode call), or nothing.
-verdict="$(HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" python3 -c "$(cat <<'PY'
+verdict="$(HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" python3 -I -c "$(cat <<'PY'
 import json, os, re, sys
 sys.path.insert(0, os.environ["HOOK_LIB"])
 from command_words import commands

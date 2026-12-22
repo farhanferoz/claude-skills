@@ -24,7 +24,7 @@
 input="$(cat 2>/dev/null)" || exit 0
 case "$input" in *worktree*) ;; *) exit 0 ;; esac
 
-HOOK_LIB="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib" python3 -c "$(cat <<'PY'
+HOOK_LIB="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib" python3 -I -c "$(cat <<'PY'
 import json, os, re, shlex, subprocess, sys, time
 sys.path.insert(0, os.environ["HOOK_LIB"])
 from command_words import commands

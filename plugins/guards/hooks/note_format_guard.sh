@@ -18,7 +18,7 @@
 # Test: test_note_format_guard.sh beside this file.
 payload="$(cat 2>/dev/null || true)"
 
-python3 - "$payload" "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" <<'PY'
+python3 -I - "$payload" "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" <<'PY'
 import json
 import os
 import sys

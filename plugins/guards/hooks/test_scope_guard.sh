@@ -118,7 +118,7 @@ esac
 
 # The payload goes in on fd 3, not as an argument: one argument is capped at 128 KB and
 # a Post payload carries the whole tool output ("Argument list too long", measured).
-HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" python3 - 3<<<"$payload" <<'PY'
+HOOK_LIB="$(dirname "${BASH_SOURCE[0]}")/lib" python3 -I - 3<<<"$payload" <<'PY'
 import json
 import os
 import re

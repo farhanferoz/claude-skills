@@ -43,7 +43,7 @@ command -v python3 >/dev/null 2>&1 || exit 0
 # exit code instead of eyeballing the message.
 payload="$(cat 2>/dev/null || true)"
 
-python3 - "$payload" <<'PY'
+python3 -I - "$payload" <<'PY'
 import json
 import os
 import re

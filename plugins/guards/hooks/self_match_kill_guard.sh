@@ -19,7 +19,7 @@
 # Logs every decision on a command that names pgrep or pkill (allow, block, unparsed, no -f) to
 # $CLAUDE_CONFIG_DIR/self_match_kill_guard.log.
 
-exec python3 -c "$(cat <<'PY'
+exec python3 -I -c "$(cat <<'PY'
 import datetime, json, os, re, shlex, sys
 
 try:

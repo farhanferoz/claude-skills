@@ -22,7 +22,7 @@
 
 payload="$(cat 2>/dev/null || true)"
 
-file_path="$(python3 - "$payload" <<'PY' 2>/dev/null
+file_path="$(python3 -I - "$payload" <<'PY' 2>/dev/null
 import json, sys
 try:
     print(json.loads(sys.argv[1]).get("tool_input", {}).get("file_path", ""))

@@ -46,7 +46,7 @@
 
 payload="$(cat 2>/dev/null || true)"
 
-python3 - "$payload" <<'PY'
+python3 -I - "$payload" <<'PY'
 import fnmatch
 import json
 import os
