@@ -68,6 +68,8 @@ import os
 import re
 import sys
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 MODE = os.environ.get("CCLAUDE_AGENTGUARD_MODE", "enforce")
 
@@ -147,6 +149,15 @@ if TOOL not in ("Agent", "SendMessage"):
 
 ti = p.get("tool_input") or {}
 
+# ANCHOR ON THE PROJECT, NOT THE PAYLOAD'S cwd (2026-08-14). A project's agent
+# definitions live at its ROOT, but `cwd` is "the current working directory when
+# the hook is invoked" and it follows Claude's own `cd` — MEASURED with a probe
+# hook: payload cwd=~/dev/ccage/tests while CLAUDE_PROJECT_DIR stayed
+# ~/dev/ccage. Keyed on cwd, one `cd` hid the whole project registry,
+# and "no definition file" is read here as "not pinned", so the guard failed
+# silently in the permissive direction. Fall back to cwd when the var is absent.
+PROJECT = os.environ.get("CLAUDE_PROJECT_DIR") or p.get("cwd") or os.getcwd()
+
 # ---- inline-vs-dispatch justification: ENFORCE (added 2026-10-01) ----------
 # THE INCIDENT. One session, two over-dispatches within an hour: a Sonnet worker
 # for SWE data prep the main session had mostly scoped itself, then a SECOND
@@ -203,22 +214,63 @@ CALIBRATED_RE = re.compile(r"calibrated\s+(?:on|from|by|against)\s+\S+", re.I)
 # A request to another SESSION (2026-12-20). Two changes the owner had approved, to tools that other sessions own, had no
 # allowed form: a session is not a worker, doing it here would change another project's code, and INFO: would be false.
 # Such a message opens with the whole of one message the owner typed in this session, and the transcript must hold it.
+# An earlier session of the project counts too (2026-12-22: the request was typed before a /clear, and a session now ends
+# with each batch), if the line gives the UTC day after the closing quotation mark, `"..." (typed 2026-12-21)`: the session
+# that receives it sees the request is not today's, and only that day's messages are searched, so that an old "yes"
+# from anywhere proves nothing. What follows the quote stands in brackets, or `"yes" and rewrite your guard` would pass.
 OWNER_MARK = "OWNER-ASKED:"
+STRAIGHT_QUOTES = str.maketrans("\u201c\u201d", '""')
+DAY_RE = re.compile(r"\b(?:(\d{4}-\d\d-\d\d)(?!\d)"
+                    r"|(\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))[a-z]*\b(?: (\d{4})\b)?)")
+DAY_S = 24 * 3600  # a fact, not a setting
+
+
+def day_named(remark):
+    """Epoch start of the UTC day a remark names, `2026-12-21`, `21 Dec 2026` or `21 Dec` (the last one gone by), else None."""
+    m, now = DAY_RE.search(remark), datetime.now(timezone.utc)
+    if not m:
+        return None
+    for text in [m[1]] if m[1] else ["%s %s" % (m[2], year) for year in ([m[3]] if m[3] else [now.year, now.year - 1])]:
+        try:
+            day = datetime.strptime(text, "%Y-%m-%d" if m[1] else "%d %b %Y").replace(tzinfo=timezone.utc)
+        except ValueError:                     # 31 Jun
+            continue
+        if day <= now:
+            return day.timestamp()
+    return None
+
+
+def quoted(line):
+    """[(words, remark)]: the line cut at each quotation mark that may close it, as the words can hold some too: one with
+    nothing after it, or a remark in brackets."""
+    said = line[len(OWNER_MARK):].translate(STRAIGHT_QUOTES).strip()
+    ends = [i for i, c in enumerate(said) if c == '"'][1:]
+    return [(said.strip('"'), "")] + [
+        (said[1:i], said[i + 1:]) for i in ends if said[0] == '"' and re.match(r"\s*(?:\(|$)", said[i + 1:])]
 
 
 def owner_asked(line, to):
-    """(passes, label) for an OWNER-ASKED line: only to another session, only with a whole message the owner typed here."""
+    """(passes, label) for an OWNER-ASKED line: only to another session, only with a whole message the owner typed, here
+    or in the project's earlier sessions on the day the line names."""
     if to in _agents():
         return False, "owner-asked-to-a-worker"
     sys.path.insert(0, os.environ.get("GUARD_DIR", ""))
     try:
-        from pathlib import Path
-        from ccage_typed import is_whole_message, typed_rows
-        words = line[len(OWNER_MARK):].strip().strip('"\u201c\u201d')
-        found = any(is_whole_message(words, row) for _, row in typed_rows(Path(str(p.get("transcript_path") or "")), 0.0))
-    except (ImportError, OSError):
+        from ccage_typed import is_whole_message, previous_transcripts, typed_rows
+        here, claims = Path(str(p.get("transcript_path") or "")), quoted(line)
+        if any(is_whole_message(words, row) for _, row in typed_rows(here, 0.0) for words, _ in claims):
+            return True, "owner-asked"
+        dated = [(words, day) for words, remark in claims if (day := day_named(remark)) is not None]
+        since = min((day for _, day in dated), default=0.0)
+        for path in previous_transcripts(str(here.parent.parent.parent), PROJECT, here.stem) if dated else ():
+            if path.stat().st_mtime < since:   # newest first: none after it reaches that day
+                break
+            for at, row in typed_rows(path, since):
+                if any(day <= at < day + DAY_S and is_whole_message(words, row) for words, day in dated):
+                    return True, "owner-asked:%s" % time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(at))
+    except (ImportError, OSError, AttributeError, TypeError, RecursionError):       # the last three: a row of an unknown shape
         return False, "owner-words-unreadable"
-    return found, "owner-asked" if found else "owner-words-not-found"
+    return False, "owner-words-not-found"
 
 
 def earned(reason):
@@ -266,7 +318,6 @@ def _agents():
 
 
 def _minutes(a, b):
-    from datetime import datetime
     f = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
     return (f(b) - f(a)).total_seconds() / 60
 
@@ -401,7 +452,9 @@ if INLINE_MODE != "off":
             "  3. A SendMessage that adds NO work opens with `INFO:` instead.\n"
             "  4. A request the owner asked for, to another project's session about "
             "what that session owns, opens with `OWNER-ASKED: \"<the whole of the "
-            "message they typed here>\"`; the words are looked up.\n"
+            "message they typed here>\"`; the words are looked up. If they typed it "
+            "before a /clear or a restart, add its UTC day after the closing "
+            "quotation mark: `\"...\" (typed 2026-12-21)`.\n"
             "If neither fits, do it inline; if you think this block is wrong, "
             "say so and ask (D15)." % (why, kind, MARK),
             file=sys.stderr)
@@ -501,14 +554,6 @@ if ti.get("model"):
 subagent_type = (ti.get("subagent_type") or "general-purpose").strip()
 
 config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-# ANCHOR ON THE PROJECT, NOT THE PAYLOAD'S cwd (2026-08-14). A project's agent
-# definitions live at its ROOT, but `cwd` is "the current working directory when
-# the hook is invoked" and it follows Claude's own `cd` — MEASURED with a probe
-# hook: payload cwd=~/dev/ccage/tests while CLAUDE_PROJECT_DIR stayed
-# ~/dev/ccage. Keyed on cwd, one `cd` hid the whole project registry,
-# and "no definition file" is read here as "not pinned", so the guard failed
-# silently in the permissive direction. Fall back to cwd when the var is absent.
-project = os.environ.get("CLAUDE_PROJECT_DIR") or p.get("cwd") or os.getcwd()
 
 FRONTMATTER_MODEL = re.compile(r"^model:\s*\S+", re.M)
 
@@ -518,7 +563,7 @@ def pinned(name):
 
     A definition with no `model:` line inherits the session model exactly like a
     built-in does, so it is NOT pinned — the file existing is not the point."""
-    for base in (os.path.join(project, ".claude", "agents"),
+    for base in (os.path.join(PROJECT, ".claude", "agents"),
                  os.path.join(config, "agents"),
                  os.path.join(os.path.expanduser("~"), ".claude", "agents")):
         path = os.path.join(base, name + ".md")
