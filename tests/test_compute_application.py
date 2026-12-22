@@ -25,7 +25,7 @@ FORM = f"""# Notes above the first field are not sent
 ## Credit / USD
 76
 ## Estimate
-https://example.org/estimate
+https://example.org/estimate made with DataSim, our simulator (https://example.org/datasim). DataSim is fast.
 ## E-mail
 {{the applicant's}}
 """
@@ -53,6 +53,9 @@ criteria = ["feasible"]
 lead_rule = "one a year"
 [text]
 file = "form.md"
+read_first = ["Scope"]
+our_words = ["Zebra", "deep prior"]
+must_say = ["one run"]
 allow = ["[Hopper 2020]"]
 [[field]]
 heading = "Scope"
@@ -67,6 +70,11 @@ address = true
 [[field]]
 heading = "E-mail"
 applicant = true
+[[term]]
+name = "DataSim"
+says = "our simulator"
+link = "https://example.org/datasim"
+ours = true
 [people]
 facts = "facts.md"
 on_application = ["Ada Lovelace"]
@@ -141,7 +149,7 @@ def test_a_clean_application_passes_and_lists_what_an_assessor_would_cut(tmp_pat
     assert any("'E-mail' is left for the applicant" in line for line in report.lines)
     one_run = SHEET.replace('runs = 10\neach = 2.0\nbasis = "measured"', 'runs = 1\neach = 20\nbasis = "calculated"')
     assert any("100% is a lump" in line for line in run(tmp_path, one_run).lines)
-    assert run(tmp_path, final=True).failures == ["'E-mail' is the applicant's and still open"]
+    assert run(tmp_path, final=True).failures[0] == "'E-mail' is the applicant's and still open"
 
 
 @pytest.mark.parametrize(("old", "new", "said"), [
@@ -160,6 +168,7 @@ def test_a_clean_application_passes_and_lists_what_an_assessor_would_cut(tmp_pat
     ('why_this_many = "five seeds of two models"', "", "why 10 and not fewer"),
     ("person_days = 20", "person_days = 21", "the plan takes 21 working days, the people have 20"),
     ("share = 0.5", "share = 50", "a share of 50"),
+    ('must_say = ["one run"]', "must_say = []", "what title and summary must keep"),
     ('[[people.time]]\nname = "Ada Lovelace"', '[[people.time]]\nname = "Grace Hopper"', "whose time is counted, is on"),
     ('on_application = ["Ada Lovelace"]', "on_application = []", "somebody is on the application"),
     ("each = 2.0", "each = 4.0", "do not hold 4"),
@@ -189,12 +198,54 @@ def test_a_sheet_that_cannot_be_read_says_what_is_wanted(tmp_path: Path, old: st
     ("Two people (suggested).", "a note to ourselves"),
     ("Steps 1 to 6 of the draft.", "a text the assessor does not have"),
     ("The code is at github.com/x/y.", "a web address"),
+    ("We tried it on our own shared node.", "a machine called ours"),
+    ("It ran on our A100.", "a machine called ours"),
     ("Hopper helps.", "Grace Hopper is named (Hopper) and is not on this application"),
     ("GRACE HOPPER helps.", "is not on this application"),
 ])
 def test_a_text_not_ready_to_send_is_refused(tmp_path: Path, added: str, said: str) -> None:
     failures = run(tmp_path, form=changed(FORM, "The reserve is 5.", f"The reserve is 5.\n{added}")).failures
     assert any(said in f for f in failures), failures
+
+
+@pytest.mark.parametrize(("old", "new", "said"), [
+    ("One run takes", "Our zebra takes", "'zebra', which a stranger"),
+    ("One run takes", "A job takes", "has lost 'one run'"),
+    ("We draft forecasts", "We draft DPRF forecasts", "'DPRF', which a stranger"),
+    ("| Speed tests |", "| Speed tests. They need two nodes |", "more than one sentence"),
+])
+def test_a_text_that_a_stranger_cannot_follow_is_refused(tmp_path: Path, old: str, new: str, said: str) -> None:
+    failures = run(tmp_path, form=changed(FORM, old, new)).failures
+    assert any(said.lower() in f.lower() for f in failures), failures
+
+
+@pytest.mark.parametrize(("old", "new", "said"), [
+    ("DataSim, our simulator", "DataSim", "'DataSim' is explained where it first comes"),
+    ("DataSim, our simulator (https://example.org/datasim).", "DataSim, our simulator.", "gives the link of 'DataSim'"),
+    ("DataSim is fast.", "DataSim and OtherSim are fast.", "the name 'OtherSim'"),
+    ("DataSim is fast.", "Zebra is fast.", "the name 'Zebra'"),
+])
+def test_a_name_that_nothing_explains_is_refused_in_every_field(tmp_path: Path, old: str, new: str, said: str) -> None:
+    failures = run(tmp_path, form=changed(FORM, old, new)).failures
+    assert any(said in f for f in failures), failures
+
+
+def test_our_software_needs_a_link_in_the_sheet(tmp_path: Path) -> None:
+    failures = run(tmp_path, changed(SHEET, 'link = "https://example.org/datasim"\n', "")).failures
+    assert any("'DataSim' is ours" in f for f in failures), failures
+
+
+@pytest.mark.parametrize(("verdict", "passes"), [
+    ("Unexplained: none\nDoubtful: none\nVerdict: CLEAR", True), ("Unexplained: none\nDoubtful: none\nVerdict: NOT CLEAR", False),
+    ("Unexplained: DataSim\nDoubtful: none\nVerdict: CLEAR", False), ("Unexplained: none\nDoubtful: 'our node'\nVerdict: CLEAR", False),
+    (None, False)])
+def test_the_final_check_needs_a_stranger_who_found_the_text_clear(
+        tmp_path: Path, verdict: str | None, passes: bool) -> None:
+    if verdict:
+        (tmp_path / "read.md").write_text(f"1. A speed test.\n\n{verdict}\n")
+    sheet = changed(SHEET, 'read_first = ["Scope"]', 'read_first = ["Scope"]\nfirst_glance = "read.md"')
+    failures = run(tmp_path, sheet=sheet, final=True).failures
+    assert any("stranger" in f for f in failures) is not passes
 
 
 def test_a_person_may_be_named_with_a_reason(tmp_path: Path) -> None:

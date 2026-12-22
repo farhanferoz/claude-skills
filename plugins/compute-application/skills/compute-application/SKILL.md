@@ -46,6 +46,8 @@ From the programme's own pages and its real form, never from a summary or anothe
 - **The form's real fields and limits.** Forms change between rounds. If only a signed-in applicant can open the form,
   ask for that now. A form-filling skill, if you have one, can list the fields without saving anything. Save the pages:
   the checker looks up each field of the sheet in them. It cannot see a field that you left out, so list every one.
+- **The machine's own limits,** from the centre's pages: longest job, nodes a job, storage, internet on the compute nodes.
+  The programme's guidelines can be out of date: one gave 24 hours a job where the centre allowed 12.
 - **The programme's other routes.** A page about one route often leaves out another that gives more.
 - Who may lead, how long their contract has to run, how many applications a person or team may have, whether links are
   allowed, the length, the deadline with its time zone, and how long the answer takes.
@@ -75,7 +77,8 @@ The plan's working days have to fit the people's time: three months at half time
 
 ## 4. The machine case
 
-A table with one row for each need: what the code needs, how much, and what the machine gives.
+A table with one row for each need: what the code needs, how much, and what the machine gives. **One thing in a cell.** The
+calculation behind a number goes into an evidence file of our own, and the text says only "calculated" or "measured".
 
 - Give each need beside the time of one training step or one unit of work. A feature that saves a few per cent goes out:
   an engineer reads praise for a part that the code does not need as a reason to refuse.
@@ -89,7 +92,9 @@ A table with one row for each need: what the code needs, how much, and what the 
 
 Each thing asked for is one `[[request]]`: node hours, storage, money. Every line in it is a number of runs, times nodes,
 times the amount for each, with the source of the unit and the reason for that many runs and not fewer. A line without a
-count needs its reason. The checker prints the share of the reserve and of such lumps, and an estimated single run is a
+count needs its reason. In a development project, a whole training or a full-size simulation reads as a production run:
+keep the fewest, and say which question each one answers. A reserve is counted too: what can go wrong, and what it
+would cost. The checker prints the share of the reserve and of such lumps, and an estimated single run is a
 lump too: they are what an assessor cuts first.
 
 The table of runs in the text has to give the same amounts as the form. Order the steps so that a smaller award can be
@@ -98,13 +103,46 @@ cut from the end, and give each step a "done when" that can fail.
 ## 6. The text
 
 Write in the form's fields, with the judge's first criterion first and the science short. Each field stands alone: the
-assessor sees no draft, no other form, and no note of ours. List the numbers that carry the argument as `[[figure]]`
-entries. A field that only the applicant can fill gets `applicant = true`: it is listed as open, and never invented. Run
-`C application.toml` after each change until nothing fails, and read its notes.
+assessor sees no draft, no other form, and no note of ours.
 
-## 7. One read in the assessor's role
+**The title and the summary are for a stranger.** The title says what will exist at the end, in words that an engineer
+outside your field uses. Neither holds the name of your model or method: say what it does. The summary gives, in this
+order, the problem, why it needs this machine, what will be built, and what is left at the end. Put the terms that only
+you know into `our_words`, and the checker refuses them there.
 
-Before the applicant sees the text, and before it is posted anywhere:
+**Plain words must not change the project.** Before the first rewrite, agree with the applicant on the few plain words that
+make the project this one, such as "probabilistic", and put them into `must_say`: the title and the summary each keep
+them. When a name of ours goes out, what it stood for stays in: in the summary, in the description of the code, and in
+the tests of the plan.
+
+**Explain every name where it first comes, in the whole text.** Software, data sets, projects, machines: a few words say
+what it is, and our own software has its link. Each gets a `[[term]]` in the sheet. The checker refuses a name without one,
+in every field.
+
+**Say whose machine it is.** A shared or borrowed machine has an owner, and the text gives the owner and our access. The
+checker refuses "our own node".
+
+**Say each fact once,** where the assessor needs it to decide. Whatever does not change the decision stays out, however
+true.
+
+List the numbers that carry the argument as `[[figure]]` entries. A field that only the applicant can fill gets
+`applicant = true`: it is listed as open, and never invented. Run `C application.toml` after each change until nothing
+fails, and read its notes.
+
+## 7. Two reads: a stranger, then the assessor
+
+Before the applicant sees the text, and before it is posted anywhere.
+
+**First, a stranger at first glance.** Give `references/first_glance_brief.md` and the text, and nothing else, to a fresh
+reader: an engineer who does not know you or your field. The reader says what is built, why here, and what got in the way,
+lists every name left unexplained and every doubtful sentence, and ends with a verdict. **Both lists have to be empty,
+whatever the verdict.** Mend everything in them, by cutting before adding, look for the same fault in the rest of the
+text, and give the mended parts to another fresh reader. One text of ours was handed over as CLEAR with four unexplained
+names that the same report had listed, and the applicant found them. A number check cannot stand in for this read either:
+an application of ours passed one with a title that nobody outside the team could follow. Save the report and name it in
+`first_glance`.
+
+**Then the assessor's role,** which recomputes the numbers:
 
 1. Write the fact tables alone to a file: `C --facts facts.md --evidence evidence.md`. The facts file itself never goes to
    a reader: it holds people and rulings.
@@ -115,8 +153,16 @@ Before the applicant sees the text, and before it is posted anywhere:
    - A cloud provider's credits: the same profile, with REVIEWER_ROLE and AREAS replaced by the provider's own.
    - A peer-reviewed call: the profile of that call.
 3. With one reader you are the moderator: check each point against the text and the source.
-4. Mend what holds, in one batch, and run `C` again.
+4. Mend what holds, in one batch, and run `C` again. **The answer to a question goes into the evidence file.** It goes into
+   the text only if the assessor cannot decide without it, and then it replaces something. Texts grow by one sentence for
+   each question until nobody can read them.
 5. A second read only if the case itself changed, and then only of what changed.
+
+**Then you, against the version before.** Neither reader knows the project, so neither can see what a rewrite lost or made
+untrue. Put the old and the new text side by side and list what went out. Whatever describes the project goes back in, in
+plain words, and the applicant is told of the rest at the handover. Check each sentence about the world outside the text (who
+owns a machine, what has run, what is public) against the facts file. One rewrite of ours was cleared by both readers with
+"probabilistic" gone from the title and a university's machine called "our own".
 
 ## 8. Handing over, filling, and after
 
