@@ -11,28 +11,38 @@ settings; and a change to how a model trains meets its hardest case in minutes b
 that fails costs hours and reports only that it failed. A long run is never a change's first test.
 
 ## Designing a model, loss or estimator: analysis first
-A standing rule for statistical, mathematical and learned models in every project. Most models cannot be worked out
-whole; a reduced one nearly always can.
-Done before the code, written in the design note, each step in a few lines:
+A standing rule for statistical, mathematical and learned models in every project. Done before the code, written in the
+design note, each step in a few lines; steps 1 and 2 before anyone is sent to write or review a design.
 
-1. **Reduce.** The smallest setting that keeps the question: one input, a known noise law, exact probabilities, linear
+1. **The idea in its owner's steps.** What the model takes, does, scores and gives, numbered, in the owner's terms. A
+   step left open, or that the designer would do otherwise, stands beside it as a question. The owner's yes to these
+   steps comes first; "go ahead" is not a yes to a step they have not seen. Meanwhile only work that fits every reading
+   of the idea goes on.
+2. **Why its class fails where it fails.** The nearest relatives, those that work and those that do not, and the failures
+   taken apart: what the objective rewards and ignores, what the model cannot hold, what the data lack, what training or
+   drawing needs. For each cause: the evidence, whether this design answers it, what a relative that works does instead.
+   "Nobody has made this work" opens this step and never closes it.
+3. **Reduce.** The smallest setting that keeps the question: one input, a known noise law, exact probabilities, linear
    parts, unlimited rows. Say what was left out.
-2. **Derive.** What the design converges to with unlimited data, and whether that is the thing wanted; what limited rows
-   cost (bias and variance); the gradient each part receives; the special cases that must give back a known model.
-3. **Compute the room.** With exact quantities on the real problems' own laws, nothing trained: the most the design can
-   gain, by problem and by setting. No room, no build.
-4. **Apply it.** What the maths settles goes into the design as settled: a constant that drops out, a parameterisation
-   that carries equal information everywhere, a range, a starting point. What it leaves unsettled is the list to test.
-   Work ONE input through on paper, from what goes in to the answer and its uncertainty: where each number comes from, what is assumed, where
-   it fails (questions 3 to 9 of the `results-note` skill's `references/method_exam.md`). A step that cannot be filled in is not designed.
-5. **Predict, then test small.** The prediction in numbers with its assumptions, then one small trained case before the
-   full build or study. A miss is traced to the assumption that broke (steps 7 and 8 below), and the note says so.
+4. **Derive.** What the design converges to with unlimited data, and whether that is the thing wanted; what limited rows
+   cost (bias and variance); the gradient each part receives; the special cases that must give back a known model. For
+   every part taken over from another model: the reason it had there, and whether it holds here or another part now
+   does its job. The simplest form that keeps the reasons wins.
+5. **Compute the room.** With exact quantities on the real problems' own laws, nothing trained: the most the design can
+   gain over the simplest rival, by problem and by setting. No room, no build, and no place among the test problems.
+6. **Apply it.** What the maths settles goes into the design as settled; what it leaves is the list to test. Work ONE
+   input through on paper, from what goes in to the answer and its uncertainty: where each number comes from, what is
+   assumed, where it fails (questions 3 to 9 of the `results-note` skill's `references/method_exam.md`). A step that
+   cannot be filled in is not designed.
+7. **Fix the comparison.** A few problems, small to large, with room, the true answer where one is known, and their cost
+   on the machine at hand; the simplest rival and step 2's relatives on equal terms; the project's whole set of scores.
+8. **Predict, then test small.** The prediction in numbers with its assumptions, then one small trained case before the
+   full build or study. A miss is traced to the assumption that broke (steps 7 and 8 of the loop below), and the note says so.
 
-Worked example, 21 Dec 2026: with exact class probabilities the law of total variance gave the best intervals of three
-ways; with trained classifiers it was the worse by two to four times where the noise followed other inputs. The broken
-assumption was "the probabilities are exact": trained ones state the right spread on average but follow its changes too
-weakly. The paper step alone would have picked the wrong way, the trained case alone would not have said why, and the
-first explanation ("too wide") fell to a one-minute check of the stated against the true total.
+One review, after the owner's yes, of what is new; it asks first whether the design does the agreed steps.
+
+What skipping cost: trained probabilities broke an assumption that held for exact ones, and turned the best of three
+estimators into the worst (step 8). A design was written and read twice for a map its owner had not meant (step 1).
 
 ## Diagnosing a training failure: the analysis loop
 Before each step, write the one question it answers and the plan item it serves. Anything else that comes up goes

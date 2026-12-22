@@ -240,10 +240,10 @@ def day_named(remark):
     return None
 
 
-def quoted(line):
-    """[(words, remark)]: the line cut at each quotation mark that may close it, as the words can hold some too: one with
+def quoted(said):
+    """[(words, remark)]: the text cut at each quotation mark that may close it, as the words can hold some too: one with
     nothing after it, or a remark in brackets."""
-    said = line[len(OWNER_MARK):].translate(STRAIGHT_QUOTES).strip()
+    said = said.translate(STRAIGHT_QUOTES).strip()
     ends = [i for i, c in enumerate(said) if c == '"'][1:]
     return [(said.strip('"'), "")] + [
         (said[1:i], said[i + 1:]) for i in ends if said[0] == '"' and re.match(r"\s*(?:\(|$)", said[i + 1:])]
@@ -254,10 +254,15 @@ def owner_asked(line, to):
     or in the project's earlier sessions on the day the line names."""
     if to in _agents():
         return False, "owner-asked-to-a-worker"
+    return owner_typed(line[len(OWNER_MARK):])
+
+
+def owner_typed(said):
+    """(passes, label): `said` quotes a whole message the owner typed, here or on the day the remark after it names."""
     sys.path.insert(0, os.environ.get("GUARD_DIR", ""))
     try:
         from ccage_typed import is_whole_message, previous_transcripts, typed_rows
-        here, claims = Path(str(p.get("transcript_path") or "")), quoted(line)
+        here, claims = Path(str(p.get("transcript_path") or "")), quoted(said)
         if any(is_whole_message(words, row) for _, row in typed_rows(here, 0.0) for words, _ in claims):
             return True, "owner-asked"
         dated = [(words, day) for words, remark in claims if (day := day_named(remark)) is not None]
@@ -271,6 +276,26 @@ def owner_asked(line, to):
     except (ImportError, OSError, AttributeError, TypeError, RecursionError):       # the last three: a row of an unknown shape
         return False, "owner-words-unreadable"
     return False, "owner-words-not-found"
+
+
+# A DESIGN THE OWNER HAS NOT SEEN IS NOT WRITTEN OUT OR READ (2026-12-22, owner: "don't do what you did last time. You wasted a whole
+# review"). A design was written and read twice around a step that had been left open when he said yes to the idea; the step was
+# not what he meant. A helper sent to write or read a design carries the steps still open or changed, and his words.
+# The script cannot check the first half; whoever writes the line has to look. Only the caller's own short description is read.
+DESIGN_RE = re.compile(r"\bdesigns?\b", re.I)
+DESIGN_LINE_RE = re.compile(r"^\s*DESIGN AGREED:\s*(?:(not a model, loss or estimator:\s*\S)"
+                            r"|open or changed by us:\s*\S[^\n]*?;\s*the owner:\s*([\"\u201c][^\n]*))", re.I | re.M)
+
+
+def design_agreed(text):
+    """(passes, label) for the DESIGN AGREED line of a brief."""
+    m = DESIGN_LINE_RE.search(text)
+    if not m:
+        return False, "design-not-agreed"
+    if m[1]:
+        return True, "design-of-another-kind"
+    ok, label = owner_typed(m[2])
+    return ok, "design-agreed" if ok else "design-" + label
 
 
 def earned(reason):
@@ -371,6 +396,9 @@ if INLINE_MODE != "off":
         has_reason, why = owner_asked(first, str(ti.get("to") or "").strip())
     if why == "independent-reader" and not SCOPE_RE.search(text):
         has_reason, why = False, "reader-scope"
+    if kind == "dispatch" and has_reason and not exempt and DESIGN_RE.search(str(ti.get("description") or "")):
+        has_reason, seen = design_agreed(text)
+        why = "%s,%s" % (why, seen) if has_reason else seen
     if marked and why != "reader-scope" and CALIBRATED_RE.search(first):
         why += ",calibrated"
     # FACT CHECKS (2026-11-05, owner: "Does it work or not?"). The runtime above
@@ -419,6 +447,17 @@ if INLINE_MODE != "off":
               "none: first read>\n"
               "If nothing is new or changed, no reader is needed. A small fix after a read is checked in the main session.\n"
               "If this block is wrong, say so and ask (D15).", file=sys.stderr)
+        sys.exit(2)
+    if not ok and INLINE_MODE == "enforce" and why.startswith("design-"):
+        print("Blocked (%s): a helper is sent to write or review a design only after the owner has said yes to its steps, those "
+              "left open included. \"Go ahead\" is not a yes to a step they have not seen.\n"
+              "DO INSTEAD: write the idea as numbered steps in the owner's terms, put each open or changed step to them, and add "
+              "this line to the brief, with the whole of their message:\n"
+              "  DESIGN AGREED: open or changed by us: <each step and why, or none>; the owner: \"<their message>\"\n"
+              "Typed before a /clear: add ` (typed 2026-12-21)` after the quotation mark. While they are away, do the work that "
+              "fits every reading of the idea. Not a model's design: `DESIGN AGREED: not a model, loss or estimator: <what it "
+              "is>`. Procedure: skill training-change-checks, \"Designing a model, loss or estimator\".\n"
+              "If this block is wrong, say so and ask (D15)." % why, file=sys.stderr)
         sys.exit(2)
     if not ok and INLINE_MODE == "enforce" and why.startswith("overclaimed"):
         print("Blocked (%s): an earlier worker in this session ran far shorter "
