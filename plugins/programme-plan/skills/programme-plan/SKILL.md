@@ -159,20 +159,25 @@ becomes a fourth, and the agreed order is lost. So a pile is cut into **batches*
 work starts:
 
 1. **Group by connection, not by size.** Items that share code, data or a validation go
-   together; an item that needs another's output goes in a later batch.
+   together; an item that needs another's output goes in a later batch. The test: one sentence
+   says what the items give together. An item that does not serve it gets a batch of its own.
 2. **Order by dependency, then by gain.** A batch whose result changes what later batches
    do comes first.
 3. **Name each batch's validation up front:** the smallest, fastest job that shows its result
    (a known-answer test, one timed step, one pass), and the machine it runs on.
-4. **Write the list into the plan** as lines `- Batch N, <name>: <items>. Validation: ...`,
-   in order. Mark a finished batch DONE in its head, before the first colon (`- Batch 2 DONE, <name>: ...`); a DONE further along the line (an item's own) does not count. The session-start hook prints the first
-   open one as CURRENT BATCH.
+4. **Write the list into the plan** as lines
+   `- Batch N, <name>: <item ids>. Result: <one sentence>. Validation: ...`, in order. The ids are
+   those of the plan's checkboxes; with one item `Result:` may be left out. Mark a finished batch
+   DONE in its head, before the first colon (`- Batch 2 DONE, <name>: ...`); a DONE further along
+   the line (an item's own) does not count. Session start prints the first open one as CURRENT BATCH.
 5. **One batch a session.** *Start:* read the batch's line, the design it names and the
    rulings on it; state its validation and its prediction. *End:* the validation has run,
    the review is done, the line is marked DONE with its evidence; checkpoint, clear.
    Nothing of the next batch starts before that. A finding outside the batch is written
    into the plan for its own batch, never worked on the side. A batch whose last part
-   waits for a machine or a person is closed, and that part becomes a line of its own.
+   waits for a machine or a person is closed, and that part becomes a line of its own, below
+   the batches that can be worked. With ccage's Stop guard installed this is enforced: items of
+   later batches do not hold a session, and one whose batch is over is sent to `/checkpoint`.
 6. **A step's check covers how the owner will meet the result**, not correctness alone: the page
    as posted, on the device they read on, held to the standard it must meet, with its cost stated.
 7. **What is made many times is shown once first.** One sample, the owner's yes, then the rest.
