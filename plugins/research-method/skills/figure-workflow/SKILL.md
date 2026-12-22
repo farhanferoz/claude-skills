@@ -47,7 +47,10 @@ steps, in order, owner present or away:
    should have caught it, in general words, and replace rather than add.
    In autocast the deck builder enforces the same for decks (`contracts:` in the deck spec).
 6. **One figure at a time with the owner.** Record their words on it (`figure_read.py comment`), so that its next
-   reader checks that the fault is gone, and their acceptance (`accept`) before the next figure goes out.
+   reader checks that the fault is gone, and their acceptance (`accept`, their whole message, looked up in what they
+   typed after they were shown it) before the next figure goes out. **No note is posted with a new figure they have not
+   accepted**: `publish_issue.py` refuses it, owner present or away (22 Dec: 14 figures that had failed their reads were
+   posted unseen, each with a reason by the session that drew it).
    An accepted figure stays accepted through changes of wording: no new read, no new showing, until the owner asks for a
    change or its message changes. They meet it again in the finished page or deck. The main session does not open a
    figure with Read either, since it shows on their screen: a worker looks and reports in words. 20 Dec: relabelled

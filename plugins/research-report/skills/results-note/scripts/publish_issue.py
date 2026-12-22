@@ -67,6 +67,7 @@ except ImportError as missing:
     raise SystemExit(msg) from missing
 import github_page
 
+FIGURE_RECORDS = Path.home() / ".claude" / "hooks" / "lib" / "figure_read.py"  # the owner's record of accepted pictures, where it is installed
 DEFAULT_UPLOAD_CACHE = Path.home() / ".cache" / "results-note" / "uploads.json"
 # Facts of our note format (not run settings): the heading that opens a note's
 # internal trail, and the shapes of the codes that must stay below it.
@@ -249,6 +250,22 @@ def upload(path: Path, repo_id: str, cache: dict[str, str], cache_path: Path = D
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(cache, indent=1))
     return cache[digest]
+
+
+def refuse_unaccepted_pictures(pictures: list[Path], cache: dict[str, str], records: Path = FIGURE_RECORDS) -> None:
+    """Refuses a note with a new picture that its owner has not accepted; one uploaded before, or a machine without the record, passes.
+
+    On 22 December 2026 three notes were posted with 14 pictures that no fresh reader had passed and the owner had never seen.
+
+    Raises:
+        NoteRefusedError: naming each picture and what to do.
+    """
+    new = [path for path in pictures if hashlib.sha256(path.read_bytes()).hexdigest() not in cache]
+    if not new or not records.is_file():
+        return
+    asked = subprocess.run([sys.executable, str(records), "postable", *map(str, new)], capture_output=True, text=True, check=False)
+    if asked.returncode:
+        raise NoteRefusedError((asked.stdout or asked.stderr).strip())
 
 
 def _is_local(target: str) -> bool:
@@ -493,6 +510,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[publish_issue] {len(left)} sections that nobody has read; the reader's brief: {out_dir / 'reader_brief.md'}")
         if args.publish:
             refuse_unread(draft, posted, report)
+            refuse_unaccepted_pictures(list(local.values()), cache)
     except (NoteRefusedError, github_page.PageError) as refusal:
         print(f"[publish_issue] REFUSED: {refusal}\n[publish_issue] nothing was posted.")
         return 1

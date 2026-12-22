@@ -188,3 +188,17 @@ def test_the_guards_plugin_is_found_in_a_clone_and_in_an_installed_cache(tmp_pat
     (tmp_path / "market/guards/0.10.0/hooks/lib").mkdir(parents=True)
     os.utime(tmp_path / "market/guards/0.10.0", (0, 0))  # the newer version, in the folder touched longer ago
     assert pi.guards_lib(tmp_path / "market/research-report/0.1.0") == tmp_path / "market/guards/0.10.0/hooks/lib"
+
+
+def test_a_new_picture_the_owner_has_not_accepted_stops_the_note(tmp_path: Path) -> None:
+    seen, new, records = tmp_path / "seen.png", tmp_path / "new.png", tmp_path / "records.py"
+    seen.write_bytes(b"seen")
+    new.write_bytes(b"new")
+    records.write_text("import sys\nprint(sys.argv[2:])\nsys.exit(1)\n")  # says no to whatever it is asked
+    uploaded = {pi.hashlib.sha256(b"seen").hexdigest(): "https://up/seen.png"}
+    with pytest.raises(pi.NoteRefusedError, match="new.png") as refused:
+        pi.refuse_unaccepted_pictures([seen, new], uploaded, records)
+    assert "seen.png" not in str(refused.value)
+    pi.refuse_unaccepted_pictures([seen], uploaded, records)  # nothing new in it
+    records.write_text("")  # says yes
+    pi.refuse_unaccepted_pictures([new], uploaded, records)
