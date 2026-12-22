@@ -76,6 +76,15 @@
       "source": "./plugins/review-panel"
     },
     {
+      "name": "compute-application",
+      "description": "Procedure for applying for computing time or cloud credits: the rules and the real form first, one list of questions to the applicant, facts from one dated file, hours counted from measured units, a program that checks limits, sums, names, links and leftover notes, and one read in the assessor's role before the applicant sees the text.",
+      "author": {
+        "name": "Farhan Feroz"
+      },
+      "category": "research",
+      "source": "./plugins/compute-application"
+    },
+    {
       "name": "playwright-agents",
       "description": "Wrap Playwright's first-party test agents: pin model/effort, wire the Test MCP into the project's .mcp.json, and verify generated specs with a real test run.",
       "author": {

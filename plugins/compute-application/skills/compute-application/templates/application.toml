@@ -1,0 +1,72 @@
+# One application: its rules, its form, its people, and what it asks for. Copy into the application's own folder, beside
+# the form text. Every rule comes from the programme's own pages or its form, never from a summary. Delete the examples
+# that do not apply: an unknown, missing, or wrong key is refused by name.
+
+[programme]
+name = ""
+rules_saved = ""           # path of the saved rules or guidance
+form_saved = ""            # path of the saved pages of the REAL form, as text or HTML; empty = refused
+form_read_on = 2027-01-31  # the day on which the form was opened
+deadline = 2027-02-28T16:00:00Z   # or, in its place: rolling = true
+judged_by = ""             # who decides: the centre's engineers, a panel, other applicants, programme staff
+criteria = [""]            # in the programme's own words, in their order
+lead_rule = ""             # who may lead, contract length, how many applications a person or team may have
+
+[text]
+file = "form.md"           # one `## ` heading for each field of the form, and nothing else
+refuse = []                # further phrases that must not go out
+allow = []                 # exact phrases that the checks for notes, addresses, and names let pass
+
+[[field]]                  # EVERY field of the form, also those with a tick box. The heading is the form's own
+heading = ""
+limit = 0                  # 0 = the form states none
+unit = "characters"        # or "words"
+
+[[field]]
+heading = ""
+applicant = true           # the applicant fills it in: listed as open, refused only with --final
+address = true             # the form asks for a web address here; everywhere else one is refused
+
+[people]
+facts = ""                 # path of the facts file; its `## People` table lists everybody you work with
+on_application = [""]      # names as in the facts file
+working_days_a_month = 21
+
+[[people.named]]           # somebody not on the application whom the text has to name
+name = ""
+why = ""
+
+[[people.time]]
+name = ""
+months = 6
+share = 0.5                # half time
+
+[[request]]                # one for each thing asked for: node hours, storage, money
+unit = "node hours"
+total = 0                  # as on the form
+stated_in = ""             # the field that gives the total
+steps_in = ""              # the field whose table or text gives each step's amount; empty = the form has none
+
+[[request.line]]
+step = ""                  # as the text names it, or the first cell of its table row
+what = ""
+runs = 0
+nodes = 1
+each = 0.0                 # the amount for one run on one node
+basis = "measured"         # measured, published, calculated, planning, or reserve
+source = ""                # measured: path of the file. published: path or address. Otherwise: the calculation
+find = ""                  # measured or published: the words of that file that hold the number
+why_this_many = ""         # why this number of runs and not fewer
+person_days = 0
+
+[[request.line]]           # what cannot be counted in runs: an amount, and why
+step = "Reserve"
+amount = 0
+basis = "reserve"
+source = ""
+
+[[figure]]                 # each number that carries the argument
+text = ""                  # the exact words of the form text
+basis = "measured"
+source = ""
+find = ""

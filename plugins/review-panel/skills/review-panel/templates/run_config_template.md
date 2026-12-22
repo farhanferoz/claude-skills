@@ -1,7 +1,8 @@
 # Review-panel run config: <application name>
 
 Copy into the application's own folder (e.g. `<bid>/review/run_config.md`) and fill every section. A section whose
-whole value is `file: <absolute path>` is replaced by that file. Sections left out come from the profile.
+whole value is `file: <absolute path>` is replaced by that file. Sections left out come from the profile. With a single
+reviewer, delete the sections from BRIEF_FIDELITY_AGENT to the end.
 
 ## PROFILE
 
@@ -35,6 +36,7 @@ file: <absolute path to a table of unfinished items and who completes each; or w
 
 - <label> | pdf | <absolute path> | text: <optional cleaner text version for command-line reviewers>
 - <label> | markdown | <absolute path> | start: <optional heading where the reviewed text begins>
+- <label> | markdown | <absolute path> | role: evidence   (your own records, to check figures; not part of the application)
 
 ## COMPLIANCE
 

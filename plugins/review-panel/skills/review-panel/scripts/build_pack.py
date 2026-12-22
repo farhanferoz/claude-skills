@@ -81,7 +81,7 @@ def main(config_path: str, out_dir: str) -> None:
                             "-V", "fontsize=11pt", "-H", str(header)], check=True)
             txt = cli_text = md
         manifest.append({"label": doc["label"], "pdf": str(pdf), "pages": pages(pdf), "txt": str(txt),
-                         "cli_text": str(cli_text)})
+                         "cli_text": str(cli_text), "evidence": doc.get("role") == "evidence"})
     (pack / "manifest.json").write_text(json.dumps(manifest, indent=2))
     lines = ["# Placeholders found in the review copies", ""]
     lines += [f"- {f['document']}: [{f['kind']}: {f['text']}]" for f in found] or ["none"]
