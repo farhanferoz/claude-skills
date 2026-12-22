@@ -6,7 +6,8 @@
 
 It checks what a program can decide. The form was saved and holds every field of the sheet, the deadline is ahead, each
 answer is inside its limit, each request adds up and stands in its field, the plan fits the people's time, nobody is
-named who is not on the application, no web address where the form asks for none, and no note is left over. For each
+named who is not on the application, no web address where the form asks for none, and no note is left over. The title
+and the summary hold no name that only we know, each table cell holds one thing, and a stranger has read the text. For each
 measured or published value it checks that the quoted words are in the file named as the source and hold the same
 number. Whether those words mean what the application says is for a reader, and so is the case itself.
 
@@ -37,6 +38,16 @@ ADDRESS = re.compile(
     r"https?://\S+|(?<![@\w.-])(?:[\w-]+\.)+(?:com|org|net|io|ai|dev|info|edu|gov|int|eu|uk|de|fr|es|it)\b(?:/\S*)?",
     re.IGNORECASE)
 BRACKET = re.compile(r"\[([^\[\]]{1,300})\]|\{([^{}]{1,300})\}")
+# Short names that any engineer of a computing centre knows. Another one that the assessor knows, such as the name of the
+# machine, goes into `allow`.
+KNOWN_SHORT_NAMES = frozenset(["AI", "AMD", "API", "ARM", "CPU", "CUDA", "EU", "GB", "GH200", "GPU", "HPC", "IO", "JAX", "MIT", "ML", "MPI", "MW", "NCCL", "NVIDIA", "NVLink", "PB", "PyTorch", "TB", "UK", "US", "USA"])
+SHORT_NAME = re.compile(r"\b(?=\w*[A-Z]\w*[A-Z])\w+\b")
+HARDWARE = r"(?:[AHBV]\d00s?|GH200s?|DGX|GPUs?|nodes?|machines?|cluster|supercomputer)"
+CLAIMED_AS_OURS = re.compile(rf"\bour (?:own\b[^.|\n]{{0,30}}?\b)?{HARDWARE}\b", re.IGNORECASE)
+SECOND_SENTENCE = re.compile(r"[A-Za-z].*?[.!?]\s+(?=[A-Z(\d])")  # a letter first, so that "1. Port" is one thing
+CLEAR_VERDICT = re.compile(r"^\W*Verdict\W+CLEAR\b", re.IGNORECASE | re.MULTILINE)
+# The reader's two lists. A verdict alone let four unexplained names through, which the same report had listed.
+EMPTY_LISTS = {n: re.compile(rf"^\W*{n}\W+none\b", re.IGNORECASE | re.MULTILINE) for n in ("Unexplained", "Doubtful")}
 CITATION = re.compile(r"(?:19|20)\d\d[a-z]?$")
 LEFTOVERS = {
     "a hidden comment": re.compile(r"<!--"),
@@ -81,6 +92,10 @@ class Programme:
 @dataclass(frozen=True)
 class Text:
     file: str
+    read_first: tuple[str, ...]  # the fields that an assessor reads first: title, summary
+    our_words: tuple[str, ...]  # names and terms that a stranger does not know
+    must_say: tuple[str, ...]  # what makes the project this one, in the words that title and summary each keep
+    first_glance: str = ""  # the report of the first-glance reader, in the folder of the sheet
     refuse: tuple[str, ...] = ()
     allow: tuple[str, ...] = ()
 
@@ -98,6 +113,16 @@ class FormField:
 class Named:
     name: str
     why: str
+
+
+@dataclass(frozen=True)
+class Term:
+    """A name that the assessor may not know, and the words that say what it is."""
+
+    name: str
+    says: str  # in the text, in the paragraph or table row where the name first comes
+    link: str = ""  # the address that the text gives, needed for software of ours
+    ours: bool = False
 
 
 @dataclass(frozen=True)
@@ -167,6 +192,7 @@ class Sheet:
     people: People
     request: tuple[Request, ...]
     figure: tuple[Figure, ...] = ()
+    term: tuple[Term, ...] = ()
 
 
 def convert(kind: Any, value: Any, where: str) -> Any:
@@ -353,9 +379,66 @@ def check_leftovers(text: Text, fields: tuple[FormField, ...], answers: dict[str
         found += [("a bracketed note", m) for m in BRACKET.finditer(body) if is_note(m[1] or m[2])]
         if not kind.address:
             found += [("a web address, which this field does not ask for", m) for m in ADDRESS.finditer(body)]
+        found += [("a machine called ours: name its owner and our access to it, or put the phrase into allow if it is ours", m)
+                  for m in CLAIMED_AS_OURS.finditer(body)]
         for why, m in found:
             around = squeeze(body[max(0, m.start() - 30) : m.end() + 30])
             report.check(False, f"'{heading}' holds {why}: ...{around}...")
+
+
+def check_first_reading(text: Text, folder: Path, answers: dict[str, str], cleared: dict[str, str], final: bool,
+                        report: Report) -> None:
+    """What a program can see of whether a stranger follows the text at the first reading."""
+    report.check(bool(text.read_first), "the sheet names the fields that an assessor reads first")
+    report.check(any(w.strip() for w in text.must_say), "the sheet says what title and summary must keep (must_say)")
+    for heading in text.read_first:
+        if not report.check(heading in answers, f"'{heading}', read first, is a field of the text"):
+            continue
+        body = cleared[heading]
+        ours = [w for w in text.our_words if re.search(rf"\b{re.escape(w)}\b", body, re.IGNORECASE)]
+        short = {w for w in SHORT_NAME.findall(body) if w.removesuffix("s") not in KNOWN_SHORT_NAMES and w.isalnum()}
+        for word in (w for w in text.must_say if w.strip() and w.lower() not in body.lower()):
+            report.check(False, f"'{heading}' has lost '{word}', which makes the project what it is (must_say)")
+        for word in dict.fromkeys([*ours, *sorted(short)]):
+            report.check(False, f"'{heading}' holds '{word}', which a stranger does not know: say what it is or does")
+    for heading, body in cleared.items():
+        rows = [line for line in body.splitlines() if line.strip().startswith("|")]
+        for cell in (c for row in rows for c in row.split("|") if SECOND_SENTENCE.search(c)):
+            report.check(False, f"'{heading}' has a table cell with more than one sentence: {squeeze(cell)[:70]}...")
+    read = folder / text.first_glance
+    said = read.read_text() if text.first_glance and read.is_file() else ""
+    clear = bool(CLEAR_VERDICT.search(said))
+    if clear or final:
+        report.check(clear, "a stranger read the text and found it clear (first_glance, 'Verdict: CLEAR')")
+        for name, pattern in EMPTY_LISTS.items():
+            report.check(bool(pattern.search(said)), f"the stranger's list is empty ('{name}: none'): mend what it names, and have the mended parts read again")
+    else:
+        report.note("no first-glance read with 'Verdict: CLEAR' yet: it comes before the read in the assessor's role")
+
+
+def check_names(terms: tuple[Term, ...], text: Text, answers: dict[str, str], cleared: dict[str, str], report: Report) -> None:
+    """Every name in the text is one that an engineer knows, or is explained where it first comes."""
+    whole = "\n".join(answers.values())
+    passages_in_order = [p for body in answers.values() for p in re.split(r"\n\s*\n|\n(?=\||[-*] |\d+\. )", body)]
+    declared = {t.name.lower() for t in terms}
+    for term in terms:
+        word = re.compile(rf"(?<!\w){re.escape(term.name)}(?!\w)", re.IGNORECASE)
+        first = next((p for p in passages_in_order if word.search(p)), None)
+        if first is None:
+            report.note(f"'{term.name}' has a [[term]] and is not in the text")
+            continue
+        report.check(bool(term.says.strip()) and squeeze(term.says).lower() in squeeze(first).lower(),
+                     f"'{term.name}' is explained where it first comes ('{term.says}'): ...{squeeze(first)[:80]}...")
+        report.check(bool(term.link) or not term.ours, f"'{term.name}' is ours: its [[term]] gives the link to its code or page")
+        report.check(term.link in whole, f"the text gives the link of '{term.name}' ({term.link})")
+    open_text = re.sub(ADDRESS, " ", "\n".join(cleared.values()))
+    known = {k.lower() for k in KNOWN_SHORT_NAMES} | declared
+    parts = {w for name in declared for w in re.findall(r"\w+", name)}
+    unknown = [w for w in SHORT_NAME.findall(open_text) if w.lower().removesuffix("s") not in known and w.lower() not in known | parts]
+    unknown += [w for w in text.our_words if w.lower() not in declared and re.search(rf"(?<!\w){re.escape(w)}(?!\w)", open_text, re.IGNORECASE)]
+    for word in dict.fromkeys(unknown):
+        report.check(False, f"the text holds the name '{word}' and nothing shows that it is explained: say what it is where it first comes and "
+                            "add a [[term]], or add it to allow if any engineer of the centre knows it")
 
 
 def name_parts(name: str) -> set[str]:
@@ -477,6 +560,8 @@ def check(config: Path, now: dt.datetime, *, final: bool = False) -> Report:
     check_programme(sheet.programme, sheet.field, report, now)
     check_fields(sheet.field, answers, final, report)
     check_leftovers(sheet.text, sheet.field, cleared, report)
+    check_first_reading(sheet.text, config.parent, answers, cleared, final, report)
+    check_names(sheet.term, sheet.text, answers, cleared, report)
     check_people(sheet.people, facts, "\n".join(cleared.values()), report)
     for request in sheet.request:
         check_request(request, answers, report)

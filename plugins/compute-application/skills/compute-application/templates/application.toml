@@ -14,8 +14,18 @@ lead_rule = ""             # who may lead, contract length, how many application
 
 [text]
 file = "form.md"           # one `## ` heading for each field of the form, and nothing else
+read_first = ["", ""]      # the fields that an assessor reads first: the title and the summary
+our_words = [""]           # names and terms that only we know: our models, our methods, our data sets. Refused in those fields
+must_say = [""]            # what makes the project this one ("probabilistic"), in plain words the applicant agreed to. The title and the summary each keep every one
+first_glance = ""          # the first-glance reader's report, once it says 'Verdict: CLEAR', 'Unexplained: none', and 'Doubtful: none'. Needed with --final
 refuse = []                # further phrases that must not go out
 allow = []                 # exact phrases that the checks for notes, addresses, and names let pass
+
+[[term]]                   # every name in the text that an engineer of the centre may not know: software, data sets, projects, machines
+name = ""
+says = ""                  # the words of the text that say what it is, in the paragraph or table row where the name first comes
+link = ""                  # the address that the text gives; needed when it is ours
+ours = false
 
 [[field]]                  # EVERY field of the form, also those with a tick box. The heading is the form's own
 heading = ""
