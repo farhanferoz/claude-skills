@@ -84,6 +84,11 @@ words and check it with `scripts/ledger_check.py`; list the decisions of any pag
 comparators, key figures, conclusions) as ledger rows; keep the project's banned terms in a file. The ledger comes
 before the visuals plan (step 1 below), which draws what the ledger asks for.
 
+**The agreed list** comes first for any note discussed with the owner: a file beside the note (or one folder above), written
+from the discussion itself, with `For: <note>` in its first lines and the table `| # | Agreed | The owner's words | On the page |`.
+"On the page" names a picture of the note or a section it has; only the owner's words drop a line. With `agreed_list.py`
+installed, a note with an open line is neither shown nor posted, and a new issue needs a list (`agreed_list.py`'s own help has the forms).
+
 ## Procedure
 
 1. **Visuals plan.** For each figure, write its one-sentence message and the marks that prove it, and agree the plan

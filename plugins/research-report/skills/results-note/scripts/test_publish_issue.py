@@ -202,3 +202,21 @@ def test_a_new_picture_the_owner_has_not_accepted_stops_the_note(tmp_path: Path)
     pi.refuse_unaccepted_pictures([seen], uploaded, records)  # nothing new in it
     records.write_text("")  # says yes
     pi.refuse_unaccepted_pictures([new], uploaded, records)
+
+
+def test_a_note_that_lacks_what_was_agreed_is_refused(tmp_path: Path) -> None:
+    """22 December 2026: a first page was handed over without the figures its owner had asked for."""
+    check = tmp_path / "agreed_list.py"
+    check.write_text("import sys\nprint('open:', sys.argv[1:])\nsys.exit('--new' in sys.argv)\n")
+    with pytest.raises(pi.NoteRefusedError, match="open: .*note.md.*--new"):
+        pi.refuse_open_lines(tmp_path / "note.md", new=True, agreed=check)
+    pi.refuse_open_lines(tmp_path / "note.md", new=False, agreed=check)
+    pi.refuse_open_lines(tmp_path / "note.md", new=True, agreed=tmp_path / "absent.py")
+
+
+def test_the_story_pages_of_a_project(tmp_path: Path) -> None:
+    """A new note is linked from its story the day it is posted."""
+    pages = tmp_path / "s.toml"
+    pages.write_text('["o/r"]\nmethod = "https://example.org/1"\n')
+    assert pi.story_pages("o/r", pages) == {"method": "https://example.org/1"}
+    assert pi.story_pages("o/other", pages) == pi.story_pages("o/r", tmp_path / "absent.toml") == {}

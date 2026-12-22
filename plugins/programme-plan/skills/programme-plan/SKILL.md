@@ -162,7 +162,7 @@ work starts:
    together; an item that needs another's output goes in a later batch. The test: one sentence
    says what the items give together. An item that does not serve it gets a batch of its own.
 2. **Order by dependency, then by gain.** A batch whose result changes what later batches
-   do comes first.
+   do comes first. The owner agrees the order; from then on it is theirs (rule 8).
 3. **Name each batch's validation up front:** the smallest, fastest job that shows its result
    (a known-answer test, one timed step, one pass), and the machine it runs on.
 4. **Write the list into the plan** as lines
@@ -176,7 +176,7 @@ work starts:
    Nothing of the next batch starts before that. A finding outside the batch is written
    into the plan for its own batch, never worked on the side. A batch whose last part
    waits for a machine or a person is closed, and that part becomes a line of its own, below
-   the batches that can be worked. With ccage's Stop guard installed this is enforced: items of
+   the batches that can be worked, saying `waits for <job, date, person or batch>`. With ccage's Stop guard installed this is enforced: items of
    later batches do not hold a session, and one whose batch is over is sent to `/checkpoint`.
 6. **A step's check covers how the owner will meet the result**, not correctness alone: the page
    as posted, on the device they read on, held to the standard it must meet, with its cost stated.
@@ -184,7 +184,11 @@ work starts:
 8. **Keep a LATER list beside the steps.** Whatever comes up on the way goes there. A message
    from the owner in the middle of a batch: a question is answered at once, a request is
    placed. The list changes first, then the work; unless they put it first, they get one line
-   on its place and what it would delay. What an open session of another project owns goes to
+   on its place and what it would delay. **A new batch goes at the end of the list, and no batch
+   changes places, is split off to an earlier place or is dropped, unless the owner said so:** their
+   words then stand on its line, `owner: "<what they typed>"`, for a short answer with
+   `, to "<the question it answered>?"`; a dropped one reads `- Batch N DROPPED (owner: ...)`. The
+   Stop guard compares the lines at every stop and refuses anything else. What an open session of another project owns goes to
    that session, in the owner's words.
 9. **Write down and date what will be read, and how, before results are opened.**
 10. **One open batch for each session slot.** Each slot has its own plan file with one open
@@ -246,7 +250,9 @@ time, not tokens: the session limits go as many times faster, and the owner beco
    was lost, that the new files are git-excluded, and that the session-start hook prints the
    right CURRENT BATCH for every slot. A new slot has no project memory: link its memory folder to
    the main one, after merging any notes it holds. Then give the owner the commands; a new slot
-   needs one sign-in.
+   needs one sign-in, and has no phone card until, from any session, `cd <project> &&
+   CCAGE_SLOT=<slot> ccage-auto --say "/remote-control"` has run twice (the second one confirms;
+   proof: `bridgeSessionId` in `~/.claude-<project>--<slot>/sessions/<pid>.json`).
 3. **While they run.** A slot works only the batches of its own plan, under all the rules above;
    what it finds for another goes there by message (`SendMessage`), and into the plan that owns it.
    One session owns each shared piece (library code, an outside page or service); the others ask it.

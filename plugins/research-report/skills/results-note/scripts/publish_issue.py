@@ -12,9 +12,12 @@ Steps, in order:
 3. Render the body with GitHub's Markdown renderer, refuse a code block, italics inside maths, or a ``$$`` left unrendered, and
    draw the page as GitHub shows it (``github_page``): ``page.html`` and ``page.pdf`` in ``--out``.
 4. Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
-   ``reader_brief.md`` for them. A dry run (the default) stops here; it uploads and posts nothing.
+   ``reader_brief.md`` for them, unless a line agreed with the owner is not on the page (``agreed_list.py``, where it is
+   installed): the page is drawn to look at, and nothing more. A new issue needs such a list. A dry run (the default) stops
+   here; it uploads and posts nothing.
 5. ``--publish``: refuse unless the reader's report (``--read FILE``) clears every one of those sections; then upload the figures
-   (cached by content hash), create the issue or replace its body, and with ``--parent`` attach it as a sub-issue.
+   (cached by content hash), create the issue or replace its body, and with ``--parent`` attach it as a sub-issue. A new issue
+   is linked the same day from the project's story page: the pages of ``story_pages.toml`` are printed.
 
 Usage::
 
@@ -33,6 +36,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,6 +72,8 @@ except ImportError as missing:
 import github_page
 
 FIGURE_RECORDS = Path.home() / ".claude" / "hooks" / "lib" / "figure_read.py"  # the owner's record of accepted pictures, where it is installed
+AGREED_LIST = FIGURE_RECORDS.with_name("agreed_list.py")  # what was agreed with the owner for a note, where it is installed
+STORY_PAGES = Path.home() / ".claude" / "config" / "story_pages.toml"  # "OWNER/NAME" = { <story> = "<address>" }, where there are any
 DEFAULT_UPLOAD_CACHE = Path.home() / ".cache" / "results-note" / "uploads.json"
 # Facts of our note format (not run settings): the heading that opens a note's
 # internal trail, and the shapes of the codes that must stay below it.
@@ -266,6 +272,26 @@ def refuse_unaccepted_pictures(pictures: list[Path], cache: dict[str, str], reco
     asked = subprocess.run([sys.executable, str(records), "postable", *map(str, new)], capture_output=True, text=True, check=False)
     if asked.returncode:
         raise NoteRefusedError((asked.stdout or asked.stderr).strip())
+
+
+def refuse_open_lines(note: Path, *, new: bool, agreed: Path = AGREED_LIST) -> None:
+    """Refuses a note that lacks something agreed with its owner, and a new one without a list of it; a machine without the check passes.
+
+    On 22 December 2026 a page was handed over as ready without the figures its owner had asked for.
+
+    Raises:
+        NoteRefusedError: with the open lines and what to do.
+    """
+    if not agreed.is_file():
+        return
+    asked = subprocess.run([sys.executable, str(agreed), "check", str(note), *(["--new"] if new else [])], capture_output=True, text=True, check=False)
+    if asked.returncode:
+        raise NoteRefusedError((asked.stdout or asked.stderr).strip())
+
+
+def story_pages(repo: str, pages: Path = STORY_PAGES) -> dict[str, str]:
+    """The pages that tell the project's story, by name; none where nobody listed them."""
+    return tomllib.loads(pages.read_text()).get(repo, {}) if pages.is_file() else {}
 
 
 def _is_local(target: str) -> bool:
@@ -503,6 +529,7 @@ def main(argv: list[str] | None = None) -> int:
         counts = check_render(rendered)
         page, pdf = github_page.draw(rendered, args.title or note.stem, local, out_dir, args.browser)
         print(f"[publish_issue] {counts.inline} inline and {counts.display} display formulas drawn as GitHub's page draws them: {page} and {pdf}")
+        refuse_open_lines(note, new=args.issue is None)
         posted = _gh("api", f"repos/{args.repo}/issues/{args.issue}", "--jq", ".body") if args.issue else ""
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):
@@ -527,6 +554,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.parent is not None:
         add_sub_issue(args.repo, args.parent, int(str(issue["id"])))
         print(f"[publish_issue] attached as a sub-issue of #{args.parent}")
+    if args.issue is None:
+        for story, address in story_pages(args.repo).items():
+            print(f"[publish_issue] link it today at its step of the story, if it belongs to {story}: {address}")
     return 0
 
 
