@@ -527,9 +527,12 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
 
 
 # Sections that stay tables or text, by the headings the results-note skill gives them.
-_NO_PICTURE_NEEDED = re.compile(r"(?:\d+\.\s*)?(?:what do we compare|the closest paper|how we searched|conclusion|all numbers|references|internal sources)\b", re.IGNORECASE)
-_PICTURE = re.compile(r"!\[[^\]]*\]\(|!\[\[|<img\b", re.IGNORECASE)
-_NUMBER_CELL = re.compile(r"[*_~$\s\u2248<>\u2212+-]*\d[\d,]*(?:\.\d+)?\s*(?:%|points?\b|\u00b1|\(|to\b|and\b|,|/|of\b|[*_\s]*$)")
+_NO_PICTURE_NEEDED = re.compile(r"(?:question|answer|summary|what do we compare|the closest paper|how we searched|conclusion|limits|limitations|all numbers|appendix|references"
+                                r"|internal sources)\b", re.IGNORECASE)
+_NUMBERING = re.compile(r"^(?:\d+(?:\.\d+)*[.):]?|[A-Z][.)])\s+")  # of a heading: it changes when a section is put in before it
+_PICTURE = re.compile(r"!\[(?:[^\[\]]|\[[^\]]*\])*\][(\[]|!\[\[|<(?:img|svg)\b", re.IGNORECASE)
+_NUMBER_CELL = re.compile(r"[*_~$\s\u2248<>\u2212+(\[-]*(?:\d[\d,]*(?:\.\d+|\.?\d*[eE][+-]?\d+)|\d[\d,]*\s*(?:%|points?\b|\u00b1|\(|to\b|and\b|,|/|of\b|[*_$\s]*$))")
+_HTML_CELL = re.compile(r"<td\b[^>]*>([^<]*)", re.IGNORECASE)
 _DECIMAL = re.compile(r"(?<![\w.])\d+\.\d+")
 
 
@@ -537,6 +540,12 @@ def _sections(text: str) -> list[tuple[int, str]]:
     """(offset, text) of the part above the first `## ` heading and of each section."""
     cuts = [0, *(m.start() for m in _SECTION.finditer(masked_code(text))), len(text)]
     return [(start, text[start:end]) for start, end in itertools.pairwise(cuts) if end > start]
+
+
+def heading(section: str) -> str:
+    """The heading of a section without its number."""
+    head = _SECTION.match(section)
+    return _NUMBERING.sub("", head.group(1).strip()) if head else ""
 
 
 def unpictured_results(path: str, text: str, posted: str = "", table_numbers: int = DEFAULT_TABLE_NUMBERS,
@@ -548,22 +557,25 @@ def unpictured_results(path: str, text: str, posted: str = "", table_numbers: in
     above the first heading is held to its tables only.
     """
     missing = {line for line, embed, _, found in links(path, text) if embed and found is None}
-    allowed = {f.detail for f in unpictured_results(path, posted)} if posted else set()
+    allowed = {_NUMBERING.sub("", f.detail) for f in unpictured_results(path, posted)} if posted else set()
     found = []
     for start, body in _sections(text):
         head = _SECTION.match(body)
-        if head and _NO_PICTURE_NEEDED.match(head.group(1)):
+        if _NO_PICTURE_NEEDED.match(heading(body)):
             continue
         first, tables, prose = _line(text, start), 0, 0
-        for n, line in enumerate(masked_code(body).split("\n"), first):
+        for n, line in enumerate(DISPLAY_MATH_RE.sub(blank, masked_code(body)).split("\n"), first):
             if _PICTURE.search(line) and n not in missing:
                 break
-            if line.startswith("|"):
-                tables += sum(bool(_NUMBER_CELL.match(cell)) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))[1:])
+            row = line.lstrip(" \t>")  # a table may stand in a list or a quote
+            if row.startswith("|"):
+                tables += sum(bool(_NUMBER_CELL.match(cell)) for cell in re.split(r"(?<!\\)\|", row.strip().strip("|"))[1:])
+            elif cells := _HTML_CELL.findall(line):
+                tables += sum(bool(_NUMBER_CELL.match(cell)) for cell in cells)
             else:
                 prose += len(_DECIMAL.findall(line)) if head else 0
         name = head.group(1).strip() if head else "above the first heading"
-        if (tables >= table_numbers or prose >= prose_numbers) and name not in allowed:
+        if (tables >= table_numbers or prose >= prose_numbers) and _NUMBERING.sub("", name) not in allowed:
             found.append(Finding(Kind.UNPICTURED_RESULT, first, name))
     return found
 

@@ -67,7 +67,11 @@ PICTURE = "![the error](https://example.org/error.png)\n\n"
         ("## 5. Is it better?\n\n" + PICTURE + ROWS, False),
         ("## 5. Is it better?\n\n" + ROWS + "\n" + PICTURE, True),  # the table opens it, not the picture
         ("## 5. Is it better?\n\n" + "- it falls from 0.49 to 0.13 and 0.10\n" * 4, True),  # the table written as sentences
-        ("## 5. Limits\n\n" + "- it falls from 0.49 to 0.13 and 0.10\n" * 2, False),
+        ("## Answer\n\n" + "- it falls from 0.49 to 0.13 and 0.10\n" * 4, False),
+        ("## 5. Is it better?\n\n![the error [%]](https://example.org/error.png)\n\n" + ROWS, False),
+        ("## 5. Is it better?\n\n![the error][one]\n\n" + ROWS, False),
+        ("## 5. Is it better?\n\n" + "".join(f"  > {row}\n" for row in ROWS.splitlines()), True),  # a table in a quote
+        ("## 5. Is it better?\n\n<table><tr><td>much</td><td>0.49</td><td>3.2 ms</td><td>[0.1, 0.3]</td></tr></table>\n", True),
         ("## 9. All numbers\n\n" + ROWS, False),
         ("## 1. What do we compare?\n\n" + ROWS, False),
         ("## 5. The rows\n\n| Row | Comes from |\n|---|---|\n| 1 | the network |\n| 2 | 10 inputs of it |\n", False),
@@ -79,4 +83,4 @@ def test_a_result_opens_with_its_picture(body: str, bare: bool) -> None:
     found = nc.unpictured_results("n.md", "# T\n\n" + body)
     assert bool(found) == bare
     assert not found or found[0].detail in (*body.split("\n")[0].split("## "), "above the first heading")
-    assert nc.unpictured_results("n.md", "# T\n\n" + body, posted=body) == []  # a correction of what its readers have
+    assert nc.unpictured_results("n.md", "# T\n\n" + body, posted=body.replace("## 5.", "## 4.")) == []  # a correction of what its readers have, a section put in before it
