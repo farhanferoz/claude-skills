@@ -250,9 +250,12 @@ time, not tokens: the session limits go as many times faster, and the owner beco
    was lost, that the new files are git-excluded, and that the session-start hook prints the
    right CURRENT BATCH for every slot. A new slot has no project memory: link its memory folder to
    the main one, after merging any notes it holds. Then give the owner the commands; a new slot
-   needs one sign-in, and has no phone card until, from any session, `cd <project> &&
-   CCAGE_SLOT=<slot> ccage-auto --say "/remote-control"` has run twice (the second one confirms;
-   proof: `bridgeSessionId` in `~/.claude-<project>--<slot>/sessions/<pid>.json`).
+   needs one sign-in. Its phone card must outlast it: the owner opens a closed slot from there. Where
+   the project has a card (`ccage remote` lists it), the slot's first start turns its own on (ccage
+   0.40.1); proof: `ccage remote` lists `<project>--<slot>`. Without that line run `ccage remote
+   enable <project>--<slot>` once it is signed in. A slot the owner asked you to start is started by
+   `ccage remote open <project>--<slot> "<message>" --owner "<their words>"`, never by a hand-made
+   `shpool attach`: from a tool call that has no screen size, and the terminal then dies at once.
 3. **While they run.** A slot works only the batches of its own plan, under all the rules above;
    what it finds for another goes there by message (`SendMessage`), and into the plan that owns it.
    One session owns each shared piece (library code, an outside page or service); the others ask it.
@@ -263,7 +266,7 @@ time, not tokens: the session limits go as many times faster, and the owner beco
    ends. The main session checks the evidence, folds its RESUME and HISTORY into the main ones and
    its DONE lines into the index, then deletes the slot's files. With other slots still open it
    does this for that slot's files alone, by the steps of `/checkpoint --merge-slots`, which by
-   itself takes ALL slots and is for the last one.
+   itself takes ALL slots and is for the last one. Then `ccage remote disable <project>--<slot>`.
 5. **A slot whose work turns out to depend on another's stops and says so:** the split is changed
    with the owner, not worked around.
 
