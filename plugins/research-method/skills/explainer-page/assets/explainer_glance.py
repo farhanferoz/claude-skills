@@ -60,7 +60,8 @@ _SHOW = """
   document.querySelectorAll('.fold').forEach(s => s.classList.add('open'));
   window.dispatchEvent(new Event('resize'));
   const has = (e, what) => e.matches(what) || e.querySelector(what) !== null;
-  const holds = what => e => [e, ...e.querySelectorAll(what)].some(x => x.matches(what) && !x.closest('.katex, mjx-container, details') && !(x.matches('svg') && x.closest('p, h3, h4, h5')));
+  const icon = x => x.matches('svg') && x.closest('p, li, h3, h4, h5') && ![...x.querySelectorAll('text')].some(t => t.textContent.trim());
+  const holds = what => e => [e, ...e.querySelectorAll(what)].some(x => x.matches(what) && !x.closest('.katex, mjx-container, details') && !icon(x));
   const hide = e => { hidden.push([e, e.style.cssText]); e.style.setProperty('display', 'none', 'important'); };
   const show = id => {
     const head = document.getElementById(id), inside = head.closest('.fold')?.querySelector('.inside'), parts = inside ? [...inside.children] : [];

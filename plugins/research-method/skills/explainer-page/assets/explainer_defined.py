@@ -114,7 +114,7 @@ def check_page(page_html: str, sections: Collection[str], agreement: Path) -> No
     for s in (s for s in measure_page(page_html) if s.id in sections):
         if s.figure_first:
             out.append(f"{s.id}: {'its first figure stands above its first equation' if s.equations else 'it draws a figure and shows no equation (display maths, rendered by the build)'}")
-        text = _any_of(names).sub(" ", "\n".join((s.title, *s.texts)))  # "hedge ratio" is not the ruled-out "ratio"
+        text = _any_of(names).sub(" ", "\0".join((s.title, *s.texts)))  # "hedge ratio" is not the ruled-out "ratio"; no phrase runs from one block into the next
         out += [f"{s.id}: it says '{w}' for the {name}" for w, name in ruled_out.items() if _any_of([w]).search(text)]
     if out:
         raise DefinedError("a reader meets what is not defined yet, or by another name:\n  " + "\n  ".join(out)

@@ -103,13 +103,14 @@ def test_a_build_beside_the_same_page_elsewhere_takes_its_own_pictures(desk: Pat
     assert "new" in (desk / "index_glance" / "a.png").read_text()
 
 
-@needs_tool
 def test_the_build_holds_the_page_to_its_equations_and_names_before_any_picture_is_taken(desk: Path) -> None:
     page = desk / "index.html"
     page.write_text(section("a", lead="the wobble") + section("b"))
     with pytest.raises(DefinedError, match="a: it says 'wobble' for the error"):
         build(desk)
     assert not (desk / "index_glance").exists()
+    if TOOL is None:  # what follows asks the figure check for its reads
+        return
     accepted = '## Accepted by the owner\n\n| What | W | T |\n|---|---|---|\n| a | "good" | t |\n| b | "good" | t |\n'
     (desk / "agreement.md").write_text(AGREEMENT.format(reader=READER).split("## Quantities")[0] + accepted)
     with pytest.raises(glance.GlanceError, match="2 of the 2"):  # a page the owner has accepted is not held to it, also by a builder that has every section read
@@ -204,3 +205,10 @@ def test_a_picture_holds_what_a_reader_meets_first_and_nothing_else(tmp_path: Pa
     other = pictures(section("a", colour="navy") + section("b", takeaway="another"), ("a", "b"))
     assert first["a"] != other["a"]
     assert first["b"] != other["b"]
+    drawn = '<svg width="90" height="20"><rect width="90" height="20"/><text y="15">{}</text></svg>'
+    bare = section("c").replace('<div class="figure">', '<div class="figure" hidden>').replace("<svg", "<i").replace("</svg", "</i")
+    plain = pictures(section("a", lead=drawn.format("")) + section("b", lead=drawn.format("axis")) + bare, ("a", "b", "c"))
+    changed = pictures(section("a", lead=drawn.format(""), colour="navy") + section("b", lead=drawn.format("axis"), colour="navy") + bare.replace(">step<", ">another step<"), ("a", "b", "c"))
+    assert plain["a"] != changed["a"]  # an icon in the lead is not the first figure
+    assert plain["b"] == changed["b"]  # a chart in the lead is
+    assert plain["c"] == changed["c"]  # where nothing is drawn, the table is

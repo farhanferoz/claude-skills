@@ -156,6 +156,7 @@ BANNER_ID = "draft-banner"
 _BECAUSE = re.compile(r"(?:^\s*|(?<=[.!?])\s+)Because\b")
 #: HTML element names, all format facts: headings, the elements that each hold one prose block, and void elements.
 _HEADINGS = frozenset({"h3", "h4", "h5"})
+_TEXT_LINES = frozenset({"p", "li"}) | _HEADINGS
 _BLOCKS = frozenset({"p", "li", "dd", "dt", "figcaption", "div", "blockquote", "pre"}) | _HEADINGS
 _VOID = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
 _NEVER_SHOWN = frozenset({"script", "style", "template", "noscript", "title"})  # title: the browser tab's text, not the page's
@@ -491,7 +492,7 @@ class _PageReader(HTMLParser):
                 self._svg_text, entry.role = [], _Role.SVG_TEXT
         elif self._mode is _Mode.TABLE and entry.tag in _CELLS and self._cell is None:
             self._cell, entry.role = [], _Role.CELL
-        elif self._mode is _Mode.TABLE and entry.tag in {"svg", "canvas"}:
+        elif self._mode is _Mode.TABLE and (entry.tag in {"svg", "canvas"} or attrs.get("id") in self._plots):
             self._sec.meet()  # the table is what is counted
 
     def _void(self, tag: str, attrs: dict[str, str | None]) -> None:
@@ -564,8 +565,8 @@ class _PageReader(HTMLParser):
             sec.draw()
             self._break()
         elif mode is _Mode.SVG and self._svg_drawn:
-            if any(o.tag == "p" or o.tag in _HEADINGS for o in self._stack):
-                sec.figures += 1  # an icon in a line of text comes before no equation
+            if not any(self._svg_texts) and any(o.tag in _TEXT_LINES for o in self._stack):
+                sec.figures += 1  # an icon, a drawing without words in a line of text, comes before no equation
             else:
                 sec.draw()
             for text in self._svg_texts:

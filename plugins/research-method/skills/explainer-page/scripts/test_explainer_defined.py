@@ -96,6 +96,11 @@ QUANTITIES = "## Quantities\n\n| Quantity | Symbol | How it is computed | Never 
         (EQUATION + "<p>The trader’s share</p>", "s: it says 'trader's share' for the hedge ratio"),
         (EQUATION + "<label>The amount held</label>", "s: it says 'amount' for the hedge ratio"),
         (f"<p>An icon {FIGURE.format('')} in a line</p>{EQUATION}", None),
+        (f"<ul><li>{FIGURE.format('')} an icon in a list</li></ul>{EQUATION}", None),
+        (f"<p>{FIGURE.format('an axis')}</p>{EQUATION}", "s: its first figure stands above its first equation"),  # a chart, whatever it is wrapped in
+        (f"<table><tr><td><img src='a.png'></td></tr></table>{EQUATION}", "s: its first figure stands above its first equation"),
+        (f"<table><tr><td><div id='g'></div></td></tr></table>{EQUATION}<script>Plotly.newPlot('g', [], {{}})</script>", "s: its first figure stands above its first equation"),
+        (EQUATION + "<p>Sold by the trader's</p><p>Share prices</p>", None),  # no phrase runs from one block into the next
         (f"<table><tr><td>{FIGURE.format('')}</td></tr></table>{EQUATION}", "s: its first figure stands above its first equation"),
         (EQUATION + "<p>The ratio of Y to X</p>", "s: it says 'ratio' for the hedge ratio"),
         ('<math display="block"><mi>h</mi><mtext>the amount of X</mtext></math>', "s: it says 'amount' for the hedge ratio"),
