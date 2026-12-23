@@ -80,7 +80,7 @@ def test_an_unexplained_drawing_is_refused_whether_a_trace_a_shape_or_an_axis_ti
 
 EQUATION = '<math display="block"><mi>g</mi></math>'
 FIGURE = '<svg><rect width="9" height="9"/><text>{}</text></svg>'
-QUANTITIES = "## Quantities\n\n| Quantity | Symbol | How it is computed | Never called |\n|---|---|---|---|\n| hedge ratio | h | least squares of Y on X | amount, ratio, quantity, trader's share |\n| spread | g | Y - hX | |\n"
+QUANTITIES = "## Quantities\n\n| Quantity | Symbol | How it is computed | Never called |\n|---|---|---|---|\n| hedge ratio | h | least squares of Y on X | amount, ratio, quantity, trader's share, plan, box |\n| spread | g | Y - hX | |\n"
 
 
 @pytest.mark.parametrize(
@@ -100,6 +100,10 @@ QUANTITIES = "## Quantities\n\n| Quantity | Symbol | How it is computed | Never 
         (f"<p>{FIGURE.format('an axis')}</p>{EQUATION}", "s: its first figure stands above its first equation"),  # a chart, whatever it is wrapped in
         (f"<table><tr><td><img src='a.png'></td></tr></table>{EQUATION}", "s: its first figure stands above its first equation"),
         (f"<table><tr><td><div id='g'></div></td></tr></table>{EQUATION}<script>Plotly.newPlot('g', [], {{}})</script>", "s: its first figure stands above its first equation"),
+        (f"<div><p>Lead<div>{FIGURE.format('')}</div></div>{EQUATION}", "s: its first figure stands above its first equation"),  # a <p> nobody closed
+        (f"<table><tr><td><svg hidden><rect/></svg><img hidden src='a.png'>yes</td></tr></table>{EQUATION}", None),
+        (EQUATION + "<p>Three planes on the hedge-ratio path</p>", None),  # "planes" is no plural of "plan", and a hyphen makes no other name
+        (EQUATION + "<p>Two boxes</p>", "s: it says 'box' for the hedge ratio"),
         (EQUATION + "<p>Sold by the trader's</p><p>Share prices</p>", None),  # no phrase runs from one block into the next
         (f"<table><tr><td>{FIGURE.format('')}</td></tr></table>{EQUATION}", "s: its first figure stands above its first equation"),
         (EQUATION + "<p>The ratio of Y to X</p>", "s: it says 'ratio' for the hedge ratio"),

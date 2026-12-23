@@ -442,7 +442,7 @@ def quantity_names(agreement: Path) -> dict[str, tuple[str, ...]]:
         msg = (f"{agreement}: {'a quantity does not say how it is computed' if rows else 'the quantities of the page are not listed'}: write one row "
                "`| <the field's own term> | <symbol> | <how it is computed> | <words never used for it> |` a quantity under '## Quantities' (step 1)")
         raise AgreementError(msg)
-    bare = lambda text: text.strip(" *_`\"“”")  # noqa: E731 - a word as the page writes it, without the marks a Markdown table may give it
+    bare = lambda text: text.strip(" .*_`\"“”")  # noqa: E731 - a word as the page writes it, without the marks a Markdown table may give it
     return {bare(r[0]): tuple(w for part in re.split("[,;]", r[3]) if re.search(r"\w", w := bare(part)) and w.lower() != "none") if len(r) > 3 else () for r in rows}  # noqa: PLR2004 - the fourth column
 
 

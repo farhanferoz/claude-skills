@@ -207,8 +207,10 @@ def test_a_picture_holds_what_a_reader_meets_first_and_nothing_else(tmp_path: Pa
     assert first["b"] != other["b"]
     drawn = '<svg width="90" height="20"><rect width="90" height="20"/><text y="15">{}</text></svg>'
     bare = section("c").replace('<div class="figure">', '<div class="figure" hidden>').replace("<svg", "<i").replace("</svg", "</i")
-    plain = pictures(section("a", lead=drawn.format("")) + section("b", lead=drawn.format("axis")) + bare, ("a", "b", "c"))
-    changed = pictures(section("a", lead=drawn.format(""), colour="navy") + section("b", lead=drawn.format("axis"), colour="navy") + bare.replace(">step<", ">another step<"), ("a", "b", "c"))
+    boxed = lambda colour: section("d", lead=f"</p><ul><li><div>{drawn.format('')}</div></li></ul><p>", colour=colour)  # noqa: E731
+    plain = pictures(section("a", lead=drawn.format("")) + section("b", lead=drawn.format("axis")) + bare + boxed("teal"), ("a", "b", "c", "d"))
+    changed = pictures(section("a", lead=drawn.format(""), colour="navy") + section("b", lead=drawn.format("axis"), colour="navy") + bare.replace(">step<", ">another step<") + boxed("navy"), ("a", "b", "c", "d"))
     assert plain["a"] != changed["a"]  # an icon in the lead is not the first figure
     assert plain["b"] == changed["b"]  # a chart in the lead is
+    assert plain["d"] == changed["d"]  # and so is a drawing in a box of its own
     assert plain["c"] == changed["c"]  # where nothing is drawn, the table is

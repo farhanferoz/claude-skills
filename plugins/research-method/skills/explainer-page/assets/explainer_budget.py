@@ -492,21 +492,22 @@ class _PageReader(HTMLParser):
                 self._svg_text, entry.role = [], _Role.SVG_TEXT
         elif self._mode is _Mode.TABLE and entry.tag in _CELLS and self._cell is None:
             self._cell, entry.role = [], _Role.CELL
-        elif self._mode is _Mode.TABLE and (entry.tag in {"svg", "canvas"} or attrs.get("id") in self._plots):
+        elif self._mode is _Mode.TABLE and self._mode_of(entry.tag, attrs) in (_Mode.SVG, _Mode.CANVAS, _Mode.PLOTLY):
             self._sec.meet()  # the table is what is counted
 
     def _void(self, tag: str, attrs: dict[str, str | None]) -> None:
         if self._math_depth:
             return
+        image = tag == "img" and attrs.get("src") and self._mode_of(tag, attrs) is not _Mode.HIDDEN
         if self._mode is None:
-            if tag == "img" and attrs.get("src"):
+            if image:
                 self._sec.draw()
                 self._break()
             elif tag == "input" and (attrs.get("type") or "").lower() == "range":
                 self._break()  # a step control: what is on the page changes when it moves
             elif tag == "br":
                 self._chunks.append(" ")
-        elif tag == "img" and attrs.get("src") and self._mode is _Mode.TABLE:
+        elif image and self._mode is _Mode.TABLE:
             self._sec.meet()
         elif tag == "br":
             for sink in (self._cell, self._svg_text):
@@ -565,7 +566,7 @@ class _PageReader(HTMLParser):
             sec.draw()
             self._break()
         elif mode is _Mode.SVG and self._svg_drawn:
-            if not any(self._svg_texts) and any(o.tag in _TEXT_LINES for o in self._stack):
+            if not any(self._svg_texts) and next((o.tag for o in reversed(self._stack) if o.tag in _BLOCKS), None) in _TEXT_LINES:
                 sec.figures += 1  # an icon, a drawing without words in a line of text, comes before no equation
             else:
                 sec.draw()

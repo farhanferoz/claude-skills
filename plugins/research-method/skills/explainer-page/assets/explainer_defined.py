@@ -99,9 +99,11 @@ def _any_of(words: Iterable[str]) -> re.Pattern[str]:
     """Any of these words or phrases, whole, in any case, singular or plural; longest first, so that a phrase wins over a word in it."""
 
     def either(word: str) -> str:
-        """The word and its plural, with any spacing and either apostrophe."""
-        spaced = r"\s+".join(map(re.escape, word.split())).replace("’", "'").replace("'", "['’]")
-        return f"{spaced[:-1]}(?:y|ies)" if re.search("[^aeiou]y$", word, re.I) else f"{spaced}(?:e?s)?"
+        """The word and its regular plural, a phrase spaced or hyphenated, with either apostrophe."""
+        spaced = r"[\s-]+".join(map(re.escape, word.split())).replace("’", "'").replace("'", "['’]")
+        if re.search("[^aeiou]y$", word, re.I):
+            return f"{spaced[:-1]}(?:y|ies)"
+        return f"{spaced}(?:e?s)?" if re.search("(?:[sxzo]|[cs]h)$", word, re.I) else f"{spaced}s?"
 
     return re.compile(r"(?<!\w)(?:" + "|".join(map(either, sorted(words, key=len, reverse=True))) + r")(?!\w)", re.I)
 
