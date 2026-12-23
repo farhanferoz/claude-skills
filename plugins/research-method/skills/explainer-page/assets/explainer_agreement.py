@@ -49,6 +49,15 @@ brief had credited the reader with knowledge the owner had said is missing):
     |---|---|
     | toys | Three toys, each harder for a different reason |
 
+What each quantity of the page is called is one more table: the field's own term, or the owner's where they used one, with its symbol, how it is
+computed, and the words the page never uses for it, between commas. The build holds the page to it (`explainer_defined.check_page`):
+
+    ## Quantities
+
+    | Quantity | Symbol | How it is computed | Never called |
+    |---|---|---|---|
+    | noise variance | s² | the mean squared residual of the training rows | spread, wobble |
+
 The check reads the file; it cannot tell whether a quoted sentence was really said. `agreement_table` prints every
 quote with its time at each build, so the owner sees what was recorded in their name.
 
@@ -420,6 +429,21 @@ def section_messages(agreement: Path, sections: Sequence[str]) -> dict[str, str]
         msg = f"{agreement} has no message for section {', '.join(missing)}: write the one sentence each must give, as agreed (step 1), as a row `| <section> | <message> |` under '## Messages'"
         raise AgreementError(msg)
     return {s: held[s.lower()] for s in sections}
+
+
+#: The heading of the table of the page's quantities (a format fact).
+QUANTITIES = "quantities"
+
+
+def quantity_names(agreement: Path) -> dict[str, tuple[str, ...]]:
+    """Each quantity's one name and the words never used for it, from the `## Quantities` table; raises AgreementError when it has no row, or a row does not say how its quantity is computed."""
+    rows = _tables(agreement.read_text()).get(QUANTITIES, [])
+    if not rows or any(len(r) < 3 or not r[0] or not r[2] for r in rows):  # noqa: PLR2004 - name, symbol, how it is computed
+        msg = (f"{agreement}: {'a quantity does not say how it is computed' if rows else 'the quantities of the page are not listed'}: write one row "
+               "`| <the field's own term> | <symbol> | <how it is computed> | <words never used for it> |` a quantity under '## Quantities' (step 1)")
+        raise AgreementError(msg)
+    bare = lambda text: text.strip(" *_`\"“”")  # noqa: E731 - a word as the page writes it, without the marks a Markdown table may give it
+    return {bare(r[0]): tuple(w for part in re.split("[,;]", r[3]) if re.search(r"\w", w := bare(part)) and w.lower() != "none") if len(r) > 3 else () for r in rows}  # noqa: PLR2004 - the fourth column
 
 
 def check_agreement(sections: Sequence[str], agreement: Agreement, now: datetime | None = None) -> None:

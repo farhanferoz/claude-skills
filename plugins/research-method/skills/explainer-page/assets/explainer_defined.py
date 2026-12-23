@@ -8,14 +8,19 @@ shape is refused.
 
 A symbol is defined when it stands left of `=` or `\\sim` in its block; folded word lists do not count, except for a
 distribution's name after `\\sim`. A symbol that is defined must be used again, except the block's first (its target).
+
+`check_page` reads the page as drawn. A definition a reader does not meet is none: on a page of 23 Dec 2026 every symbol was defined, below the figure or in
+a fold, under everyday names, and its owner asked "What the hell is the spread? How is it calculated?".
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from pathlib import Path
 
-from explainer_budget import title_text
+from explainer_agreement import quantity_names
+from explainer_budget import measure_page, title_text
 
 _LETTER = "[A-Za-z\u03b1-\u03c9\u0391-\u03a9][\u0302\u0304]?"  # a letter, with its hat or bar
 _TOKEN = re.compile(_LETTER)
@@ -88,3 +93,30 @@ def check_defined(
     out += [f"axis '{a}': {s} is not defined in the equations" for a in dict.fromkeys(axes) for s in dict.fromkeys(_LONE.findall(a)) if s not in defined]
     if out:
         raise DefinedError(f"{title}:\n  " + "\n  ".join(out) + "\nRemedy: define it in the equations or the marks, or remove it.")
+
+
+def _any_of(words: Iterable[str]) -> re.Pattern[str]:
+    """Any of these words or phrases, whole, in any case, singular or plural; longest first, so that a phrase wins over a word in it."""
+
+    def either(word: str) -> str:
+        """The word and its plural, with any spacing and either apostrophe."""
+        spaced = r"\s+".join(map(re.escape, word.split())).replace("’", "'").replace("'", "['’]")
+        return f"{spaced[:-1]}(?:y|ies)" if re.search("[^aeiou]y$", word, re.I) else f"{spaced}(?:e?s)?"
+
+    return re.compile(r"(?<!\w)(?:" + "|".join(map(either, sorted(words, key=len, reverse=True))) + r")(?!\w)", re.I)
+
+
+def check_page(page_html: str, sections: Collection[str], agreement: Path) -> None:
+    """Refuse a page on which one of ``sections`` (`<h2 id>`s) shows a figure above its first equation or without one, or a word the agreement rules out for a quantity."""
+    names = quantity_names(agreement)
+    ruled_out = {w: name for name, words in names.items() for w in words}
+    out = []
+    for s in (s for s in measure_page(page_html) if s.id in sections):
+        if s.figure_first:
+            out.append(f"{s.id}: {'its first figure stands above its first equation' if s.equations else 'it draws a figure and shows no equation (display maths, rendered by the build)'}")
+        text = _any_of(names).sub(" ", "\n".join((s.title, *s.texts)))  # "hedge ratio" is not the ruled-out "ratio"
+        out += [f"{s.id}: it says '{w}' for the {name}" for w, name in ruled_out.items() if _any_of([w]).search(text)]
+    if out:
+        raise DefinedError("a reader meets what is not defined yet, or by another name:\n  " + "\n  ".join(out)
+                           + "\nRemedy: the equation with its terms in words directly under the lead, then the figure; one name a quantity. A figure with nothing to compute: ask the owner, "
+                           "whose acceptance of the section ends this check for it.")

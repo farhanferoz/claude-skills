@@ -5,8 +5,9 @@
 
 The owner, 21 Dec 2026, after a page's sketch had reached them unread: "for images, we have one glance check on it. We should have something similar for
 demo as well", and "we should make it a part of ... the process that generates the demo". So a builder ends with `check_glance`. It draws the page in a
-browser, takes for each section its question, first sentence, first picture and takeaway (nothing moved or unfolded), and raises GlanceError while a
-section has no passing read of exactly that picture. The pictures lie beside the page, in `<page>_glance/`.
+browser, takes for each section what stands from its question down to its first picture, and its takeaway (nothing moved or unfolded), and raises
+GlanceError while a section has no passing read of exactly that picture. The pictures lie beside the page, in `<page>_glance/`. Until 23 Dec 2026 a picture
+left out what stood between the first sentence and the figure: readers passed 13 sections whose equations were below their figures, and nobody could see it.
 
 The reads are the figure check's (figure-workflow, `figure_read.py`): one fresh reader looks, says the point, answers its questions, and only then sees the
 section's message. The brief describes the reader in the owner's words, from the agreement file. A section that did not change keeps its read. Where
@@ -27,7 +28,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import ModuleType
 
-from explainer_agreement import AgreementError, reader_words, section_messages
+from explainer_agreement import Agreement, AgreementError, reader_words, section_messages
+from explainer_budget import BudgetError
+from explainer_defined import DefinedError, check_page
 from sibling_plugin import sibling_plugin
 
 # The browser that draws a page is run by results-note too; its code lives in the research-report plugin.
@@ -53,17 +56,17 @@ SAME_PICTURE = ("--disable-partial-raster", "--disable-threaded-animation", "--r
 _SHOW = """
 <script>window.addEventListener('load', () => setTimeout(() => {
   const ids = %(ids)s, wanted = decodeURIComponent(location.hash.replace('#glance=', '')), hidden = [];
-  const slots = '[data-slot="lead"],[data-slot="takeaway"]', drawings = 'svg,canvas,img,table,.js-plotly-plot';
+  const takeaway = '[data-slot="takeaway"]', drawings = 'svg,canvas,img,.js-plotly-plot';
   document.querySelectorAll('.fold').forEach(s => s.classList.add('open'));
   window.dispatchEvent(new Event('resize'));
   const has = (e, what) => e.matches(what) || e.querySelector(what) !== null;
-  const drawn = e => [e, ...e.querySelectorAll(drawings)].some(x => x.matches(drawings) && !x.closest('.katex, details'));
+  const holds = what => e => [e, ...e.querySelectorAll(what)].some(x => x.matches(what) && !x.closest('.katex, mjx-container, details') && !(x.matches('svg') && x.closest('p, h3, h4, h5')));
   const hide = e => { hidden.push([e, e.style.cssText]); e.style.setProperty('display', 'none', 'important'); };
   const show = id => {
     const head = document.getElementById(id), inside = head.closest('.fold')?.querySelector('.inside'), parts = inside ? [...inside.children] : [];
     if (!inside) for (let e = head.nextElementSibling; e && !has(e, 'h2'); e = e.nextElementSibling) parts.push(e);
-    const figure = parts.find(drawn), named = parts.some(e => has(e, slots));  // a page that names no slot opens with what stands before its picture
-    const kept = parts.filter((e, k) => e === figure || (named ? has(e, slots) : k < parts.indexOf(figure))), top = inside ? head.closest('.fold') : head.parentElement;
+    const first = [drawings, 'table'].map(what => parts.findIndex(holds(what))).find(k => k >= 0) ?? parts.length;  // a table only where nothing is drawn
+    const kept = parts.filter((e, k) => k <= first || has(e, takeaway)), top = inside ? head.closest('.fold') : head.parentElement;
     parts.filter(e => !kept.includes(e)).forEach(hide);
     if (!inside) [...top.children].filter(e => e !== head && !kept.includes(e)).forEach(hide);
     for (let e = top; e !== document.body; e = e.parentElement) [...e.parentElement.children].filter(x => x !== e).forEach(hide);
@@ -143,13 +146,17 @@ def check_glance(page: Path, sections: Sequence[str | None], to_read: Mapping[st
     if not sections or None in sections:
         raise GlanceError(f"{page}: {'it has no section' if not sections else 'a section has no id'}: give every <h2> the id its agreement row names, or read a page without sections with --message")
     messages, reader = section_messages(agreement, list(to_read.values())), reader_words(agreement)
+    accepted = Agreement.load(agreement).accepted
+    if waiting := [i for i, name in to_read.items() if name.lower() not in accepted]:
+        check_page(page.read_text(), waiting, agreement)
     tool = reading_tool()
     conf = tool.settings() if tool else {}
     context = conf.get("earlier_figures", 0)
     wanted = {j for k, i in enumerate(sections) if i in to_read for j in range(max(0, k - context), k + 1)}
     pictures = {sections[k]: crops_folder(page) / f"{to_read.get(sections[k], sections[k])}.png" for k in sorted(wanted)}
     held = tool.page_crops(page.resolve(), conf) if tool else None
-    if held is None or not all(p.is_file() for p in pictures.values()) or any(not c.is_file() or tool.digest(c) != sha for c, sha in held):
+    here = crops_folder(page.resolve())  # the same page built elsewhere has pictures of its own, and those lying here may be of an older version
+    if held is None or not all(p.is_file() for p in pictures.values()) or any(c.parent != here or not c.is_file() or tool.digest(c) != sha for c, sha in held):
         take(page, pictures, width)  # else this very page has had its pictures taken
     for old in set(crops_folder(page).glob("*.png")) - set(pictures.values()):
         old.unlink()
@@ -199,7 +206,7 @@ def main() -> int:
             judge(args.page, {picture: args.message}, [picture], args.reader)
         else:
             parser.error("give --agreement FILE, or --message and --reader for a page without sections")
-    except (GlanceError, AgreementError, github_page.PageError) as refusal:
+    except (GlanceError, AgreementError, BudgetError, DefinedError, github_page.PageError) as refusal:
         print(refusal, file=sys.stderr)
         return 1
     return 0

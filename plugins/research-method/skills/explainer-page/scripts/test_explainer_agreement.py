@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
-from explainer_agreement import Agreement, AgreementError, agreement_table, check_agreement, standard_page  # noqa: E402
+from explainer_agreement import Agreement, AgreementError, agreement_table, check_agreement, quantity_names, standard_page  # noqa: E402
 
 OBJECTIVES = (
     "## Objectives\n\n| # | Objective | Owner's words | Section | Picture |\n|---|---|---|---|---|\n"
@@ -192,3 +192,14 @@ def test_a_page_the_owner_judges_whole_is_drawn_at_once_and_accepts_nothing(tmp_
         check_agreement(["toys"], agreement(tmp_path, OBJECTIVES + AGREED + whole.replace('"', "")))
     with pytest.raises(AgreementError, match="the owner has not accepted: send the table"):  # the objectives are still theirs to accept
         check_agreement(["toys", "curves"], agreement(tmp_path, OBJECTIVES + HEAD + whole))
+
+
+def test_the_quantities_are_read_without_the_marks_of_the_table_and_each_says_how_it_is_computed(tmp_path: Path) -> None:
+    """A word in bold or quotes never matched the page, so the check passed it in silence (review of 23 Dec 2026)."""
+    path, head = tmp_path / "agreement.md", "## Quantities\n\n| Quantity | Symbol | How it is computed | Never called |\n|---|---|---|---|\n"
+    path.write_text(head + '| **hedge ratio** | h | least squares | `amount`; "right share", **weight** |\n| spread | g | Y - hX | none |\n| yield | y | from the price |\n| price | P | quoted | - |\n')
+    assert quantity_names(path) == {"hedge ratio": ("amount", "right share", "weight"), "spread": (), "yield": (), "price": ()}
+    for text, says in ((head, "are not listed"), (head + "| spread | g | | gap |\n", "does not say how it is computed")):
+        path.write_text(text)
+        with pytest.raises(AgreementError, match=says):
+            quantity_names(path)

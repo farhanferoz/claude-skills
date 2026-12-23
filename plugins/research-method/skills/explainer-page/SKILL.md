@@ -31,8 +31,8 @@ are its own ("obviously scale is generic", 22:03:31), and the owner's own part-3
   (Case 2017: "this happens, THEREFORE that happens, BUT that happens"). Its heading is that question. The owner's own
   example of such a story, for one page, is quoted in `references/rules.md` row 31. It is an example, never a template or a
   required order.
-- First glance. A reader who sees only each section's glance crop (its heading, lead, first figure and takeaway at the
-  opening view, nothing unfolded or moved) can tell the story. Words are added only where explanation is required (owner,
+- First glance. A reader who sees only each section's glance crop (all that stands from its heading down to its first figure, and
+  the takeaway, nothing unfolded or moved) can tell the story. Words are added only where explanation is required (owner,
   18:56: "we use text when explanation is required"), and detail is on demand: hover, a step control, a fold of side facts
   (Hohman et al. 2020, "details-on-demand").
 - Attractive means clear, not decorated. Nothing goes in that carries no information for the section's message (Mayer 2023,
@@ -46,9 +46,7 @@ are its own ("obviously scale is generic", 22:03:31), and the owner's own part-3
   same object, figures large enough to read at the narrowest width, equations as short aligned lines with their terms
   coloured as in the figures, a worked case with numbers a reader can check by hand, and no dense table in the opening view.
 
-Grounded in the quotes of rules.md row 31: Mayer 2023 (coherence, signalling, spatial contiguity), Hohman et al. 2020
-("details-on-demand"), Victor 2011 (the ladder of abstraction), Case 2017 (THEREFORE/BUT), Sanderson (FAQ), and Olah and
-Carter 2017 as motivation only. The first-glance judge is in the cold read (step 6) and in `references/adjudicator-prompt.md`.
+Sources, each quoted: `references/rules.md`, row 31.
 
 ## The loop
 
@@ -68,7 +66,10 @@ Copy this checklist and track it:
   files that its data exist for the toy and setting named: a joined table can hide an older run that has them.
   The style of an approved page is not its content: what it explained was agreed first, term by term.
 - [ ] 1. **Agree each section's message in writing**, the one claim the section makes, before drawing, and again for every section
-  added later. The messages go into the agreement file (`## Messages`), and so do the owner's own words on who reads the page (`## Reader`). "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask. Where a
+  added later. The messages go into the agreement file (`## Messages`), and so do the owner's own words on who reads the page (`## Reader`). "Shall I add a section?" answered "y" is not an agreed message: write the sentence and ask.
+  Beside them goes one row for each quantity of the page (`## Quantities`): its one name, which is the owner's own word or the field's
+  term, its symbol, how it is computed, and the everyday words that must not stand in for it. A reader new to the field is told what the
+  term means, never given another word for it. Where a
   section compares arms (two forms, two settings), write down too what each arm is in general and what the page sets
   it to (a parameter at 0 is a special case, said on the page), where each arm is at its best, and what the opening
   view of every slider shows (`references/rules.md`, rule 17).
@@ -94,10 +95,11 @@ Copy this checklist and track it:
 - [ ] 5. **Render and look at the whole page** after every change, at the opening view and both slider ends, every
   section, not only the one changed, and once at the narrowest width it will be shown at (a builder setting): nothing
   runs past its box or the page's edge (headless Chromium; `references/rules.md`, rule 14).
-- [ ] 5b. **First glance, by the build itself.** The builder's last line is `check_glance` (below). It takes each section's glance crop
-  (heading, lead, first figure and takeaway at the opening view, nothing unfolded or moved) and refuses while a section has no passing
-  read of that very picture. One fresh reader takes all that are left: send the prompt that `figure_read.py dispatch <page>` prints, as it is,
-  and add nothing about the reader. Fix each thing found, or put on record why it stays (`keep`). A picture that
+- [ ] 5b. **First glance, by the build itself.** The builder's last line is `check_glance` (below). It refuses a figure that stands above its section's
+  first equation, or without one, and a word the Quantities table rules out. Then it takes each section's glance crop and refuses while a
+  section has no passing read of that very picture. One fresh reader takes all that are left: send the prompt that `figure_read.py dispatch <page>` prints, as it is,
+  and add nothing about the reader. For each thing found, cut what the message does not need and name only what is left, or
+  put on record why it stays (`keep`). A picture that
   is only the set-up, with the answer in the second one, fails: put the answer first, or make the opening claim no more than it shows.
   After two reads the page goes to the owner with its open questions stated, not to a third reader. A sketch, or another page with a slider
   or a chart, needs the same before the owner sees it: `explainer_glance.py PAGE --message ... --reader ...`.
@@ -107,9 +109,10 @@ Copy this checklist and track it:
   those sections only: a fresh agent with
   `references/cold-reader-prompt.md`, the glance crops (given first, alone, where step 5b has not had them read), the rendered crops, the build's word table
   (the written check's measures, printed by `written_table`), the fix list and each section's questions: for each slider,
-  what moving it to its other end does, and for each objective the section meets, that objective asked as a question.
+  what moving it to its other end does, for each quantity it introduces, how that is computed and from what data, and for each
+  objective the section meets, that objective asked as a question.
   Their answers are written first in `<page>_questions.md` and never given to the reader. The author, not the script,
-  grades the answers. A wrong answer, a one-sentence message from the reader, or a `glance` line, that claims something
+  grades the answers. A wrong answer or `cannot tell`, a one-sentence message from the reader, or a `glance` line, that claims something
   other than the section's agreed message, is a blocker: add it to the report as an `[open]` point (rules 22 and 31). Fix every point it raises, "minor" ones too,
   at its cause (a result without its cause on the page is explained or cut, never relabelled). After a blocker the
   fixed version is read again; a small fix only is listed in the report (owner, 2 Dec 2026: "if the changes are minor or
@@ -127,20 +130,19 @@ Copy this checklist and track it:
 |---|---|---|
 | Heading | the question the section answers | |
 | Lead | what the section shows and where to look, nothing else | its longest paragraph |
-| Equation | the formula as the code builds it, the whole first (y = …) and then each part, with the code's location found at build time | maths not counted |
-| Symbols | folded (`<details>`), each entry the symbol's meaning only, every symbol and every toy quantity (input, slider, bump) defined at first use | its longest fold entry, each entry |
+| Equation | directly under the lead, above every figure: the formula as the code builds it, the whole first (y = …) and then each part, each line with its meaning in words beside it, every symbol and every toy quantity (input, slider, bump) among them, none left to a fold, and the code's location found at build time | maths not counted |
 | Mechanism panel | the smallest case of the page's toy in the order the code computes, one part added per step, each step beside the equation line it evaluates, the steps laid out together (small panels in a row, or a table per stage); a part the readers already know is named in one line, not stepped; one worked number a reader can check by hand from formulas on the page, and a check that adds back as the last step | |
 | Measured panels | only after the mechanism, each quantity drawn once on the page; each with a caption saying what is drawn, what each value is averaged over and what is held fixed, and what the slider moves, over what range, nothing else | its longest paragraph, each caption |
 | Links between panels | where a panel is built from another, the link is drawn in the opening view: one colour per quantity in its equation term, curve, slider and the word naming it, a decomposition that adds up; hover may add the worked numbers for the case pointed at (a measured mark steps down to the mechanism for that case), never the link itself | |
 | Takeaway | the one thing to keep | its longest paragraph |
 
-Notation: a symbol names one object. A function name is never a vector (write c_k with entries
+Notation: a symbol names one object, and an object has one symbol. A function name is never a vector (write c_k with entries
 (c_k)_i = √(2/n) cos(2πki/n), never cos_k), and a reviewer's renaming is checked against the mathematics before it is
 applied.
 
 Order: the page opens on its toy, drawn and in its complete equations, and later sections work on that toy, so no
-equation arrives before a concrete case; inside a section the equation comes before the worked case that demonstrates
-it (rule 25). Each section carries its message with nothing moved, hovered or unfolded: hover, folds and animation
+equation arrives before a concrete case (a section on other data needs a reason the owner agreed); inside a section the
+equation comes before the worked case that demonstrates it (rule 25). Each section carries its message with nothing moved, hovered or unfolded: hover, folds and animation
 add detail, never the message; an animation is a step control the reader drags, every frame computed from stored or
 seeded values so dragging back shows the same frame (rule 26).
 
@@ -179,7 +181,8 @@ is not installed the pictures are taken, and the cold read's `glance` lines stan
 `assets/explainer_defined.py` holds `check_defined(title, blocks, words, figures, marks)`: the section's equations as TeX
 lines, its figure objects (Plotly figures, or their JSON), and `marks`, the printed list of what each drawn thing is. The check
 reads the figures' trace names, axis titles and layout shape names itself, so a builder cannot leave one out, and refuses an
-unnamed trace or shape. It cannot judge whether a definition is clear; the reader does. The builder calls `check_draft(out)` of
+unnamed trace or shape. It cannot judge whether a definition is clear; the reader does. `check_page`, called by `check_glance`, reads the
+written page for step 5b's order and names, in the sections the owner has not accepted. The builder calls `check_draft(out)` of
 `assets/explainer_publish.py` first, so it cannot write into the owner's folder, and writes `draft_banner(agreement.not_accepted_lines())`
 at the top of the draft. `publish(draft, served, report, agreement)` refuses a draft without exactly one banner, a section
 (`<h2 id>`) with neither the owner's acceptance nor a clearing review in their absence (an adjudication ending
@@ -194,10 +197,7 @@ The written page is checked, not only the slot objects the builder fills: the sl
 text or plot text, and a check that reads only them passed sections of 478 to 968 words (10 Dec 2026). There are no typed
 word limits, and no section-total bar either (the owner: "don't replace those with hard-coded values. They don't work as
 well. Every demo is different."). Every threshold is measured from the standard: the page the owner named as the
-standard of density, recorded in the agreement file under `## Standard` with their quoted words (10 Dec 2026, verbatim:
-"We do not have text wall. But we use text when explanation is required. The demo we did for ARFC, that autocast private
-did for ARFC, is a pretty good one. The demo that we did for classification by regression or regression by classification
-is a pretty good one. But I think we can do much better.": the check limits density, runs and slots, never the amount of
+standard of density, recorded in the agreement file under `## Standard` with their quoted words (rule 1: the check limits density, runs and slots, never the amount of
 explanation a section carries)
 (`explainer_agreement.standard_page`; the build and the publish refuse when it is absent). A page may have more
 sections, symbols and figures; what it may not be is denser than the standard.

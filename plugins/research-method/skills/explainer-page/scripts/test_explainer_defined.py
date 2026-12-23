@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
-from explainer_defined import DefinedError, check_defined, symbol_problems  # noqa: E402
+from explainer_defined import DefinedError, check_defined, check_page, symbol_problems  # noqa: E402
 
 WORDS = ["f(x)", "N, U, t₃", "s, σ"]
 A_11_48 = [
@@ -76,3 +76,43 @@ def test_an_unexplained_drawing_is_refused_whether_a_trace_a_shape_or_an_axis_ti
     check_defined("toys", [A_NOW], WORDS, [Figure(ok[0])], {**MARKS, "the 3 SD band": "rows beyond"})  # a Plotly Figure is read through its JSON
     with pytest.raises(DefinedError, match=says):
         check_defined("toys", [A_NOW], WORDS, figures, marks)
+
+
+EQUATION = '<math display="block"><mi>g</mi></math>'
+FIGURE = '<svg><rect width="9" height="9"/><text>{}</text></svg>'
+QUANTITIES = "## Quantities\n\n| Quantity | Symbol | How it is computed | Never called |\n|---|---|---|---|\n| hedge ratio | h | least squares of Y on X | amount, ratio, quantity, trader's share |\n| spread | g | Y - hX | |\n"
+
+
+@pytest.mark.parametrize(
+    ("body", "says"),
+    [
+        (EQUATION + FIGURE.format("the hedge ratios"), None),  # the proper name holds a ruled-out word
+        ("<p>No figure, nothing to show.</p>", None),
+        (EQUATION + FIGURE.format("") + "<details><p>the amount</p></details>", None),  # what is folded is not met
+        (FIGURE.format("") + EQUATION, "s: its first figure stands above its first equation"),
+        (FIGURE.format("") + f"<details>{EQUATION}</details>", "s: it draws a figure and shows no equation"),
+        (EQUATION + FIGURE.format("Amounts held"), "s: it says 'amount' for the hedge ratio"),
+        (EQUATION + "<p>Two quantities</p>", "s: it says 'quantity' for the hedge ratio"),
+        (EQUATION + "<p>The trader’s share</p>", "s: it says 'trader's share' for the hedge ratio"),
+        (EQUATION + "<label>The amount held</label>", "s: it says 'amount' for the hedge ratio"),
+        (f"<p>An icon {FIGURE.format('')} in a line</p>{EQUATION}", None),
+        (f"<table><tr><td>{FIGURE.format('')}</td></tr></table>{EQUATION}", "s: its first figure stands above its first equation"),
+        (EQUATION + "<p>The ratio of Y to X</p>", "s: it says 'ratio' for the hedge ratio"),
+        ('<math display="block"><mi>h</mi><mtext>the amount of X</mtext></math>', "s: it says 'amount' for the hedge ratio"),
+        ("<h3>Which\n amount?</h3>", "s: it says 'amount' for the hedge ratio"),
+        (EQUATION + "<p>the hedge\n  ratio</p>", None),  # a line break of the source is a space on the page
+        (f"<table><tr><td>{EQUATION}</td><td>its meaning</td></tr></table>" + FIGURE.format(""), None),
+        (f"<h2 id='s'>Which <b>amount</b>?</h2>{EQUATION}", "s: it says 'amount' for the hedge ratio"),
+        ("<h2 id='t'>Which amount?</h2>", None),  # section t is not one to check
+    ],
+)
+def test_a_reader_meets_the_equation_first_and_each_quantity_by_its_one_name(tmp_path: Path, body: str, says: str | None) -> None:
+    """The page of 23 Dec 2026 its owner could not follow: equations below the figures, "amounts" for its hedge ratios."""
+    agreement = tmp_path / "agreement.md"
+    agreement.write_text(QUANTITIES)
+    page = body if body.startswith("<h2") else f"<h2 id='s'>How?</h2>{body}"
+    if says is None:
+        check_page(page, {"s"}, agreement)
+    else:
+        with pytest.raises(DefinedError, match=says):
+            check_page(page, {"s"}, agreement)

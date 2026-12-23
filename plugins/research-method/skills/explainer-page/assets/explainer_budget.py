@@ -192,7 +192,7 @@ class Block:
 
 @dataclass(frozen=True)
 class WrittenSection:
-    """What a reader sees of one <h2> section with nothing moved, hovered or unfolded. The last four fields are for messages."""
+    """What a reader sees of one <h2> section with nothing moved, hovered or unfolded. The `_starts` fields are for messages."""
 
     title: str
     blocks: list[Block]
@@ -210,6 +210,9 @@ class WrittenSection:
     because: list[str] = field(default_factory=list)  # where a sentence opens with "Because" in shown text
     fold_blocks: list[int] = field(default_factory=list)  # words per prose block inside a fold, maths excluded
     fold_starts: list[str] = field(default_factory=list)
+    id: str = ""  # the <h2>'s own
+    figure_first: bool = False  # a figure is shown before any display equation
+    texts: list[str] = field(default_factory=list)  # every shown text but the title: prose, cells, figure text, the words of an equation
 
 
 class _Mode(StrEnum):
@@ -264,16 +267,30 @@ class _Tally:
     because: list[str] = field(default_factory=list)
     fold_blocks: list[int] = field(default_factory=list)
     fold_starts: list[str] = field(default_factory=list)
+    id: str = ""
+    figure_first: bool = False
+    texts: list[str] = field(default_factory=list)
 
     def empty(self) -> bool:
         return not (self.blocks or self.cells or self.figures or self.tables or self.equations or self.figure_text or self.folded)
 
     def freeze(self) -> WrittenSection:
         return WrittenSection(self.title, self.blocks, self.cells, self.runs, self.figures, self.tables, self.equations, self.figure_text, self.folded,
-                              self.cell_starts, self.figure_text_starts, self.run_starts, self.semicolons, self.because, self.fold_blocks, self.fold_starts)
+                              self.cell_starts, self.figure_text_starts, self.run_starts, self.semicolons, self.because, self.fold_blocks, self.fold_starts,
+                              self.id, self.figure_first, self.texts)
 
-    def mark_style(self, text: str, where: str) -> None:
-        """Note where shown text breaks the writing style: a semicolon, or a sentence that opens with "Because"."""
+    def draw(self) -> None:
+        """Count a shown figure, and note whether it stands above every display equation."""
+        self.figures += 1
+        self.meet()
+
+    def meet(self) -> None:
+        """Note whether a drawing stands above every display equation."""
+        self.figure_first = self.figure_first or not self.equations
+
+    def show(self, text: str, where: str) -> None:
+        """Keep a shown text, and note where it breaks the writing style: a semicolon, or a sentence that opens with "Because"."""
+        self.texts.append(text)
         if ";" in text:
             self.semicolons.append(where)
         if _BECAUSE.search(text):
@@ -358,6 +375,7 @@ class _PageReader(HTMLParser):
         self._svg_texts: list[str] = []
         self._plot_id = ""
         self._title: list[str] = []
+        self._id = ""
         self._math_depth = 0
         self._math_block = False
         self._math_text = False
@@ -375,7 +393,7 @@ class _PageReader(HTMLParser):
         if not sec.run:
             sec.run_start = start
         sec.run += n
-        sec.mark_style(text, f"prose block '{start}'")
+        sec.show(text, f"prose block '{start}'")
 
     def _flush_fold(self) -> None:
         """End the prose block being read inside a fold: its words join the section's folded words and are held to the standard's longest fold entry."""
@@ -404,7 +422,7 @@ class _PageReader(HTMLParser):
         if words:
             self._sec.figure_text.append(words)
             self._sec.figure_text_starts.append(_start(text))
-            self._sec.mark_style(text, f"figure text '{_start(text)}'")
+            self._sec.show(text, f"figure text '{_start(text)}'")
 
     def _slot_here(self) -> str | None:
         for open_ in reversed(self._stack):
@@ -454,7 +472,7 @@ class _PageReader(HTMLParser):
     def _enter(self, mode: _Mode, attrs: dict[str, str | None]) -> None:
         if mode is _Mode.TITLE:
             self._close_section()
-            self._title = []
+            self._title, self._id = [], attrs.get("id") or ""
         elif mode is _Mode.PLOTLY:
             self._plot_id = attrs.get("id") or ""
         elif mode is _Mode.SVG:
@@ -473,18 +491,22 @@ class _PageReader(HTMLParser):
                 self._svg_text, entry.role = [], _Role.SVG_TEXT
         elif self._mode is _Mode.TABLE and entry.tag in _CELLS and self._cell is None:
             self._cell, entry.role = [], _Role.CELL
+        elif self._mode is _Mode.TABLE and entry.tag in {"svg", "canvas"}:
+            self._sec.meet()  # the table is what is counted
 
     def _void(self, tag: str, attrs: dict[str, str | None]) -> None:
         if self._math_depth:
             return
         if self._mode is None:
             if tag == "img" and attrs.get("src"):
-                self._sec.figures += 1
+                self._sec.draw()
                 self._break()
             elif tag == "input" and (attrs.get("type") or "").lower() == "range":
                 self._break()  # a step control: what is on the page changes when it moves
             elif tag == "br":
                 self._chunks.append(" ")
+        elif tag == "img" and attrs.get("src") and self._mode is _Mode.TABLE:
+            self._sec.meet()
         elif tag == "br":
             for sink in (self._cell, self._svg_text):
                 if sink is not None:
@@ -505,7 +527,7 @@ class _PageReader(HTMLParser):
             self._flush_fold()
         if entry.role is _Role.MATH:
             self._math_depth -= 1
-            if not self._math_depth and self._mode is None and self._math_block and self._math_text:
+            if not self._math_depth and self._mode in (None, _Mode.TABLE) and self._math_block and self._math_text:
                 self._sec.equations += 1
                 self._break()
         elif entry.role is _Role.BLOCK:
@@ -527,22 +549,25 @@ class _PageReader(HTMLParser):
             self._cell_seen = True
             self._sec.cells.append(n)
             self._sec.cell_starts.append(_start(text))
-            self._sec.mark_style(text, f"table cell '{_start(text)}'")
+            self._sec.show(text, f"table cell '{_start(text)}'")
 
     def _exit(self, mode: _Mode | None) -> None:
         sec = self._sec
         if mode is _Mode.TITLE:
-            self._sec = _Tally(title=" ".join("".join(self._title).split()))
+            self._sec = _Tally(title=" ".join("".join(self._title).split()), id=self._id)
         elif mode is _Mode.PLOTLY:
-            sec.figures += 1
+            sec.draw()
             for text in self._plots[self._plot_id]:
                 self._add_figure_text(text, prose_words(text))
             self._break()
         elif mode is _Mode.CANVAS:
-            sec.figures += 1
+            sec.draw()
             self._break()
         elif mode is _Mode.SVG and self._svg_drawn:
-            sec.figures += 1
+            if any(o.tag == "p" or o.tag in _HEADINGS for o in self._stack):
+                sec.figures += 1  # an icon in a line of text comes before no equation
+            else:
+                sec.draw()
             for text in self._svg_texts:
                 self._add_figure_text(text, _words(text))
             self._break()
@@ -553,12 +578,16 @@ class _PageReader(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._math_depth:
             self._math_text = self._math_text or bool(data.strip())
+            if self._stack[-1].tag == "mtext" and self._mode in (None, _Mode.TABLE):
+                self._sec.texts.append(data)
         elif self._mode is None:
             if not self._chunks:
                 self._slot = self._slot_here()
             self._chunks.append(data)
         elif self._mode is _Mode.FOLD:
             self._fold_chunks.append(data)
+        elif self._mode is _Mode.IGNORED:
+            self._sec.texts.append(data)  # a control's label is no prose, and it is read
         elif self._mode is _Mode.TITLE:
             self._title.append(data)
         elif self._mode is _Mode.TABLE and self._cell is not None:

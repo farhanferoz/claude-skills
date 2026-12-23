@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets"))
 import explainer_glance as glance  # noqa: E402
 import explainer_publish  # noqa: E402
 from explainer_agreement import AgreementError  # noqa: E402
+from explainer_defined import DefinedError  # noqa: E402
 
 TOOL = glance.reading_tool()
 needs_tool = pytest.mark.skipif(TOOL is None, reason="figure_read.py is not installed")
@@ -24,15 +25,16 @@ needs_browser = pytest.mark.skipif(not any(Path.home().glob(glance.github_page.P
 READER = "someone who knows algebra and has never seen a neural network"
 AGREEMENT = (
     '## Reader\n\n| What | Owner\'s words | Time (UTC) |\n|---|---|---|\n| reader | "{reader}" | 2026-12-22 00:01 |\n\n'
-    "## Messages\n\n| Section | Message |\n|---|---|\n| a | A is small |\n| b | B is large |\n"
+    "## Messages\n\n| Section | Message |\n|---|---|\n| a | A is small |\n| b | B is large |\n\n"
+    "## Quantities\n\n| Quantity | Symbol | How it is computed | Never called |\n|---|---|---|---|\n| error | e | y - f | wobble |\n"
 )
 
 
-def section(name: str, lead: str = "lead", step: str = "step") -> str:
-    """One folded section: its lead, a picture, a step nobody sees at first glance, and its takeaway."""
+def section(name: str, lead: str = "lead", step: str = "step", equation: str = "e", colour: str = "teal", takeaway: str = "kept") -> str:
+    """One folded section: its lead, its equation, a picture, a step nobody sees at first glance, and its takeaway."""
     return (
         f'<section class="fold"><h2 id="{name}">1. What is {name}?</h2><div class="inside"><p data-slot="lead">{lead}</p>'
-        f'<div class="figure"><svg width="90" height="60"><rect width="90" height="60" fill="teal"/></svg></div><p data-slot="step">{step}</p><p data-slot="takeaway">kept</p></div></section>'
+        f'<div><math display="block"><mi>{equation}</mi></math></div><table><tr><td>4</td></tr></table><div class="figure"><svg width="90" height="60"><rect width="90" height="60" fill="{colour}"/></svg></div><p data-slot="step">{step}</p><p data-slot="takeaway">{takeaway}</p></div></section>'
     )
 
 
@@ -86,6 +88,35 @@ def test_the_build_is_refused_until_each_section_passes_and_again_when_one_chang
 
 
 @needs_tool
+def test_a_build_beside_the_same_page_elsewhere_takes_its_own_pictures(desk: Path) -> None:
+    """A page tried out in another folder first left the draft's old pictures in place, and a reader judged those (23 Dec 2026)."""
+    page, other = desk / "index.html", desk / "other" / "index.html"
+    with pytest.raises(glance.GlanceError):
+        build(desk)
+    other.parent.mkdir()
+    other.write_text(section("a", lead="new") + section("b"))
+    with pytest.raises(glance.GlanceError):
+        glance.check_glance(other, ["a", "b"], {"a": "a", "b": "b"}, desk / "agreement.md")
+    page.write_text(other.read_text())
+    with pytest.raises(glance.GlanceError):
+        build(desk)
+    assert "new" in (desk / "index_glance" / "a.png").read_text()
+
+
+@needs_tool
+def test_the_build_holds_the_page_to_its_equations_and_names_before_any_picture_is_taken(desk: Path) -> None:
+    page = desk / "index.html"
+    page.write_text(section("a", lead="the wobble") + section("b"))
+    with pytest.raises(DefinedError, match="a: it says 'wobble' for the error"):
+        build(desk)
+    assert not (desk / "index_glance").exists()
+    accepted = '## Accepted by the owner\n\n| What | W | T |\n|---|---|---|\n| a | "good" | t |\n| b | "good" | t |\n'
+    (desk / "agreement.md").write_text(AGREEMENT.format(reader=READER).split("## Quantities")[0] + accepted)
+    with pytest.raises(glance.GlanceError, match="2 of the 2"):  # a page the owner has accepted is not held to it, also by a builder that has every section read
+        build(desk)
+
+
+@needs_tool
 def test_the_reader_is_the_owners_to_describe_and_another_readers_pass_is_none(desk: Path) -> None:
     agreement = desk / "agreement.md"
     with pytest.raises(glance.GlanceError):
@@ -116,7 +147,7 @@ def test_publishing_needs_the_passes_and_the_served_page_keeps_them(desk: Path) 
     page = draft / "index.html"
     page.write_text(explainer_publish.draft_banner() + "".join(section(n) for n in "ab"))
     (desk / "adj.md").write_text("Sections a and b\nRecommendation: ship\n")
-    (desk / "standard.html").write_text('<h2 id="s">S</h2><p>a long enough paragraph of the standard page</p>')
+    (desk / "standard.html").write_text('<h2 id="s">S</h2><p>a long enough paragraph of the standard page</p><table><tr><td>4</td></tr></table>')
     absent = "".join(f'| {n} | adj.md | "review it" | 2026-12-10 18:55 | 2026-12-11 07:00 |\n' for n in "ab")
     agreement.write_text(
         AGREEMENT.format(reader=READER) + "\n## Reviewed in the owner's absence\n\n| What | A | W | S | U |\n|---|---|---|---|---|\n" + absent
@@ -158,15 +189,18 @@ def test_a_page_with_sections_is_read_by_section(desk: Path) -> None:
 def test_a_picture_holds_what_a_reader_meets_first_and_nothing_else(tmp_path: Path) -> None:
     page = tmp_path / "p.html"
 
-    def pictures(html: str) -> dict[str, bytes]:
+    def pictures(html: str, ids: tuple[str, ...] = ("a", "b", "")) -> dict[str, bytes]:
         page.write_text(html)
-        files = {i: tmp_path / f"{i or 'screen'}.png" for i in ("a", "b", "")}
+        files = {i: tmp_path / f"{i or 'screen'}.png" for i in ids}
         glance.take(page, files)
         return {i: f.read_bytes() for i, f in files.items()}
 
     first = pictures(section("a") + section("b"))
-    second = pictures(section("a", step="another step, far below").replace(">1. ", ">12. ") + section("b", lead="another lead"))
+    second = pictures(section("a", step="another step, far below").replace(">1. ", ">12. ") + section("b", equation="another equation"))
     assert first["a"] == second["a"]
     assert first["b"] != second["b"]
     assert first[""] != second[""]
     assert len({first["a"], first["b"], first[""]}) == 3  # noqa: PLR2004 - the three pictures
+    other = pictures(section("a", colour="navy") + section("b", takeaway="another"), ("a", "b"))
+    assert first["a"] != other["a"]
+    assert first["b"] != other["b"]

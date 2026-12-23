@@ -9,11 +9,11 @@ answers. It has not seen the conversation.
 
 ---
 
-You are reading an interactive explainer page cold, as its owner will: a researcher who knows the field but not this
-model's code. `<id>` below is the `id` of each section's `<h2>`.
+You are reading an interactive explainer page cold, as the person it is for, in its owner's words: "<the `## Reader` row of the
+agreement file>". Count on nothing else being known. `<id>` below is the `id` of each section's `<h2>`.
 
-First, before you open the page: you have only each section's glance crop (its heading, lead, first figure and takeaway at
-the opening view, nothing unfolded or moved). For each section write one line, `glance <id>: "<the section's step of the
+First, before you open the page: you have only each section's glance crop (from its heading down to its first figure, and its
+takeaway, nothing unfolded or moved). For each section write one line, `glance <id>: "<the section's step of the
 story, in one line>"`. Do not read ahead.
 
 Then open the page, the screenshots and the word table. For EACH section, answer in one line each:
@@ -25,8 +25,9 @@ Then open the page, the screenshots and the word table. For EACH section, answer
 3. Where a panel is built from another (a covariance from patterns, a variance from strengths), is the link drawn?
    If you had to work it out, name the two panels: blocker.
 4. Point at every symbol, curve, kind of mark, axis and number in turn and say what it is, using only the words beside
-   it (not the folded list). Name each one you had to guess. Does the caption say what the slider moves?
-5. Is any notation mathematically wrong (a function name used as a vector, a symbol for two things)? Quote it.
+   it, nothing folded. Name each one you had to guess. Does the caption say what the slider moves?
+5. Is any notation mathematically wrong (a function name used as a vector, a symbol for two things)? Is one quantity called by
+   two names or symbols, or by an everyday word where the field has a term? Quote it.
 6. Does each legend describe every mark in its own panel, and does each colour mean one quantity across the section's
    equation, figures, sliders and text? Name the panel or the colour that does not.
 7. Is any text something you skimmed past, or a block you would not read at first glance? Quote its first sentence: blocker.
