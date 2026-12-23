@@ -105,6 +105,7 @@ before the visuals plan (step 1 below), which draws what the ledger asks for.
 from the discussion itself, with `For: <note>` in its first lines and the table `| # | Agreed | The owner's words | On the page |`.
 "On the page" names a picture of the note or a section it has; only the owner's words drop a line. With `agreed_list.py`
 installed, a note with an open line is not posted, and it is shown only when the first line of the message names what is open; a new issue needs a list (`agreed_list.py`'s own help has the forms).
+Once every line is met, someone other than the writer holds the note against the owner's whole messages: `agreed_list.py dispatch <note>` prints that reader's prompt. What they miss is open like a line of the list.
 
 ## Procedure
 

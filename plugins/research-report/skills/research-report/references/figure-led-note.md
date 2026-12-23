@@ -69,7 +69,10 @@ Which part could go without loss?
    its point."* Add the three questions on length. A section explained otherwise than its
    heading says is a fault of the note, not of the reader.
 5. **The adjudicator.** Another fresh reader, on the strongest model, holds the note
-   against the brief: for each box, the line that answers it, or that none does. Each
+   against the asker's own whole messages, not against the author's list of them: a list
+   its author made and ticked passed a note that had left out the opening story it was
+   asked to tell. Where `agreed_list.py` is installed, its `dispatch NOTE` prints this
+   reader's prompt, and the note is not handed over without the verdict. Each
    number is recomputed from its raw record, never from a rounded one, and each factor
    must follow from the numbers printed beside it. Verdict: READY or FIX FIRST.
 6. **The asker reads last.** Their remarks go into the brief as boxes, and only what
