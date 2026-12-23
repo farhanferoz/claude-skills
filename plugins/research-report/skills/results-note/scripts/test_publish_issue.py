@@ -84,7 +84,8 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(pi, "_gh", lambda *args: "")
     monkeypatch.setattr(github_page, "draw", lambda rendered, title, pictures, out, browser: (out / "page.html", out / "page.pdf"))
     out = tmp_path / "out"
-    code = pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json")])
+    monkeypatch.chdir(tmp_path)  # a relative folder must reach the browser and the reader's brief as a full path
+    code = pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", "out", "--upload-cache", str(tmp_path / "c.json")])
     body = (out / "body.md").read_text()
     assert code == 0
     assert "Wrapped line." in body

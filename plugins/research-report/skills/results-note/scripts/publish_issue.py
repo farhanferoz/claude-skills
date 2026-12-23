@@ -520,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
     note = args.note.resolve()
     patterns = internal_patterns(args.internal_pattern)
     cache = json.loads(args.upload_cache.read_text()) if args.upload_cache.exists() else {}
-    out_dir = args.out or Path(tempfile.mkdtemp(prefix="results-note-"))
+    out_dir = (args.out or Path(tempfile.mkdtemp(prefix="results-note-"))).resolve()  # the browser opens the page by its full address
     out_dir.mkdir(parents=True, exist_ok=True)
     text = note.read_text()
     local = {PLACEHOLDER_URL.format(name=path.name): path for path in _local_images(shareable_text(text), note.parent)}
