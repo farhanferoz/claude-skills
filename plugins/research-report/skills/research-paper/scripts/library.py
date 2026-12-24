@@ -1,4 +1,4 @@
-"""Keep a private library of authors' past papers, and each paper's prose by section.
+"""Keep a private library of authors' own writing: past papers by section, and samples of any other text of theirs.
 
 Layout: <library>/authors/<slug>/author.toml, and beside it papers/index.toml (a [[paper]] row a paper) and
 papers/<id>/source.fetched and prose.md. The settings file names the library and the usual author.
@@ -6,6 +6,7 @@ papers/<id>/source.fetched and prose.md. The settings file names the library and
 Commands (each takes --settings for another settings file):
   library.py init --library PATH --author "Ann Example" [--as-printed NAME ...] [--consent HOW] [--not-usual]
   library.py add --from FILE_OR_FOLDER --id ID --title T --year Y [--author SLUG]
+      a paper's LaTeX, or a sample of writing: .md, .docx, .odt, .html, .rst, .org, or .txt for pasted paragraphs
   library.py add --arxiv ID [ID ...] [--pause SECONDS] [--author SLUG]
   library.py list [--author SLUG]
 
@@ -49,6 +50,9 @@ PANDOC_TIMEOUT_SECONDS = 30  # for one section of one paper
 
 ATOM = "{http://www.w3.org/2005/Atom}"  # the XML namespace of the API's reply
 TEX_SUFFIXES = (".tex", ".ltx")
+PASTED = ".txt"  # plain paragraphs, an empty line between two of them
+SAMPLE_FORMATS = {".md": "markdown", ".docx": "docx", ".odt": "odt", ".html": "html", ".rst": "rst", ".org": "org"}  # suffix: pandoc's name
+SAMPLE_HEADING = "Sample"  # in place of the sections of a paper: a sample serves every kind of paragraph
 GZIP_MAGIC = b"\x1f\x8b"  # first bytes of any gzip file, whatever its name
 PDF_MAGIC = b"%PDF"  # first bytes of a PDF: what arXiv sends for a paper that has no LaTeX source
 INDEX_HEADER = "# One [[paper]] row a paper, written by library.py.\n"
@@ -260,6 +264,25 @@ def prose(raw: bytes) -> str:
     return "\n".join(lines) + "\n"
 
 
+def sample_prose(path: Path) -> str:
+    """Write a sample of the author's writing as plain paragraphs under one heading."""
+    if path.suffix.lower() == PASTED:
+        text = path.read_text(encoding="utf-8")
+    else:
+        _require_pandoc()
+        command = ["pandoc", "-f", SAMPLE_FORMATS[path.suffix.lower()], "-t", "plain", "--wrap=none", str(path)]
+        done = subprocess.run(command, capture_output=True, text=True, timeout=PANDOC_TIMEOUT_SECONDS, check=False)  # refused below
+        if done.returncode != 0:
+            msg = f"pandoc cannot read {path} ({done.stderr.strip()}); save it again, or paste its paragraphs into a .txt file"
+            raise LibraryError(msg)
+        text = done.stdout
+    paragraphs = [" ".join(p.split()) for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if not paragraphs:
+        msg = f"{path} holds no text; give a file with at least one paragraph of the author's own writing"
+        raise LibraryError(msg)
+    return "\n\n".join([f"## {SAMPLE_HEADING}", *paragraphs]) + "\n"
+
+
 def _pack(path: Path) -> bytes:
     """Read the author's own file or folder into a form that `sources` reads."""
     if path.is_dir():
@@ -276,7 +299,11 @@ def _pack(path: Path) -> bytes:
         return gzip.compress(raw)
     if raw.startswith(GZIP_MAGIC):
         return raw
-    msg = f"{path} is not a .tex file, a .tar.gz or .gz archive, or a folder of .tex files"
+    samples = ", ".join([*SAMPLE_FORMATS, PASTED])
+    msg = (
+        f"{path} is not a paper (a .tex file, a .tar.gz or .gz archive, a folder of .tex files) or a sample ({samples}); "
+        f"for a PDF, copy its paragraphs into a {PASTED} file"
+    )
     raise LibraryError(msg)
 
 
@@ -304,8 +331,7 @@ def _folder_name(paper_id: str) -> str:
     return name
 
 
-def _store(settings: Settings, author: str | None, paper: Paper, raw: bytes) -> None:
-    text = prose(raw)  # first, so that an unreadable source leaves nothing behind
+def _store(settings: Settings, author: str | None, paper: Paper, raw: bytes, text: str) -> None:
     papers = _author_dir(settings, author) / "papers"
     folder = papers / _folder_name(paper.id)
     folder.mkdir(parents=True, exist_ok=True)
@@ -333,7 +359,13 @@ def add_local(settings: Settings, path: Path, paper: Paper, author: str | None =
     _require_consent(settings, author)
     if any(row["id"] == paper.id for row in _index(settings, author)):
         return False
-    _store(settings, author, paper, _pack(path.expanduser()))
+    path = path.expanduser()
+    if path.is_file() and path.suffix.lower() in (*SAMPLE_FORMATS, PASTED):
+        raw, text = path.read_bytes(), sample_prose(path)
+    else:
+        raw = _pack(path)
+        text = prose(raw)  # before anything is written, so that an unreadable source leaves nothing behind
+    _store(settings, author, paper, raw, text)
     return True
 
 
@@ -446,7 +478,7 @@ def add_arxiv(
             if raw.startswith(PDF_MAGIC):
                 no_source.append(paper.id)
             else:
-                _store(settings, author, Paper(**{**vars(paper), "place": place, "licence": licence}), raw)
+                _store(settings, author, Paper(**{**vars(paper), "place": place, "licence": licence}), raw, prose(raw))
                 report(f"{paper.id}: taken in")
             undone.remove(paper.id)
     except (OSError, http.client.HTTPException, ET.ParseError) as error:
@@ -487,7 +519,7 @@ def _parser() -> argparse.ArgumentParser:
 
     add = commands.add_parser("add", parents=[common], help="take papers in, each once")
     origin = add.add_mutually_exclusive_group(required=True)
-    origin.add_argument("--from", dest="path", type=Path, help=".tex, folder, .tar.gz or .gz")
+    origin.add_argument("--from", dest="path", type=Path, help="a paper's LaTeX, or a sample of writing (.md, .docx, .txt, ...)")
     origin.add_argument("--arxiv", nargs="+", metavar="ID")
     add.add_argument("--id")
     add.add_argument("--title")

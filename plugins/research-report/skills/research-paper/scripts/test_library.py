@@ -114,3 +114,18 @@ def test_arxiv_stops_at_the_first_refusal(tmp_path: Path) -> None:
     assert not any(ids[2] in url for url in asked[1:])
     (row,) = tomllib.loads(index_of(settings).read_text())["paper"]
     assert (row["id"], row["place"], row["licence"]) == (ids[0], 2, "http://example.org/by")
+
+
+def test_a_snippet_is_taken_in_and_a_file_nobody_can_read_leaves_nothing(tmp_path: Path) -> None:
+    settings = make_author(tmp_path)
+    pasted, report, scan = tmp_path / "mail.txt", tmp_path / "report.md", tmp_path / "scan.pdf"
+    pasted.write_text("We looked at\nthe lamp.\n\nIt was on.\n")
+    report.write_text("# Lamps\n\nWe *switched* it off.\n")
+    scan.write_bytes(b"%PDF-1.7")
+    library.add_local(settings, pasted, paper("mail"))
+    library.add_local(settings, report, paper("report"))
+    with pytest.raises(library.LibraryError, match="copy its paragraphs into a .txt"):
+        library.add_local(settings, scan, paper("scan"))
+    texts = [path.read_text() for path in library.prose_files(settings)]
+    assert texts[0] == "## Sample\n\nWe looked at the lamp.\n\nIt was on.\n"
+    assert "We switched it off." in texts[1] and len(texts) == 2

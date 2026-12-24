@@ -14,7 +14,9 @@ wrong before the rest is rewritten.
 ## The pass
 
 1. **Passages.** From the library's `prose.md` files take every paragraph of the kind at hand (introduction, method,
-   results, limits), leaving out paragraphs that are mostly formulas. The author confirms once that a passage is their own
+   results, limits), leaving out paragraphs that are mostly formulas. A sample (heading "Sample") has no sections: its
+   paragraphs serve every kind, after those of the papers. With a few snippets alone, tell the author that the rewrite
+   will resemble them less. The author confirms once that a passage is their own
    writing: a paper they led may hold a co-author's section. The confirmed ones stand in `voice/passages.md`.
 2. **Rewrite**, one kind of paragraph at a time, with all passages of that kind in the brief:
 

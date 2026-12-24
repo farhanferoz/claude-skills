@@ -2,9 +2,17 @@
 name = "Example 2027"
 read = 2026-12-24                  # the day the addresses below were read
 sources = ["https://example.org/2027/call-for-papers"]
+abstract_due = "unknown"           # with its time zone
+paper_due = "unknown"
 pages = "unknown"                  # pages before the references
 blind = "unknown"                  # true or false
 style = "unknown"                  # the address of the style files
+accounts = "unknown"               # who needs which account, and how long it takes to open
+double_submission = "unknown"      # what else may be under review, and from which date other work counts as concurrent
+preprint = "unknown"               # whether and when one may be public
+code_and_data = "unknown"          # what has to be released or handed in, and how it is made anonymous
+reply_to_reviewers = "unknown"     # its length, and whether new results and links are allowed
+final_version = "unknown"          # pages, licence, who presents
 statements = []                    # what has to stand in the paper, or in the form: impact, use of AI, limits, data
 use_of_ai = "unknown"              # what has to be declared, with its address
 contribution_types = []

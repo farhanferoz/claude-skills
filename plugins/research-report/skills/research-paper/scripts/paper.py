@@ -31,7 +31,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import cached_property
 from pathlib import Path
 
@@ -523,8 +523,39 @@ def grid(paper: Paper) -> list[str]:
     return lines
 
 
+def venue_line(paper: Paper) -> str:
+    """Where the paper goes and whether its template is here, or that nobody has said."""
+    if not paper.venue:
+        return "VENUE: not chosen. Ask the author first: the template, the page limit and the deadlines follow from it"
+    rules = [f"{name.replace('_', ' ')} {paper.venue.get(name, UNKNOWN)}" for name in ("pages", "blind", "abstract_due", "paper_due")]
+    template = paper.config.get("template", "")
+    here = f"template in {template}" if template and paper.path(template).is_dir() else f"NO TEMPLATE HERE: fetch {paper.venue.get('style', UNKNOWN)}, and set `template` to its folder"
+    return f"VENUE: {paper.venue['name']}; {'; '.join(rules)}; {here}"
+
+
+def writing_line(paper: Paper) -> str:
+    """Whose writing the paper follows, or that it has the skill's default."""
+    voice = paper.config.get("voice", "")
+    if voice and paper.library and (count := len(library.prose_files(paper.library, voice))):
+        return f"WRITING STYLE: {voice}, {count} papers and samples in the library"
+    return "WRITING STYLE: the skill's default (references/plain_style.md). Ask the author for papers or snippets of their own, if nobody has"
+
+
+def calendar(paper: Paper, today: date) -> list[str]:
+    """What is still to be done, by day; a day that has passed says so."""
+    left = sorted((d for d in paper.config.get("date", []) if not d.get("done")), key=lambda d: d["by"])
+    return [f"  {d['by']}{' PASSED' if d['by'] < today else ''}: {d['what']}" for d in left] or ["  no dates: work back from the deadline"]
+
+
+def opening(paper: Paper) -> list[str]:
+    """The opening questions that have no answer in paper.toml."""
+    asked = {"reader": "who is the reader", "limits": "what may not be said, and who has to approve the paper", "runs": "what can still be run", "edited_in": "in what is it edited, and by whom"}
+    return [f"OPEN: {question}? (`{name}` in paper.toml)" for name, question in asked.items() if not paper.config.get(name)]
+
+
 def status(paper: Paper) -> str:
-    lines = [paper.config.get("title", "(no title)"), "", "PAGES"]
+    today = datetime.now().astimezone().date()
+    lines = [paper.config.get("title", "(no title)"), "", venue_line(paper), writing_line(paper), *opening(paper), "", "DATES", *calendar(paper, today), "", "PAGES"]
     for page in paper.pages:
         kept = paper.state["pages"].get(page.name, {})
         words = f" ({kept['when']}: “{kept['words']}”)" if kept else ""

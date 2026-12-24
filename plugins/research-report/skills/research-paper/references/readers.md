@@ -54,7 +54,7 @@ Then `paper.py cleared CLAIM ... --report FILE` for those that stand.
 
 Input: the built PDF.
 
-> You work in this field and know nothing of this project. Read the paper once, from the start, as you would before a
+> You are [`reader` of paper.toml: who they are and what they know] and know nothing of this project. Read the paper once, from the start, as you would before a
 > reading group. Then answer: What does it claim, in your words? What is new in it? Where did you have to read twice,
 > and why? Where would you have stopped? Which term or symbol was used before it was explained? Which paragraph could
 > go? Quote the place each time.

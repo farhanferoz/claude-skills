@@ -3,10 +3,16 @@
 
 title = "Working title"
 decides = "Ann Example"            # whose yes counts
-voice = "ann-example"              # whose voice the paper has: a folder of the library
+voice = "ann-example"              # whose voice the paper has: a folder of the library; leave it out for the default plain style
 authors = ["Ann Example", "Ben Example"]
-venue = "example-2027.toml"        # in the library's venues/ folder, or a path
+venue = "example-2027.toml"        # in the library's venues/ folder, or a path; asked for before anything else
+template = "latex/style"           # the folder with the venue's style files, fetched from `style` of the venue's file
 kind = "method"                    # the venue's contribution type
+reader = "a researcher in machine learning who has not worked on forecasting"   # who it is written for, and what they know
+limits = "the partner's name; the institute approves the text"   # what may not be said, and who approves: [[refuse]], [[silent]] and [[date]] carry it out
+like = []                          # one or two papers whose layout the author likes
+runs = "none"                      # what can still be run: time, computing, people
+edited_in = "LaTeX in this folder" # where the one true text lives, and who else writes in it
 rulings = "../DECISIONS.md"        # the project's own file of rulings; without one, a record.md here
 text = "outline.md"                # what `check` reads: the outline, later the draft's main .tex file
 pdf = "outline.pdf"                # the built text, for the page limit and the names
@@ -16,6 +22,11 @@ rows = "rows.toml"                 # the systems and models the paper is about: 
 comments = "comments.toml"         # [[comment]] who, says, answer
 
 kinds = ["marginal", "spatial", "temporal", "cost"]   # the kinds of evidence of this paper
+
+[[date]]                           # the calendar, worked back from the deadline
+by = 2027-01-08
+what = "the co-authors' read ends"
+done = false
 
 [[page]]                           # one a page, in the order of the stages (SKILL.md)
 name = "inventory"

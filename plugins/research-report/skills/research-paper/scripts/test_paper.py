@@ -290,3 +290,31 @@ def test_refs_refuses_an_entry_made_of_two_works_and_shows_what_it_could_not_che
 def test_skeleton_gives_first_sentences_only() -> None:
     text = "# One\nA model of Smith et al. is used at 0.5 K. Then more.\n\nSecond paragraph\nhere. More."
     assert p.skeleton(text) == "ONE\n- A model of Smith et al. is used at 0.5 K.\n- Second paragraph here."
+
+
+def test_status_asks_for_the_venue_and_the_writing_style_until_both_are_there(folder: Path) -> None:
+    asked = p.status(load(folder))
+    assert "VENUE: not chosen" in asked and "WRITING STYLE: the skill's default" in asked
+    settings = folder / "settings.toml"
+    library.init_library(folder / "lib", "Ann Example", consent="given", settings_path=settings)
+    (folder / "mail.txt").write_text("We looked at the lamp.\n")
+    library.add_local(library.load_settings(settings), folder / "mail.txt", library.Paper("mail", "Mail", 2026, "own"))
+    (folder / "v.toml").write_text('name = "V 2027"\npages = 8\nstyle = "https://v.org/style.zip"\n')
+    change(folder / "paper.toml", 'title = "T"', 'title = "T"\nvenue = "v.toml"\nvoice = "ann-example"\ntemplate = "style"')
+    assert "V 2027; pages 8; blind unknown" in (said := p.status(load(folder))) and "NO TEMPLATE HERE: fetch https://v.org/style.zip" in said
+    assert "WRITING STYLE: ann-example, 1 papers and samples" in said
+    (folder / "style").mkdir()
+    assert "template in style" in p.status(load(folder))
+
+
+def test_status_shows_the_open_questions_and_a_day_that_has_passed(folder: Path) -> None:
+    assert "OPEN: who is the reader?" in p.status(load(folder)) and "no dates" in p.status(load(folder))
+    dates = '''title = "T"
+reader = "a physicist"
+limits = "none"
+runs = "none"
+edited_in = "Word"
+date = [{by = 2099-01-02, what = "hand in"}, {by = 2020-01-01, what = "accounts"}, {by = 2020-01-01, what = "search", done = true}]'''
+    change(folder / "paper.toml", 'title = "T"', dates)
+    said = p.status(load(folder))
+    assert "2020-01-01 PASSED: accounts\n  2099-01-02: hand in" in said and "OPEN:" not in said and "search" not in said
