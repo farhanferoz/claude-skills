@@ -44,7 +44,8 @@ import wording
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 PLACEHOLDER = re.compile(r"\\todo\b|\bTODO\b|\bTBD\b|\bFIXME\b|\bXX+\b|\?\?|lorem ipsum|\[(?:CITE|REF|citation needed)\]")
-REFERENCES_HEADING = re.compile(r"(?:^|\f)\s*(?:\d+\.?\s+)?(?:References|Bibliography)\s*$", re.IGNORECASE | re.MULTILINE)
+# alone in its column: in a paper of two columns the other column's text stands on the same line, and a draft may number its lines
+REFERENCES_HEADING = re.compile(r"(?:^|\f|[ ]{3,})[ ]*(?:\d+\.?\s+)?(?:References|REFERENCES|Bibliography|BIBLIOGRAPHY)(?=[ ]{3,}|\s*$)", re.MULTILINE)
 UNKNOWN = "unknown"  # what a venue file says of a rule nobody has read yet
 STATE_FOLDER = ".paper"
 
@@ -426,7 +427,10 @@ def body_pages(text: str) -> tuple[int, str]:
     heading = REFERENCES_HEADING.search(text)
     body = text[: heading.start()] if heading else text
     pages = body.split("\f")
-    return len(pages) - (not pages[-1].strip()), body
+    # a running head (it stands on the page before too) and the numbers of a draft's lines are no text of the last page
+    head = {line.strip() for line in pages[-2].splitlines()} if len(pages) > 1 else set()
+    last = [line for line in map(str.strip, pages[-1].splitlines()) if line and line not in head and not line.isdigit()]
+    return len(pages) - (not last), body
 
 
 def check_venue(paper: Paper, report: Report) -> None:

@@ -162,7 +162,12 @@ def test_what_belongs_to_another_paper_is_refused(folder: Path) -> None:
 
 @pytest.mark.parametrize(
     ("printed", "expected"),
-    [("body\fmore\f\fReferences\nAnn Example", "3 pages"), ("by Ann\n Example\fReferences", "is named")],
+    [
+        ("body\fmore\f\fReferences\nAnn Example", "3 pages"),
+        ("by Ann\n Example\fReferences", "is named"),
+        # two columns, numbered lines and a running head: the heading shares its line with the other column
+        ("Head\n1  body\fHead\n2  more\fHead\n3   References          Other, B. A paper.\n4\n5   Writer, A.", "2 pages"),
+    ],
 )
 def test_too_many_pages_and_a_name_under_blind_review_are_refused(folder: Path, monkeypatch: pytest.MonkeyPatch, printed: str, expected: str) -> None:
     (folder / "paper.toml").write_text('pdf = "o.pdf"\nvenue = "v.toml"\n' + CONFIG)
