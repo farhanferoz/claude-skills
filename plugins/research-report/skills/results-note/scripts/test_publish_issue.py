@@ -136,7 +136,7 @@ NOTE = "# T\n\nOne line.\n\n## Notation\n\n| Symbol | Meaning |\n|---|---|\n| $x
 
 def test_maths_of_the_shared_checker_stops_a_note_and_an_overview_defines_for_its_set() -> None:
     with pytest.raises(pi.NoteRefusedError, match="undefined-symbol"):
-        pi.build_body("# T\n\nHere $x$ is large.\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)
+        pi.build_body("# T\n\nIt holds:\n\n$$\nx = 1\n$$\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)
     assert pi.build_body("# T\n\nHere $x$ is large.\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload, notation=NOTE)
     with pytest.raises(pi.NoteRefusedError, match="refuses .*operatorname"):
         pi.build_body(NOTE + "\n$\\operatorname{Var}(x)$\n", Path("."), pi.INTERNAL_CODE_RES, _no_upload)

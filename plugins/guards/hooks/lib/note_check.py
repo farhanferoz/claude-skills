@@ -415,15 +415,14 @@ _GREEK = (r"\\(?:(?:var)?(?:epsilon|theta|rho|sigma|phi|pi|kappa)|alpha|beta|gam
 _SYMBOL = re.compile(rf"(?:({_MARKED})\s*(?:\{{\s*)?)?({_GREEK}|(?<![\\A-Za-z])[A-Za-z])|\\[A-Za-z]+")
 KNOWN_SYMBOLS = {r"\pi"}  # a constant every reader knows; Euler's number is written \exp, since a bare e reads as a variable
 _SECTION = re.compile(r"^##\s+(.*)$", re.MULTILINE)
-_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*$", re.MULTILINE)
-_TABLE_RULE = re.compile(r"^[ \t>]*\|?[ \t]*:?-{2,}:?[ \t]*(?:\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$")  # the line under a table's heads
+_HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*$", re.MULTILINE)
+_TABLE_RULE = re.compile(r"^[ \t>]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")  # the line under a table's heads
 _HTML_TABLE = re.compile(r"<table\b", re.IGNORECASE)
+_QUOTED = re.compile(r"\"[^\"]*\"|\u201c[^\u201d]*\u201d")
 _POWER = re.compile(r"\^\s*(?:\{[^{}]*\}|\\[A-Za-z]+|[^\s{])")
-# "the noise variance $s^2$", "pattern $k$": a noun before the symbol; "$q$, the share of rows": what it is after it. A verb or a joining word names nothing.
-_NAMED_BEFORE = re.compile(r"\b(?!(?:again|also|and|because|both|for|from|gives?|has|have|hence|here|holds?|into|only|over|put|see|since|so|than|that|then|thus|use[sd]?|when|where"
-                           r"|which|while|with|without|write)\b)[A-Za-z]{3,}[*_]*\s+$", re.IGNORECASE)
-_NAMED_AFTER = re.compile(r"[*_]*(?:,|:|\s*\(|\s+(?:is|are|says|counts|means))\s*(?:the|a|an|one|how|what|each|its|\w+s?\s+of)\b", re.IGNORECASE)
-_SYMBOL_TABLE = re.compile(r"^\|\s*\**symbols?\**\s*\|.*\n\|[\s:|-]+\n((?:\|.*(?:\n|$))*)", re.MULTILINE | re.IGNORECASE)
+_ARGUMENT = re.compile(r"\((?:[^()]|\([^()]*\))*\)|\\[lcdv]?dots(?![A-Za-z])")  # of a function: p_k(x) names p; and the dots of a list
+_RANGE = re.compile(r"\\[lcdv]?dots(?![A-Za-z])|\.\.")  # classes k = 1, ..., K name both ends
+_SYMBOL_TABLE = re.compile(r"^[ \t>]*\|\s*\**(?:symbols?|notation)\**\s*\|.*\n[ \t>]*\|[ \t>:|-]+\n((?:[ \t>]*\|.*(?:\n|$))*)", re.MULTILINE | re.IGNORECASE)
 _GLOBAL_SECTION = re.compile(r"notation|symbols", re.IGNORECASE)
 
 
@@ -505,7 +504,7 @@ def _defined(text: str) -> set[str]:
     known: set[str] = set()
     for table in _SYMBOL_TABLE.finditer(text):
         for row in table.group(1).splitlines():
-            cells = re.split(r"(?<!\\)\|", row.strip().strip("|"))
+            cells = re.split(r"(?<!\\)\|", row.strip(" \t>").strip("|"))
             for f in formulas(cells[0]):
                 known.update(symbols(f.tex))
             for f in formulas("|".join(cells[1:])):
@@ -515,19 +514,20 @@ def _defined(text: str) -> set[str]:
 
 
 def _told(section: str) -> set[str]:
-    """The symbols a section explains in words: a formula that is that symbol alone (an index or a power may stand on it), beside a word in a sentence or a list.
+    """The symbols that stand by themselves among the words of a section: "the noise variance $\\sigma^2$", "the chance $p_k(x)$ of class $k$", "$n > 0$ rows", "classes $k = 1..K$".
 
-    "the noise variance $\\sigma^2$", "$n_k$, the rows of pattern $k$". It sees that words stand there, not whether they explain.
+    A formula names the symbol it begins with, when no other stands beside it. That words stand there is seen, not whether they explain: a reader judges that.
     """
     known: set[str] = set()
-    lines = DISPLAY_MATH_RE.sub(blank, masked_code(section)).split("\n")
-    for line in lines:
+    for line in DISPLAY_MATH_RE.sub(blank, masked_code(section)).split("\n"):
         if line.lstrip(" \t>").startswith(("|", "#")):
             continue
-        for m in INLINE_MATH_RE.finditer(line):
-            alone = symbols(_POWER.sub("", m.group(1)))
-            if len(alone) == 1 and not RELATION_RE.search(m.group(1)) and (_NAMED_BEFORE.search(line[: m.start()]) or _NAMED_AFTER.match(line[m.end():])):
-                known.update(alone)
+        for tex in INLINE_MATH_RE.findall(line):
+            head = RELATION_RE.split(re.sub(r"\\(?:in|sim)(?![A-Za-z])", "=", tex))[0]
+            named = set(symbols(_POWER.sub("", _ARGUMENT.sub("", head))))
+            known.update(named if len(named) == 1 else ())
+            if _RANGE.search(tex):
+                known.update(symbols(tex)[-1:])
     return known
 
 
@@ -536,7 +536,7 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
 
     A symbol is defined in words where it stands (`_told`), for its section and every later one; or by a table headed "Symbol", which a posted note
     may still have: one in a section whose heading names notation or symbols, or above the first section, holds for the whole note; any other holds
-    for its own section. `shared`: another note whose symbol tables hold here too (the overview of a set).
+    for its own section. `shared`: another note whose symbols hold here too (the overview of a set).
     """
     found = []
     for f in formulas(text):
@@ -546,7 +546,7 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
         if not f.display and _size(f.tex) > max_inline:
             found.append(Finding(Kind.LONG_INLINE, line, "%r has %d symbols (at most %d in a sentence); put it on its own $$ lines" % (f.tex[:60], _size(f.tex), max_inline)))
     sections = _sections(text)
-    everywhere = (KNOWN_SYMBOLS | _defined(shared)).union(*(_defined(body) for _, body in sections if not (head := _SECTION.match(body)) or _GLOBAL_SECTION.search(head.group(1))))
+    everywhere = (KNOWN_SYMBOLS | _defined(shared) | _told(shared)).union(*(_defined(body) for _, body in sections if not (head := _SECTION.match(body)) or _GLOBAL_SECTION.search(head.group(1))))
     told: set[str] = set()
     for start, body in sections:
         missing: dict[str, int] = {}
@@ -564,7 +564,7 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
 # Sections that stay tables or text, by the headings the results-note skill gives them.
 _NO_PICTURE_NEEDED = re.compile(r"(?:question|answer|summary|what do we compare|the closest paper|how we searched|conclusion|limits|limitations|all numbers|appendix|references"
                                 r"|internal sources)\b", re.IGNORECASE)
-_NUMBERING = re.compile(r"^(?:\d+(?:\.\d+)*[.):]?|[A-Z][.)])\s+")  # of a heading: it changes when a section is put in before it
+_NUMBERING = re.compile(r"^(?:\d+(?:\.\d+)*[.):]?|[A-Z]\d*[.)])\s+")  # of a heading: it changes when a section is put in before it
 _PICTURE = re.compile(r"!\[(?:[^\[\]]|\[[^\]]*\])*\][(\[]|!\[\[|<(?:img|svg)\b", re.IGNORECASE)
 _NUMBER_CELL = re.compile(r"[*_~$\s\u2248<>\u2212+(\[-]*(?:\d[\d,]*(?:\.\d+|\.?\d*[eE][+-]?\d+)|\d[\d,]*\s*(?:%|points?\b|\u00b1|\(|to\b|and\b|,|/|of\b|[*_$\s]*$))")
 _HTML_CELL = re.compile(r"<td\b[^>]*>([^<]*)", re.IGNORECASE)
@@ -623,9 +623,9 @@ def _tables(text: str) -> list[int]:
 
 
 def _question_headings(text: str) -> dict[str, int]:
-    """Each heading that ends with a question mark, without its number, and its line; the title of the note is none."""
+    """Each heading that asks (a question mark outside quotation marks), without its number, and its line; the title of the note is none."""
     masked = masked_code(text)
-    return {_NUMBERING.sub("", m.group(2)): _line(text, m.start()) for m in _HEADING.finditer(masked) if len(m.group(1)) > 1 and m.group(2).rstrip("*_ ").endswith("?")}
+    return {_NUMBERING.sub("", m.group(2)): _line(text, m.start()) for m in _HEADING.finditer(masked) if len(m.group(1)) > 1 and "?" in _QUOTED.sub("", m.group(2))}
 
 
 def unread_form(text: str, posted: str = "", max_tables: int = DEFAULT_MAX_TABLES) -> list[Finding]:

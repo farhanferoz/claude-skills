@@ -39,9 +39,9 @@ def test_each_fault_is_found_and_a_sound_line_passes(maths: str, kinds: list[Kin
 
 
 def test_a_table_inside_a_section_holds_for_that_section_alone() -> None:
-    local = "## 1. A\n\n| Symbol | Meaning |\n|---|---|\n| $w$ | a weight |\n\nWe use $w$.\n\n"
+    local = "## 1. A\n\n| Symbol | Meaning |\n|---|---|\n| $w$ | a weight |\n\nWe use $w r_1$.\n\n"
     assert _kinds(TABLE + local) == []
-    assert _kinds(TABLE + local + "## 2. B\n\nAgain $w$.\n") == [Kind.UNDEFINED_SYMBOL]
+    assert _kinds(TABLE + local + "## 2. B\n\nAgain $w r_1$.\n") == [Kind.UNDEFINED_SYMBOL]
 
 
 @pytest.mark.parametrize(
@@ -49,12 +49,14 @@ def test_a_table_inside_a_section_holds_for_that_section_alone() -> None:
     [
         ("Rows $i$ of pattern $k$ have the noise variance $s^2$, and $n_k$ is the number of rows.\n\n$$\ns^2 n_k = i\n$$\n", []),
         ("$q$, the share of rows:\n\n$$\nq = 1\n$$\n\n## Next\n\nAgain $q$.\n", []),  # told once, it holds for what follows
-        ("$$\nq = 1\n$$\n\nSo we use $q$ and $w$.\n", ["$q$", "$w$"]),  # a verb or "and" names nothing
-        ("## A\n\nHere $q$.\n\n## B\n\nThe share $q$ of rows.\n", ["$q$"]),  # told too late
+        ("The chance $p_k(x)$ of class $k = 1, \\dots, K$ at the input $x \\in R$; the noise variance is $s^2 > 0$.\n\n$$\nK p + s^2 x\n$$\n", ["$R$"]),
+        ("The share $q w$ of rows.\n\n$$\nq + w\n$$\n", ["$q$", "$w$"]),  # two symbols beside each other: neither is named
+        ("## A\n\n$$\nq = 1\n$$\n\n## B\n\nThe share $q$ of rows.\n", ["$q$"]),  # told too late
     ],
 )
 def test_a_symbol_is_explained_in_words_before_it_is_used(text: str, missing: list[str]) -> None:
     assert [f.detail.split(" ")[0] for f in nc.unreadable_maths(text)] == missing
+    assert nc.unreadable_maths("$$\nL = 1\n$$\n", shared="The loss $L$ of a row.") == []  # the overview of a set says it in words
 
 
 def test_a_page_with_more_braces_than_github_draws_is_refused() -> None:
@@ -64,7 +66,7 @@ def test_a_page_with_more_braces_than_github_draws_is_refused() -> None:
 
 def test_a_working_note_is_held_to_its_tables_only_when_asked(tmp_path: Path) -> None:
     note = tmp_path / "n.md"
-    note.write_text(TABLE + "Here we use $q$.\n")
+    note.write_text(TABLE + "Here we use $q r_1$.\n")
     assert nc.check_note(str(note), figures=False) == []
     assert [f.kind for f in nc.check_note(str(note), figures=False, maths=True)] == [Kind.UNDEFINED_SYMBOL, Kind.SYMBOL_TABLE]
 
@@ -79,7 +81,10 @@ GRID = "| Model | Error |\n|---|---|\n| A | 0.13 |\n\n"
         ("## What are the **ideas?**\n\n```\n## Is this code?\n```\n", [Kind.QUESTION_HEADING]),
         ("# T\n\n" + GRID * 3, []),
         ("# T\n\n" + GRID * 3 + "<table><tr><td>1</td></tr></table>\n", [Kind.TOO_MANY_TABLES]),
+        ("|a|b|\n|-|-|\n|1|2|\n\n" * 4, [Kind.TOO_MANY_TABLES]),
+        ("## Which is best? (all cases)\n\n## The answer to \"Is it better?\"\n", [Kind.QUESTION_HEADING]),
         (TABLE, [Kind.SYMBOL_TABLE]),
+        (TABLE.replace("| Symbol", "> | Notation").replace("\n|", "\n> |"), [Kind.SYMBOL_TABLE]),
     ],
 )
 def test_a_note_keeps_the_form_its_readers_read(text: str, kinds: list[Kind]) -> None:

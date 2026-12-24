@@ -35,9 +35,9 @@ table { border-collapse: collapse; display: block; max-width: 100%; overflow: au
 tr:nth-child(2n) { background: #f6f8fa; } img { max-width: 100%; } math { font-size: 1.1em; } .flash-error { background: #ffebe9; border: 1px solid #ff8182; padding: 8px; }
 @page { size: A4; margin: 14mm; } @media print { h2 { break-after: avoid; } tr, img { break-inside: avoid; } img { max-height: 225mm; }  /* a tall picture stays whole, under its heading */
   table { display: table; width: 100%; } table.whole { break-inside: avoid; } tr:nth-child(2n) { background: none; }  /* the PDF is read as a paper is: thin rules between rows, no boxes */
-  th, td { border: 0; border-bottom: 1px solid #d1d9e0; padding: 5px 8px; } thead th { border-bottom: 1.5px solid #59636e; vertical-align: bottom; } .number { text-align: right; } }
+  th { text-align: left; } td:first-child { min-width: 7em; } th, td { border: 0; border-bottom: 1px solid #d1d9e0; padding: 5px 8px; } thead th { border-bottom: 1.5px solid #59636e; vertical-align: bottom; } .number { text-align: right; } }
 """
-WHOLE_ROWS = 20  # a table of at most so many rows is never cut by the end of a printed page; a longer one may not fit on one
+WHOLE_ROWS = 10  # a table of at most so many rows is never cut by the end of a printed page; a longer one kept whole leaves most of a page empty (24 Dec 2026)
 SETUP = "window.MathJax = {startup: {typeset: false}, options: {enableMenu: false}};"  # only tex2mml is used, as on GitHub's page
 DRAW = """
 const plain = document.createElement('textarea');  // the API escapes a formula's < > & twice, and GitHub's page decodes them once more

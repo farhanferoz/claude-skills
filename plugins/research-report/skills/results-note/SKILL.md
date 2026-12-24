@@ -139,8 +139,8 @@ corrected as it is); internal codes above `## Internal sources` (absolute paths,
 own with `--internal-pattern REGEX`, repeatable); a project's banned terms; a reference with no link, a link to a front page or a
 person's page; maths that GitHub will not draw or a reader cannot follow (`note_check.py`: a command GitHub refuses, a symbol not
 explained before it is used, a long formula in a sentence, two equations in one display); a code block, italics inside maths or a `$$` left in GitHub's
-render; a formula the page does not draw; a section no reader has cleared. `--notation OVERVIEW.md` lets the symbol tables of a set's
-overview hold for its other notes.
+render; a formula the page does not draw; a section no reader has cleared. `--notation OVERVIEW.md` lets the symbols that a set's
+overview explains hold for its other notes.
 
 ## Maths on GitHub
 
@@ -160,4 +160,4 @@ PDF, CSV) is committed and linked at a pinned commit; the script refuses a local
 passes the dry run and stops at `--publish`.
 
 `page.pdf` is what the owner reads: tables run over the whole width with thin rules between rows, a column of numbers stands to the right,
-and a table of up to 20 rows is never cut by the end of a page.
+and a table of up to 10 rows is never cut by the end of a page.
