@@ -16,10 +16,13 @@ The picture check (owner, 2026-12-22, of a page with two figures followed by fou
 standard?"): the standard itself said "a figure or a table". `unpictured_results` finds each section that gives its
 numbers before any picture of them. It does not see whether the picture shows those numbers.
 
+The form check (2026-12-24: a note with 20 tables, a table of symbols and headings that were questions was not read): `unread_form` finds a heading that is a question, more tables than anybody reads, and a table of symbols. A
+symbol is explained in words where it stands. What a posted note already has may stay.
+
 Used by every caller below, so each rule exists once:
   * note_format_guard.sh (PreToolUse, Write|Edit): hard wraps and math fences in the text being written;
   * note_handover_guard.sh (Stop): every check on each vault note a reply names, plus the Obsidian link rule;
-  * results-note's publish_issue.py: both maths checks and the picture check on every note posted as an issue;
+  * results-note's publish_issue.py: both maths checks, the picture check and the form check on every note posted as an issue;
   * agreed_list.py (where installed): the picture check on a note handed to its owner;
   * writing_style_guard.py (PreToolUse, where installed): `undrawable_maths` on any text a `gh` command posts;
   * this file as a command: `python3 note_check.py NOTE.md [...]` before handing a note over (exit 1 on a finding).
@@ -56,6 +59,8 @@ DEFAULT_MAX_INLINE = 20
 # the refused page: its four sections hold 6 to 21 in tables; sentences without a table hold 8 at most, in limits and proposals.
 DEFAULT_TABLE_NUMBERS = 3
 DEFAULT_PROSE_NUMBERS = 10
+# How many tables a note may have, those of a worked example included (2026-12-24: a note with 20 went unread). The full numbers go into a data file that the note links.
+DEFAULT_MAX_TABLES = 3
 MAX_REPORTED = 8  # findings listed per kind; the count is always given in full
 # Facts of the glyph-detection method (smallest_text_px), calibrated on matplotlib renders of known font sizes.
 INK_CONTRAST = 96          # grey levels below the local background that count as ink; anti-aliased edges fall below
@@ -80,6 +85,9 @@ class Kind(StrEnum):
     LONG_INLINE = "long-formula-in-a-sentence"
     UNDEFINED_SYMBOL = "undefined-symbol"
     UNPICTURED_RESULT = "results-without-a-picture"
+    QUESTION_HEADING = "heading-that-is-a-question"
+    TOO_MANY_TABLES = "more-tables-than-anybody-reads"
+    SYMBOL_TABLE = "table-of-symbols"
 
 
 @dataclass(frozen=True)
@@ -407,6 +415,14 @@ _GREEK = (r"\\(?:(?:var)?(?:epsilon|theta|rho|sigma|phi|pi|kappa)|alpha|beta|gam
 _SYMBOL = re.compile(rf"(?:({_MARKED})\s*(?:\{{\s*)?)?({_GREEK}|(?<![\\A-Za-z])[A-Za-z])|\\[A-Za-z]+")
 KNOWN_SYMBOLS = {r"\pi"}  # a constant every reader knows; Euler's number is written \exp, since a bare e reads as a variable
 _SECTION = re.compile(r"^##\s+(.*)$", re.MULTILINE)
+_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*$", re.MULTILINE)
+_TABLE_RULE = re.compile(r"^[ \t>]*\|?[ \t]*:?-{2,}:?[ \t]*(?:\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$")  # the line under a table's heads
+_HTML_TABLE = re.compile(r"<table\b", re.IGNORECASE)
+_POWER = re.compile(r"\^\s*(?:\{[^{}]*\}|\\[A-Za-z]+|[^\s{])")
+# "the noise variance $s^2$", "pattern $k$": a noun before the symbol; "$q$, the share of rows": what it is after it. A verb or a joining word names nothing.
+_NAMED_BEFORE = re.compile(r"\b(?!(?:again|also|and|because|both|for|from|gives?|has|have|hence|here|holds?|into|only|over|put|see|since|so|than|that|then|thus|use[sd]?|when|where"
+                           r"|which|while|with|without|write)\b)[A-Za-z]{3,}[*_]*\s+$", re.IGNORECASE)
+_NAMED_AFTER = re.compile(r"[*_]*(?:,|:|\s*\(|\s+(?:is|are|says|counts|means))\s*(?:the|a|an|one|how|what|each|its|\w+s?\s+of)\b", re.IGNORECASE)
 _SYMBOL_TABLE = re.compile(r"^\|\s*\**symbols?\**\s*\|.*\n\|[\s:|-]+\n((?:\|.*(?:\n|$))*)", re.MULTILINE | re.IGNORECASE)
 _GLOBAL_SECTION = re.compile(r"notation|symbols", re.IGNORECASE)
 
@@ -498,12 +514,29 @@ def _defined(text: str) -> set[str]:
     return known
 
 
+def _told(section: str) -> set[str]:
+    """The symbols a section explains in words: a formula that is that symbol alone (an index or a power may stand on it), beside a word in a sentence or a list.
+
+    "the noise variance $\\sigma^2$", "$n_k$, the rows of pattern $k$". It sees that words stand there, not whether they explain.
+    """
+    known: set[str] = set()
+    lines = DISPLAY_MATH_RE.sub(blank, masked_code(section)).split("\n")
+    for line in lines:
+        if line.lstrip(" \t>").startswith(("|", "#")):
+            continue
+        for m in INLINE_MATH_RE.finditer(line):
+            alone = symbols(_POWER.sub("", m.group(1)))
+            if len(alone) == 1 and not RELATION_RE.search(m.group(1)) and (_NAMED_BEFORE.search(line[: m.start()]) or _NAMED_AFTER.match(line[m.end():])):
+                known.update(alone)
+    return known
+
+
 def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: str = "") -> list[Finding]:
     """Formulas a reader cannot follow: a symbol no table defines, a long formula inside a sentence, two equations in one display.
 
-    A symbol is defined by a table headed "Symbol": one in a section whose heading names notation or symbols, or above the first
-    section, holds for the whole note; any other holds for its own section. `shared`: another note whose symbol tables hold here too
-    (the overview of a set).
+    A symbol is defined in words where it stands (`_told`), for its section and every later one; or by a table headed "Symbol", which a posted note
+    may still have: one in a section whose heading names notation or symbols, or above the first section, holds for the whole note; any other holds
+    for its own section. `shared`: another note whose symbol tables hold here too (the overview of a set).
     """
     found = []
     for f in formulas(text):
@@ -514,14 +547,16 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
             found.append(Finding(Kind.LONG_INLINE, line, "%r has %d symbols (at most %d in a sentence); put it on its own $$ lines" % (f.tex[:60], _size(f.tex), max_inline)))
     sections = _sections(text)
     everywhere = (KNOWN_SYMBOLS | _defined(shared)).union(*(_defined(body) for _, body in sections if not (head := _SECTION.match(body)) or _GLOBAL_SECTION.search(head.group(1))))
+    told: set[str] = set()
     for start, body in sections:
         missing: dict[str, int] = {}
-        known = everywhere | _defined(body)
+        told |= _told(body)
+        known = everywhere | told | _defined(body)
         for f in formulas(body):
             for symbol in symbols(f.tex):
                 if symbol not in known:
                     missing.setdefault(symbol, _line(text, start + f.start))
-        found += [Finding(Kind.UNDEFINED_SYMBOL, line, "$%s$ is in no symbol table that holds here; add it to the note's Notation table, or to one in this section" % symbol)
+        found += [Finding(Kind.UNDEFINED_SYMBOL, line, "$%s$ is not explained before it is used; say in words what it is where it first stands (the noise variance $s^2$)" % symbol)
                   for symbol, line in missing.items()]
     return found
 
@@ -580,15 +615,46 @@ def unpictured_results(path: str, text: str, posted: str = "", table_numbers: in
     return found
 
 
+def _tables(text: str) -> list[int]:
+    """The line of each table outside code: Markdown's by the rule under its heads, HTML's by its tag."""
+    lines = masked_code(text).split("\n")
+    ruled = [n for n, line in enumerate(lines, 1) if n > 1 and "|" in line and _TABLE_RULE.match(line) and "|" in lines[n - 2]]
+    return sorted([n - 1 for n in ruled] + [n for n, line in enumerate(lines, 1) if _HTML_TABLE.search(line)])
+
+
+def _question_headings(text: str) -> dict[str, int]:
+    """Each heading that ends with a question mark, without its number, and its line; the title of the note is none."""
+    masked = masked_code(text)
+    return {_NUMBERING.sub("", m.group(2)): _line(text, m.start()) for m in _HEADING.finditer(masked) if len(m.group(1)) > 1 and m.group(2).rstrip("*_ ").endswith("?")}
+
+
+def unread_form(text: str, posted: str = "", max_tables: int = DEFAULT_MAX_TABLES) -> list[Finding]:
+    """What the readers of a note turned away from: a heading that is a question, more than `max_tables` tables, a table of symbols.
+
+    `posted`: the version its readers have. A question that is a heading there, as many tables as it has, and its tables of symbols may stand.
+    """
+    kept = _question_headings(posted)
+    found = [Finding(Kind.QUESTION_HEADING, line, "%r: name what the section holds (\"Ranking of the models\")" % name)
+             for name, line in _question_headings(text).items() if name not in kept]
+    lines, allowed = _tables(text), max(max_tables, len(_tables(posted)))
+    if len(lines) > allowed:
+        found.append(Finding(Kind.TOO_MANY_TABLES, lines[allowed], "%d tables, at most %d: show each result as one figure and one sentence, and put the full numbers into "
+                             "data/<result>.csv beside the note, linked where the result is told" % (len(lines), allowed)))
+    symbol_tables = [_line(text, m.start()) for m in _SYMBOL_TABLE.finditer(masked_code(text))]
+    if len(symbol_tables) > len(_SYMBOL_TABLE.findall(masked_code(posted))):
+        found.append(Finding(Kind.SYMBOL_TABLE, symbol_tables[0], "say in words what a symbol is where it first stands, in place of the table"))
+    return found
+
+
 def check_note(path: str, *, figures: bool = True, maths: bool = False, page_width_px: int = DEFAULT_PAGE_WIDTH_PX,
                min_pt: float = DEFAULT_MIN_TEXT_PT) -> list[Finding]:
-    """The checks on one note. `maths`: hold it to its symbol tables and to a picture for each result too, as a posted note is; a working note may define a symbol in
+    """The checks on one note. `maths`: hold it to explained symbols, a picture for each result and the form that is read too, as a posted note is; a working note may define a symbol in
     words (2026-12-20: ten notes of another project do). Raises FigureCheckUnavailable when `figures` and the libraries are missing."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
     found = hard_wraps(text) + math_fences(text) + dead_links(path, text)
     if maths:
-        found += undrawable_maths(text) + unreadable_maths(text) + unpictured_results(path, text)
+        found += undrawable_maths(text) + unreadable_maths(text) + unpictured_results(path, text) + unread_form(text)
     if figures:
         found += small_figure_text(path, text, page_width_px, min_pt)
     return found
@@ -613,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("notes", nargs="+")
     ap.add_argument("--page-width", type=int, default=DEFAULT_PAGE_WIDTH_PX, help="page width in CSS px")
     ap.add_argument("--min-pt", type=float, default=DEFAULT_MIN_TEXT_PT, help="smallest acceptable figure text")
-    ap.add_argument("--maths", action="store_true", help="as a posted note: also its symbol tables, the formulas GitHub draws, and a picture before the numbers of each result")
+    ap.add_argument("--maths", action="store_true", help="as a posted note: also its symbols, the formulas GitHub draws, a picture before the numbers of each result, its headings and its tables")
     ap.add_argument("--no-figures", action="store_true", help="skip the figure text check")
     ap.add_argument("--unwrap", action="store_true", help="write each note with its hard wraps joined (one line per paragraph) in place of checking")
     args = ap.parse_args(argv)

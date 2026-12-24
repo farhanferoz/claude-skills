@@ -9,7 +9,7 @@ item's pattern was agreed, the next two items were accepted at the first reading
 ## 1. One item first
 
 1. Draft the overview and ONE item. The overview is a note like any other: the plan table (columns: area, question,
-   items), then the shared definitions (data, models, measures, notation) every item points to; it is posted on the
+   items), then the shared definitions (data, models, measures, symbols) every item points to; it is posted on the
    project's own issue, the areas as parent issues and the items as their sub-issues. The first item is the one with
    the most parts (figures, equations, illustrations), since it fixes most of the pattern. Send only those two.
 2. The reader agrees the pattern: shape, length, figure style, names.

@@ -27,7 +27,7 @@ def _kinds(text: str) -> list[Kind]:
         ("$$\nL = r\\, n\n$$", [Kind.UNDRAWN_MATHS], r"\,"),
         ("$$\nL = r \\qquad n = 2\n$$", [Kind.JOINED_EQUATIONS], "own $$ block"),
         ("So $L = r_1 + r_2 + r_3 + r_4 + r_5 + r_6 + r_7$ holds.", [Kind.LONG_INLINE], "at most 20"),
-        (r"The mean $\bar r$ is another symbol than $r_2$.", [Kind.UNDEFINED_SYMBOL], r"\bar r"),
+        (r"$$" + "\nL = \\bar r + r_2\n$$", [Kind.UNDEFINED_SYMBOL], r"\bar r"),  # an accent makes another symbol
         ("Row $i$ has $r_i$, and $\\exp(-L/n)$, $\\text{for } r^T$, a price of \\$5 and `$z$` pass, as do $5 and a second at $10, or $5-$10.", [], ""),
     ],
 )
@@ -44,6 +44,19 @@ def test_a_table_inside_a_section_holds_for_that_section_alone() -> None:
     assert _kinds(TABLE + local + "## 2. B\n\nAgain $w$.\n") == [Kind.UNDEFINED_SYMBOL]
 
 
+@pytest.mark.parametrize(
+    ("text", "missing"),
+    [
+        ("Rows $i$ of pattern $k$ have the noise variance $s^2$, and $n_k$ is the number of rows.\n\n$$\ns^2 n_k = i\n$$\n", []),
+        ("$q$, the share of rows:\n\n$$\nq = 1\n$$\n\n## Next\n\nAgain $q$.\n", []),  # told once, it holds for what follows
+        ("$$\nq = 1\n$$\n\nSo we use $q$ and $w$.\n", ["$q$", "$w$"]),  # a verb or "and" names nothing
+        ("## A\n\nHere $q$.\n\n## B\n\nThe share $q$ of rows.\n", ["$q$"]),  # told too late
+    ],
+)
+def test_a_symbol_is_explained_in_words_before_it_is_used(text: str, missing: list[str]) -> None:
+    assert [f.detail.split(" ")[0] for f in nc.unreadable_maths(text)] == missing
+
+
 def test_a_page_with_more_braces_than_github_draws_is_refused() -> None:
     assert nc.undrawable_maths("$r_{1}$ " * nc.GITHUB_MAX_BRACES_PAGE) == []
     assert [f.kind for f in nc.undrawable_maths("$r_{1}$ " * (nc.GITHUB_MAX_BRACES_PAGE + 1))] == [Kind.UNDRAWN_MATHS]
@@ -51,9 +64,29 @@ def test_a_page_with_more_braces_than_github_draws_is_refused() -> None:
 
 def test_a_working_note_is_held_to_its_tables_only_when_asked(tmp_path: Path) -> None:
     note = tmp_path / "n.md"
-    note.write_text(TABLE + "Here $q$, the share of rows, is defined in words.\n")
+    note.write_text(TABLE + "Here we use $q$.\n")
     assert nc.check_note(str(note), figures=False) == []
-    assert [f.kind for f in nc.check_note(str(note), figures=False, maths=True)] == [Kind.UNDEFINED_SYMBOL]
+    assert [f.kind for f in nc.check_note(str(note), figures=False, maths=True)] == [Kind.UNDEFINED_SYMBOL, Kind.SYMBOL_TABLE]
+
+
+GRID = "| Model | Error |\n|---|---|\n| A | 0.13 |\n\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "kinds"),
+    [
+        ("# Why do they differ?\n\n## C3. Why the bars are good\n\n### 2. Is it better?\n\n", [Kind.QUESTION_HEADING]),  # the title may ask; a first word is no question
+        ("## What are the **ideas?**\n\n```\n## Is this code?\n```\n", [Kind.QUESTION_HEADING]),
+        ("# T\n\n" + GRID * 3, []),
+        ("# T\n\n" + GRID * 3 + "<table><tr><td>1</td></tr></table>\n", [Kind.TOO_MANY_TABLES]),
+        (TABLE, [Kind.SYMBOL_TABLE]),
+    ],
+)
+def test_a_note_keeps_the_form_its_readers_read(text: str, kinds: list[Kind]) -> None:
+    """24 December 2026: 20 tables, a table of symbols and nine headings that were questions."""
+    assert [f.kind for f in nc.unread_form(text)] == kinds
+    assert nc.unread_form(text, posted=text) == []  # a correction of what its readers have
+    assert Kind.TOO_MANY_TABLES in [f.kind for f in nc.unread_form(text + GRID * 4, posted=text)]  # but no more of it
 
 
 ROWS = "| Noise | A | B |\n|---|---|---|\n| little | 0.13 | 95% |\n| much | **0.49 \u00b1 0.02** | 7 |\n"

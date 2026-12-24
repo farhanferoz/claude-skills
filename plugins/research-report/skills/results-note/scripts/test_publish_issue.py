@@ -173,6 +173,18 @@ def test_the_page_holds_drawn_formulas_and_names_one_that_is_not(tmp_path: Path)
         github_page.draw(f"<p>{INLINE}{INLINE.replace('$x$', '$' + chr(92) + 'badmacro x$')}</p>", "T", {}, tmp_path)
 
 
+@pytest.mark.skipif(not any(Path.home().glob(github_page.PLAYWRIGHT_BROWSERS)), reason="no browser to draw with")
+def test_only_a_column_of_numbers_is_set_to_the_right_and_a_small_table_stays_whole(tmp_path: Path) -> None:
+    """24 December 2026: "the tables look very ugly", of numbers on the left and a table cut by the page end with one row left over."""
+    row = "<tr><td>Additive</td><td>\u22126.3 \u00b1 0.4</td><td>12%</td><td>3 of 5</td></tr>"
+    table = "<table><thead><tr><th>Model</th><th>Change</th><th>Share</th><th>Seen</th></tr></thead><tbody>{}</tbody></table>"
+    page, _ = github_page.draw(table.format(row) + table.format(row * (github_page.WHOLE_ROWS + 1)), "T", {}, tmp_path)
+    shown = page.read_text()
+    assert shown.count('<table class="whole">') == 1
+    assert '<th class="number">Change</th><th class="number">Share</th><th>Seen</th>' in shown
+    assert f"<td>Additive</td>{row[len('<tr><td>Additive</td>') : -len('<td>3 of 5</td></tr>')].replace('<td>', '<td class=\"number\">')}" in shown
+
+
 def test_a_page_whose_script_drew_nothing_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     empty = tmp_path / "mathjax.js"
     empty.write_text("")
@@ -219,6 +231,23 @@ def test_a_note_that_lacks_what_was_agreed_is_refused(tmp_path: Path) -> None:
         pi.refuse_unfinished(note, posted, new=True, agreed=absent)
     posted.write_text(note.read_text())
     pi.refuse_unfinished(note, posted, new=False, agreed=absent)
+
+
+def test_a_data_file_is_linked_in_the_dry_run_and_committed_to_be_posted(tmp_path: Path) -> None:
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "ranking.csv").write_text("model,change\n")
+    text = "All cases: [all numbers](data/ranking.csv).\n"
+    assert pi.rewrite_images(text, tmp_path, _no_upload) == text
+    with pytest.raises(pi.NoteRefusedError, match=r"pinned commit(.|\n)*data/ranking.csv"):
+        pi.refuse_local_data(text)
+    pi.refuse_local_data("[all numbers](https://github.com/a/b/blob/1f/data/ranking.csv) and `[x](data/ranking.csv)`\n")
+
+
+def test_a_form_nobody_reads_stops_a_note_but_not_a_correction() -> None:
+    text = "# T\n\n## What are the ideas?\n\nText.\n"
+    with pytest.raises(pi.NoteRefusedError, match="What are the ideas"):
+        pi.refuse_unread_form(text, "")
+    pi.refuse_unread_form(text.replace("Text", "Better text"), text)
 
 
 def test_the_story_pages_of_a_project(tmp_path: Path) -> None:

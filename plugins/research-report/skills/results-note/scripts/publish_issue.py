@@ -6,12 +6,14 @@ Steps, in order:
 1. Drop the note's ``## Internal sources`` section. Refuse an internal code left above it, a project's banned terms
    (``--banned-terms FILE``), and a reference a reader cannot follow to its source.
    Refuse maths that GitHub will not draw or a reader cannot follow (``note_check``): a command GitHub refuses, a symbol
-   that no table defines, a long formula inside a sentence, two equations in one display.
+   not explained in words before it is used, a long formula inside a sentence, two equations in one display.
    ``--notation NOTE.md``: the overview of a set, whose symbol tables hold for this note too.
-2. Join hard wraps (``note_check.unwrap``) so GitHub shows each paragraph as one; refuse a local link to anything but an image.
+2. Join hard wraps (``note_check.unwrap``) so GitHub shows each paragraph as one; refuse a local link to anything but an image. A data file
+   (CSV) beside the note may be linked in the dry run; to be posted it is committed and linked at a pinned commit.
 3. Render the body with GitHub's Markdown renderer, refuse a code block, italics inside maths, or a ``$$`` left unrendered, and
    draw the page as GitHub shows it (``github_page``): ``page.html`` and ``page.pdf`` in ``--out``.
-4. Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
+4. Refuse a heading that is a question, more tables than anybody reads, and a table of symbols (``note_check.unread_form``), but for what the
+   posted version already has. Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
    ``reader_brief.md`` for them, unless a section gives its result in tables or text before any picture of it
    (``note_check.unpictured_results``; a section posted that way may stay), or a line agreed with the owner is not on the page
    (``agreed_list.py``, where it is installed): the page is drawn to look at, and nothing more. A new issue needs such a list. A dry run (the default) stops
@@ -108,6 +110,7 @@ HOMEPAGE_WORD_RE = re.compile(r"\bhome ?page\b", re.IGNORECASE)
 INLINE_MATH_CLASS = "js-inline-math"
 DISPLAY_MATH_CLASS = "js-display-math"
 PLACEHOLDER_URL = "https://example.invalid/uploaded/{name}"
+DATA_FILE_TYPES = {".csv"}  # what a note links for its full numbers
 # The reader's brief, and where its lists go.
 READER_BRIEF = Path(__file__).resolve().parents[1] / "references" / "reader_brief.md"
 SECTION_RE = re.compile(r"^## ", re.MULTILINE)
@@ -293,6 +296,32 @@ def refuse_unfinished(note: Path, posted: Path, *, new: bool, agreed: Path = AGR
         raise NoteRefusedError((asked.stdout or asked.stderr).strip())
 
 
+def refuse_unread_form(text: str, posted: str) -> None:
+    """Refuses a form that readers turn away from (``note_check.unread_form``); what the ``posted`` version already has may stay.
+
+    Raises:
+        NoteRefusedError: naming each heading and table, and what to write instead.
+    """
+    if found := note_check.unread_form(text, posted):
+        raise NoteRefusedError("a form that nobody reads:\n" + note_check.summarise(found))
+
+
+def _data_links(text: str) -> list[str]:
+    """The local data files a text links, outside code."""
+    links = [m.group(2) for m in PLAIN_LINK_RE.finditer(note_check.masked_code(text))]
+    return [target for target in links if _is_local(target) and Path(target).suffix.lower() in DATA_FILE_TYPES]
+
+
+def refuse_local_data(text: str) -> None:
+    """Refuses to post a link to a data file that only this machine has.
+
+    Raises:
+        NoteRefusedError: naming each file and what to do.
+    """
+    if local := _data_links(text):
+        raise NoteRefusedError("data files that only this machine has; commit each to the project's repository and link it at a pinned commit:\n  " + "\n  ".join(local))
+
+
 def story_pages(repo: str, pages: Path = STORY_PAGES) -> dict[str, str]:
     """The pages that tell the project's story, by name; none where nobody listed them."""
     return tomllib.loads(pages.read_text()).get(repo, {}) if pages.is_file() else {}
@@ -311,7 +340,8 @@ def rewrite_images(text: str, base_dir: Path, uploader: Callable[[Path], str]) -
     """``text`` with each local image link replaced by ``uploader(path)``; refuse any other local link.
 
     Fenced code and code spans are left alone. Raises ``NoteRefusedError`` for a missing image, an image format with
-    no upload type, and a link to a local non-image file (which must be committed and linked at a pinned commit).
+    no upload type, and a link to a local file that is no image (which must be committed and linked at a pinned commit). A data file
+    that stands beside the note passes here: `refuse_local_data` stops it when the note is posted.
     """
     problems: list[str] = []
 
@@ -329,8 +359,9 @@ def rewrite_images(text: str, base_dir: Path, uploader: Callable[[Path], str]) -
         return match.group(0)
 
     def plain(match: re.Match[str]) -> str:
-        if _is_local(match.group(2)):
-            problems.append(f"link {match.group(2)!r}: a local file that is not an image; commit it and link it at a pinned commit")
+        target = match.group(2)
+        if _is_local(target) and not (Path(target).suffix.lower() in DATA_FILE_TYPES and (base_dir / target).is_file()):
+            problems.append(f"link {target!r}: a local file that is not an image, or not there; commit it and link it at a pinned commit")
         return match.group(0)
 
     fenced = False
@@ -535,12 +566,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[publish_issue] {counts.inline} inline and {counts.display} display formulas drawn as GitHub's page draws them: {page} and {pdf}")
         posted = _gh("api", f"repos/{args.repo}/issues/{args.issue}", "--jq", ".body") if args.issue else ""
         (out_dir / "posted.md").write_text(posted)
+        refuse_unread_form(shareable_text(text), posted)
         refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):
             write_brief(out_dir, pdf, left)
             print(f"[publish_issue] {len(left)} sections that nobody has read; the reader's brief: {out_dir / 'reader_brief.md'}")
         if args.publish:
+            refuse_local_data(draft)
             refuse_unread(draft, posted, report)
             refuse_unaccepted_pictures(list(local.values()), cache)
     except (NoteRefusedError, github_page.PageError) as refusal:

@@ -82,6 +82,22 @@ matter named on them. Names, condition words and one colour per model live in on
 drawing functions in the project's figure library. automl: `automl_package/experiments/figures/layout.py`
 (`finish`, `dot_rows`, `problem_grid`, `check_text`) and `house.yaml`.
 
+## 0b. A small network, or several beside each other: the test from the drawing alone
+
+24 Dec 2026, twelve models drawn as blocks of nodes with letters: "impossible for me to understand. It is my idea, but from a diagram, I have no
+clue"; two different models had the same drawing. Before such a figure goes on, a fresh reader gets the picture WITHOUT caption, title of the
+note or text, and answers:
+
+1. Which nodes does a row of the first kind use, which a row of the second?
+2. What is shared, and what does each kind have to itself?
+3. Which rows train which part, and in what order?
+4. What differs from the model beside it?
+
+One wrong answer, or one "it does not say": redraw. What passed: two nodes; one row of each kind; the weight written on its line, the same number
+in the same colour where it is the same weight; everything equal between two models but the one difference; a strip under each network with who
+trains what. `study_figures` draws these from a description (`Link.words`, `Link.used`, `Network.training`) and refuses two networks that differ only
+in colour or small print. The plainest drawing that passes wins.
+
 ## 1. Before drawing
 
 1. **Inventory.** If the figure compares models or arms, first give a table: name, one-sentence

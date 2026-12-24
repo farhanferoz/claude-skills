@@ -33,8 +33,11 @@ body { max-width: 860px; margin: 24px auto; padding: 0 16px; font: 14px/1.5 -app
 h1, h2 { border-bottom: 1px solid #d1d9e0; padding-bottom: .3em; } h1 { font-size: 2em; } h2 { font-size: 1.5em; margin-top: 24px; }
 table { border-collapse: collapse; display: block; max-width: 100%; overflow: auto; } th, td { border: 1px solid #d1d9e0; padding: 6px 13px; }
 tr:nth-child(2n) { background: #f6f8fa; } img { max-width: 100%; } math { font-size: 1.1em; } .flash-error { background: #ffebe9; border: 1px solid #ff8182; padding: 8px; }
-@page { size: A4; margin: 14mm; } @media print { h2 { break-after: avoid; } tr, img { break-inside: avoid; } img { max-height: 225mm; } }  /* a tall picture stays whole, under its heading */
+@page { size: A4; margin: 14mm; } @media print { h2 { break-after: avoid; } tr, img { break-inside: avoid; } img { max-height: 225mm; }  /* a tall picture stays whole, under its heading */
+  table { display: table; width: 100%; } table.whole { break-inside: avoid; } tr:nth-child(2n) { background: none; }  /* the PDF is read as a paper is: thin rules between rows, no boxes */
+  th, td { border: 0; border-bottom: 1px solid #d1d9e0; padding: 5px 8px; } thead th { border-bottom: 1.5px solid #59636e; vertical-align: bottom; } .number { text-align: right; } }
 """
+WHOLE_ROWS = 20  # a table of at most so many rows is never cut by the end of a printed page; a longer one may not fit on one
 SETUP = "window.MathJax = {startup: {typeset: false}, options: {enableMenu: false}};"  # only tex2mml is used, as on GitHub's page
 DRAW = """
 const plain = document.createElement('textarea');  // the API escapes a formula's < > & twice, and GitHub's page decodes them once more
@@ -44,6 +47,15 @@ MathJax.startup.promise.then(() => {
     const tex = plain.value.trim().replace(/^\\$+|\\$+$/g, '');
     try { el.innerHTML = MathJax.tex2mml(tex, {display: el.classList.contains('js-display-math')}); }
     catch (error) { el.innerHTML = '<merror>' + String(error) + '</merror>'; }
+  });
+  const number = /^[\\s~\u2248<>+\u2212-]*\\d[\\d,.]*(\\s*(%|\u00b1|\u00d7|points?|ms|s|min|h)?\\s*[\\d.,]*\\s*%?)$/;  // a cell that is a number, with its sign, unit or error
+  document.querySelectorAll('table').forEach((table) => {
+    const rows = [...table.querySelectorAll('tbody tr')];
+    if (rows.length <= WHOLE_ROWS) table.classList.add('whole');
+    [...table.querySelectorAll('thead th')].forEach((head, column) => {
+      const cells = rows.map((row) => row.children[column]).filter((cell) => cell && cell.textContent.trim());
+      if (cells.length && cells.every((cell) => number.test(cell.textContent.trim()))) [head, ...cells].forEach((cell) => cell.classList.add('number'));
+    });
   });
   document.querySelectorAll('script, style[id^=MJX]').forEach((s) => s.remove());
 });
@@ -113,7 +125,7 @@ def draw(rendered: str, title: str, pictures: dict[str, Path], out: Path, browse
     page, pdf = out / "page.html", out / "page.pdf"
     body = f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>{html.escape(title)}</title><style>{STYLE}</style></head><body>{_pictures(rendered, pictures)}'
     with tempfile.NamedTemporaryFile("w", suffix=".html", dir=out, delete=False) as draft:
-        draft.write(f'{body}<script>{SETUP}</script><script src="{mathjax().as_uri()}"></script><script>{DRAW}</script></body></html>')
+        draft.write(f'{body}<script>{SETUP}</script><script src="{mathjax().as_uri()}"></script><script>const WHOLE_ROWS = {WHOLE_ROWS};{DRAW}</script></body></html>')
     source = Path(draft.name)
     try:
         page.write_text(run_browser([program, f"--virtual-time-budget={DRAW_MILLISECONDS}", "--dump-dom", source.as_uri()]))

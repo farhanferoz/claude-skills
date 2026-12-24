@@ -17,9 +17,9 @@ Follow it for any doc that explains code, maths, or experiment results.
   which split (train / val / test) it plots.
 
 ## 2. Define before you narrate
-- Write a **Notation** block first: a table headed `| Symbol | Meaning |` with every symbol, defined once. A long note gives a section
-  that brings its own symbols such a table at its start; a symbol there holds for that section. One symbol, one meaning.
-- Write a **Definitions** block next: every named term, with its formula when one
+- Say each symbol in words where it first stands, before the formula that uses it: "the noise variance $s^2$", "$n_k$, the number of rows of
+  pattern $k$". No table of symbols: nobody looks up one place while reading another (24 Dec 2026). One symbol, one meaning, in the whole note.
+- Define every named term, with its formula when one
   exists, *before* it appears in prose.
 - The appendix *derives*; it is not where basic terms are introduced.
 - Expand every acronym on first use.
