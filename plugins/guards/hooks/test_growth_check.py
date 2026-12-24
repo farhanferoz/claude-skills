@@ -49,6 +49,7 @@ import fnmatch
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -300,18 +301,18 @@ def added_files(files: list[str], cmd: str, repo: Path, root: Path, untracked: b
     return matching(files, [spec for spec in specs if spec not in ADD_TRACKED], repo, root)
 
 
-def select(root: Path, repo: Path, base: str, cmd: str, amend: bool) -> tuple[FileSet, int]:
-    """The test files the commit will include and how each is read, and the untracked test files left out."""
-    tracked = [p for p in names(root, "diff", "--name-only", base, "--") if is_test_file(p)]
-    staged = [p for p in names(root, "diff", "--cached", "--name-only", base, "--") if is_test_file(p)]
-    untracked = [p for p in names(root, "ls-files", "--others", "--exclude-standard") if is_test_file(p)]
+def select(root: Path, repo: Path, base: str, cmd: str, amend: bool, wanted: Callable[[str], bool] = is_test_file) -> tuple[FileSet, int]:
+    """The files of the kind `wanted` (test files) the commit will include and how each is read, and the untracked ones left out."""
+    tracked = [p for p in names(root, "diff", "--name-only", base, "--") if wanted(p)]
+    staged = [p for p in names(root, "diff", "--cached", "--name-only", base, "--") if wanted(p)]
+    untracked = [p for p in names(root, "ls-files", "--others", "--exclude-standard") if wanted(p)]
     new = added_files(untracked, cmd, repo, root, untracked=True)
     invocations = commit_invocations(cmd)
     if invocations is None:
         everything = tracked + new
         whole = FileSet(frozenset({FileSource.WHOLE_TREE}), tuple(dict.fromkeys(everything)), frozenset(everything))
         return whole, len(untracked) - len(new)
-    in_head = [p for p in names(root, "diff", "--name-only", "HEAD^", "HEAD", "--") if is_test_file(p)] if amend else []
+    in_head = [p for p in names(root, "diff", "--name-only", "HEAD^", "HEAD", "--") if wanted(p)] if amend else []
     files: list[str] = []
     worktree: list[str] = []
     sources: set[FileSource] = set()

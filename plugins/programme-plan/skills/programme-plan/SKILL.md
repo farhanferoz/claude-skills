@@ -170,6 +170,11 @@ work starts:
    those of the plan's checkboxes; with one item `Result:` may be left out. Mark a finished batch
    DONE in its head, before the first colon (`- Batch 2 DONE, <name>: ...`); a DONE further along
    the line (an item's own) does not count. Session start prints the first open one as CURRENT BATCH.
+   Before `Validation:` stands what the batch runs, `Runs: networks (job 4933); trees (waits for the
+   faster search code); check (done).`, or `Runs: none, <why>`. The runs whose settings are settled are
+   submitted first, whole, on one job sheet; code is written while they run. In the projects of
+   `~/.claude/config/runs_first.toml` a guard refuses code until every run has its job number, is done
+   or waits for something named.
 5. **One batch a session.** *Start:* read the batch's line, the design it names and the
    rulings on it; state its validation and its prediction. *End:* the validation has run,
    the review is done, the line is marked DONE with its evidence; checkpoint, clear.

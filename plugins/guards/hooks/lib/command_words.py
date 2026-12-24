@@ -63,6 +63,7 @@ class Word:
 class Command:
     words: list  # list[Word]; words[0] is the command word (empty for a bare VAR=val)
     assigns: dict = field(default_factory=dict)  # leading VAR=val, incl. after `env`
+    writes: tuple = ()  # the files its `>` and `>>` write to, `2>&1` and the like left out
 
     @property
     def name(self):
@@ -237,9 +238,22 @@ def _ssh_wrappers():
         return set()
 
 
+OUTPUT = re.compile(r"^(?:\d*|&)>{1,2}\|?(.*)$", re.DOTALL)  # `>f`, `2>f`, `&>f`, `>>f`, `>|f` (bash syntax, a fact)
+
+
+def _written(words):
+    """The target of each output redirect: in its own word (`>f`) or the next one (`> f`)."""
+    for i, word in enumerate(words):
+        m = OUTPUT.match(word.text) if word.redirect else None
+        target = m and (m.group(1) or (words[i + 1].text if i + 1 < len(words) else ""))
+        if target and not target.startswith("&"):
+            yield target
+
+
 def _emit(words, out):
     """Strip keywords, redirections and prefixes; record the command and recurse into
     `bash -c`, `eval` and `ssh host cmd`."""
+    writes = tuple(_written(words))
     words = [w for w in words if not w.redirect]
     assigns = {}
     i = 0
@@ -276,7 +290,7 @@ def _emit(words, out):
         else:
             break
     rest = words[i:]
-    cmd = Command(rest, assigns)
+    cmd = Command(rest, assigns, writes)
     out.append(cmd)
     if not rest:
         return
