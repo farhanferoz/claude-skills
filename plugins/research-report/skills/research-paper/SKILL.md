@@ -6,8 +6,7 @@ description: >-
   answers to reviewers and the final version. Use when asked to plan, outline, draft or write a paper for a
   conference or a journal; to agree a paper's key messages; to check a draft's claims and numbers against the stored
   results; to check a bibliography; to bring a finished draft into the author's own voice; or to answer the reviews
-  of a paper of theirs. NOT for a study plan shared with collaborators (research-plan), a technical note (research-
-  report), a GitHub results note (results-note), a funding application (review-panel), or a theory paper.
+  of a paper of theirs. NOT for a study plan shared with collaborators (research-plan), a technical note (research-report), a GitHub results note (results-note), a funding application (review-panel), or a theory paper.
 ---
 
 # Writing a paper with its author

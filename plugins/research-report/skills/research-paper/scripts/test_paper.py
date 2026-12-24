@@ -290,6 +290,11 @@ def test_refs_refuses_an_entry_made_of_two_works_and_shows_what_it_could_not_che
 def test_skeleton_gives_first_sentences_only() -> None:
     text = "# One\nA model of Smith et al. is used at 0.5 K. Then more.\n\nSecond paragraph\nhere. More."
     assert p.skeleton(text) == "ONE\n- A model of Smith et al. is used at 0.5 K.\n- Second paragraph here."
+    latex = (
+        "\\section{Two}\n\\label{sec:two}\n\n% a remark\n\\textbf{Late.}\nThe loss is\n\\begin{equation}\n a = b ,\n\\end{equation}\nwhere b is known. More.\n\n"
+        "\\begin{equation}\n c\n\\end{equation}\n\n\\paragraph{Early.} It rises. More.\n\n\\clearpage \\appendix"
+    )
+    assert p.skeleton(latex) == "TWO\n- [Late] The loss is where b is known.\n- [Early] It rises."
 
 
 def test_status_asks_for_the_venue_and_the_writing_style_until_both_are_there(folder: Path) -> None:

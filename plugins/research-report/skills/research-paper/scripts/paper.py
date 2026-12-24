@@ -575,21 +575,25 @@ def status(paper: Paper) -> str:
 
 
 def skeleton(text: str) -> str:
-    """Headings, and the first sentence of every paragraph."""
+    """Headings, and the first sentence of every paragraph; after a label in bold at its head ("Results."), the sentence that follows the label."""
     body = text.split("\\begin{document}", 1)[-1].split("\\end{document}")[0]
-    body = re.sub(r"\\begin\{(figure|table|equation|align|tabular|thebibliography)\*?\}.*?\\end\{\1\*?\}", "\n\n", body, flags=re.DOTALL)
-    body = re.sub(r"(?m)^(#+ .*|\\(?:sub)*section\*?\{.*?\}(?:\\label\{.*?\})?)", r"\n\n\1\n\n", body)
+    body = re.sub(r"(?m)(?<!\\)%.*$|\\label\{[^{}]*\}", "", body)
+    body = re.sub(r"\\begin\{(figure|table|tabular|thebibliography)\*?\}.*?\\end\{\1\*?\}", "\n\n", body, flags=re.DOTALL)
+    body = re.sub(r"\s*\\begin\{(equation|align)\*?\}.*?\\end\{\1\*?\}", " ", body, flags=re.DOTALL)  # a sentence may go on after it
+    body = re.sub(r"(?m)^(#+ .*|\\(?:sub)*section\*?\{.*?\})", r"\n\n\1\n\n", body)
     lines = []
     for paragraph in re.split(r"\n\s*\n", body):
         text_of_it = paragraph.strip()
         if heading := re.match(r"#+ (.*)|\\(?:sub)*section\*?\{(.*?)\}", text_of_it):
             lines += ["", (heading[1] or heading[2]).upper()]
-        elif text_of_it and text_of_it[0] not in "|!<":
+        elif text_of_it and text_of_it[0] not in "|!<" and re.search(r"[a-z] [a-z]", re.sub(r"\\[a-zA-Z]+(?:\[[^\]]*\])?\{[^{}]*\}", "", text_of_it)):  # not commands alone
+            label = re.match(r"(?:\\(?:textbf|paragraph)\{([^{}]*)\}|\*\*(.+?)\*\*)\s*", text_of_it)
+            named = f"[{(label[1] or label[2]).rstrip('.')}] " if label else ""
             # an abbreviation, an initial or a decimal point does not end a sentence
             ends = r"(?<!\bet al)(?<!\be\.g)(?<!\bi\.e)(?<!\bcf)(?<!\bvs)(?<!\bFig)(?<!\bEq)(?<!\bSec)(?<![^\d\s]\s[A-Z])(?<!^[A-Z])[.?!](?=\s+[\\A-Z(“\"$])"
-            sentence = wording.flat(text_of_it)
+            sentence = wording.flat(text_of_it[label.end() :] if label else text_of_it)
             end = re.search(ends, sentence)
-            lines.append(f"- {sentence[: end.end()] if end else sentence}")
+            lines.append(f"- {named}{sentence[: end.end()] if end else sentence}")
     return "\n".join(lines).strip()
 
 
