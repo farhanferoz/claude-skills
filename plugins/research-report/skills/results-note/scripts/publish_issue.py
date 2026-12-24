@@ -112,6 +112,7 @@ DISPLAY_MATH_CLASS = "js-display-math"
 PLACEHOLDER_URL = "https://example.invalid/uploaded/{name}"
 DATA_FILE_TYPES = {".csv"}  # what a note links for its full numbers
 # The reader's brief, and where its lists go.
+PARAGRAPH_START = 110  # characters of a changed paragraph in the reader's brief: enough to find it on the page
 READER_BRIEF = Path(__file__).resolve().parents[1] / "references" / "reader_brief.md"
 SECTION_RE = re.compile(r"^## ", re.MULTILINE)
 
@@ -466,16 +467,34 @@ def build_body(
     return rewrite_images(note_check.unwrap(text), base_dir, uploader).rstrip() + "\n"
 
 
-def sections(body: str) -> dict[str, str]:
-    """Each section of a body by its fingerprint: the hash of its words, so a figure's address and a line break change nothing. The part above the first heading counts as one."""
+def section_texts(body: str) -> dict[str, str]:
+    """The text of each section of a body by its fingerprint: the hash of its words, so a figure's address and a line break change nothing. The part above the first heading counts as one."""
     cuts = [0, *(m.start() for m in SECTION_RE.finditer(note_check.masked_code(body))), len(body)]
     found = {}
     for start, end in itertools.pairwise(cuts):
         text = body[start:end].strip()
         if text:
             words = " ".join(IMAGE_LINK_RE.sub(r"![\1]", text).split())
-            found[hashlib.sha256(words.encode()).hexdigest()[:12]] = text.splitlines()[0].lstrip("# ")
+            found[hashlib.sha256(words.encode()).hexdigest()[:12]] = text
     return found
+
+
+def sections(body: str) -> dict[str, str]:
+    """The first line of each section of a body by its fingerprint (`section_texts`)."""
+    return {mark: text.splitlines()[0].lstrip("# ") for mark, text in section_texts(body).items()}
+
+
+def paragraphs(text: str) -> list[str]:
+    """The paragraphs, tables and display formulas of a text, each as one line of words; a figure's address is left out."""
+    return [" ".join(IMAGE_LINK_RE.sub(r"![\1]", part).split()) for part in re.split(r"\n\s*\n", text) if part.strip()]
+
+
+def changed_paragraphs(text: str, posted: str) -> list[str]:
+    """The paragraphs of a section that the ``posted`` issue does not have word for word; none when it shares no paragraph with it: the whole section is new."""
+    before = set(paragraphs(posted))
+    found = paragraphs(text)
+    changed = [part for part in found if part not in before]
+    return changed if len(changed) < len(found) else []
 
 
 def unread(body: str, posted: str, report: str) -> dict[str, str]:
@@ -495,10 +514,16 @@ def refuse_unread(body: str, posted: str, report: str) -> None:
         raise NoteRefusedError(msg + "\n  ".join(problems))
 
 
-def write_brief(out_dir: Path, pdf: Path, left: dict[str, str]) -> None:
-    """Write the reader's brief for the sections ``left`` beside the page."""
+def write_brief(out_dir: Path, pdf: Path, left: dict[str, str], body: str, posted: str) -> None:
+    """Write the reader's brief for the sections ``left`` of ``body`` beside the page; of a section the ``posted`` issue has in part, only the changed paragraphs."""
     brief = READER_BRIEF.read_text().split("\n---\n", 1)[1].strip()
-    listed = "\n".join(f"- {mark} {heading}" for mark, heading in left.items())
+    texts = section_texts(body)
+    lines = []
+    for mark, heading in left.items():
+        changed = changed_paragraphs(texts[mark], posted)
+        lines += [f"- {mark} {heading}" + (": judge ONLY these changed paragraphs, given by their first words" if changed else "")]
+        lines += [f"  - {part[:PARAGRAPH_START]}" for part in changed]
+    listed = "\n".join(lines)
     (out_dir / "reader_brief.md").write_text(brief.replace("<PAGE>", str(pdf)).replace("<SECTIONS>", listed).replace("<REPORT>", str(out_dir / "reader_report.md")) + "\n")
 
 
@@ -570,7 +595,7 @@ def main(argv: list[str] | None = None) -> int:
         refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):
-            write_brief(out_dir, pdf, left)
+            write_brief(out_dir, pdf, left, draft, posted)
             print(f"[publish_issue] {len(left)} sections that nobody has read; the reader's brief: {out_dir / 'reader_brief.md'}")
         if args.publish:
             refuse_local_data(draft)

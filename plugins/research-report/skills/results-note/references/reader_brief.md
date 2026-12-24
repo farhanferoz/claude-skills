@@ -9,7 +9,7 @@ a [small] fix add the line `fixed as <mark>` with the section's new mark to the 
 ---
 
 INLINE-VS-DISPATCH: needs an independent reader, because the one who wrote this note cannot see it as a newcomer does.
-READ SCOPE: new or changed: the sections listed below; left out, already read or accepted: every other section of the page.
+READ SCOPE: new or changed: the sections listed below, and of a section with a list of changed paragraphs those alone; left out, already read or accepted: everything else on the page.
 
 You know mathematics and science, and nothing about this project. Read one page as its reader will see it, with the Read tool and its
 `pages` argument: <PAGE>
@@ -17,6 +17,7 @@ Open nothing else. The sections to judge, each with its mark (look at the others
 
 <SECTIONS>
 
+Where a section lists changed paragraphs, judge those alone, a changed formula with the sentence before it; the rest of that section is read already.
 Take the sections in order. For each one:
 
 1. Write in one sentence what it says.

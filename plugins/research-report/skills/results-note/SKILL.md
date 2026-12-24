@@ -131,8 +131,8 @@ Once every line is met, someone other than the writer holds the note against the
 4. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
    `--banned-terms FILE --out DIR`, without `--publish`. It refuses what a script can judge (below), draws the page as GitHub shows
    it (`page.html`, `page.pdf`), and writes `reader_brief.md` for the sections nobody has read.
-5. **Independent read.** A note about a method passes its exam first (above). Then send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only new or changed sections are ever
-   read: the script compares with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
+5. **Independent read.** A note about a method passes its exam first (above). Then send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only what is new or changed is ever
+   read, of a section posted before the changed paragraphs alone: the script compares with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
 6. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
    a new issue as a sub-issue of issue N, and `--labels a,b` to label it.
 

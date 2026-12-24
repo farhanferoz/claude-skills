@@ -4,6 +4,7 @@ Run: python3 -m pytest plugins/research-report/skills/results-note -q   (under a
 """
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -95,6 +96,18 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     assert str(out / "page.pdf") in brief
     assert "<SECTIONS>" not in brief
     assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json"), "--publish"]) == 1
+
+
+def test_the_reader_of_a_small_change_gets_the_change_alone(tmp_path: Path) -> None:
+    posted = "# Title\n\nAn old paragraph.\n\n![A](https://h.org/old.png)\n\n## Kept\n\nAs it was.\n"
+    body = posted.replace("old.png", "new.png").replace("## Kept", "A new\nparagraph with $x$.\n\n$$\nx = 1\n$$\n\n## Kept") + "\n## New\n\nAll of it new.\n"
+    pi.write_brief(tmp_path, tmp_path / "page.pdf", pi.unread(body, posted, ""), body, posted)
+    brief = (tmp_path / "reader_brief.md").read_text()
+    assert "  - A new paragraph with $x$.\n  - $$ x = 1 $$\n" in brief
+    assert "An old paragraph" not in brief
+    assert "![A]" not in brief  # the same picture at another address
+    assert "Kept" not in brief
+    assert re.search(r"^- [0-9a-f]{12} New$", brief, re.MULTILINE)  # a new section is read whole
 
 
 def test_banned_terms_refused_in_prose_with_their_replacement(tmp_path: Path) -> None:
