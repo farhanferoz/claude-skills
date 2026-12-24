@@ -153,8 +153,12 @@ in colour or small print. The plainest drawing that passes wins.
   a panel; 2026-10-19 trimmed figure 1 to three panels on the owner's word.)
 - **Every mark type in the legend** (bars, whiskers, circles, stars, dashed lines).
 - **Nothing drawn where nothing was measured.** Print the places of the values before choosing the axis. A line never
-  runs over a gap in them: leave it open or mark every value with a dot. A stretch squeezed into an upright line, at
+  runs over a gap in them: leave it open. A curve with many values is a thin line without dots; dots only where values stand
+  apart, never so many that they run into a band (24 Dec 2026, 441 dots on one curve). A stretch squeezed into an upright line, at
   either end, means the wrong axis: try a square root or a logarithm, then look at both ends again (24 Dec 2026, a curve scored at 0 and then at every 50th count).
+- **It can be seen, or it is not drawn.** No faded picture, no almost white map, no box with "almost none" in it: what is left
+  out is a plain grey box, what is nearly nothing is a number (24 Dec 2026). Before a picture is chosen for a quantity, look at its smallest case: if that one is empty
+  by construction, the form is wrong.
 - **Crowding:** a static figure keeps its main models and moves variants to their own figure (above);
   an interactive page may keep all items with context faint and hover/click focus. Never drop silently.
 - **Text:** nothing a reader must read to understand the figure. Axis label = a few words that
