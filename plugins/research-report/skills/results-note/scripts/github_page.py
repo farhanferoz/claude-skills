@@ -33,7 +33,7 @@ body { max-width: 860px; margin: 24px auto; padding: 0 16px; font: 14px/1.5 -app
 h1, h2 { border-bottom: 1px solid #d1d9e0; padding-bottom: .3em; } h1 { font-size: 2em; } h2 { font-size: 1.5em; margin-top: 24px; }
 table { border-collapse: collapse; display: block; max-width: 100%; overflow: auto; } th, td { border: 1px solid #d1d9e0; padding: 6px 13px; }
 tr:nth-child(2n) { background: #f6f8fa; } img { max-width: 100%; } math { font-size: 1.1em; } .flash-error { background: #ffebe9; border: 1px solid #ff8182; padding: 8px; }
-@page { size: A4; margin: 14mm; } @media print { h2 { break-after: avoid; } tr, img { break-inside: avoid; } }
+@page { size: A4; margin: 14mm; } @media print { h2 { break-after: avoid; } tr, img { break-inside: avoid; } img { max-height: 225mm; } }  /* a tall picture stays whole, under its heading */
 """
 SETUP = "window.MathJax = {startup: {typeset: false}, options: {enableMenu: false}};"  # only tex2mml is used, as on GitHub's page
 DRAW = """
