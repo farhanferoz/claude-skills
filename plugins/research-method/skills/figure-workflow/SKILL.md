@@ -152,6 +152,9 @@ in colour or small print. The plainest drawing that passes wins.
   get a panel follows the message (above); the rest stay in the table. (2026-09-29 said every measure gets
   a panel; 2026-10-19 trimmed figure 1 to three panels on the owner's word.)
 - **Every mark type in the legend** (bars, whiskers, circles, stars, dashed lines).
+- **Nothing drawn where nothing was measured.** Print the places of the values before choosing the axis. A line never
+  runs over a gap in them: leave it open or mark every value with a dot. A stretch squeezed into an upright line, at
+  either end, means the wrong axis: try a square root or a logarithm, then look at both ends again (24 Dec 2026, a curve scored at 0 and then at every 50th count).
 - **Crowding:** a static figure keeps its main models and moves variants to their own figure (above);
   an interactive page may keep all items with context faint and hover/click focus. Never drop silently.
 - **Text:** nothing a reader must read to understand the figure. Axis label = a few words that
