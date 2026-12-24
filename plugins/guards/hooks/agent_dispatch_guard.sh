@@ -206,6 +206,35 @@ OTHER_MODEL_RE = re.compile(r"must\s+run\s+on\s+another\s+model\s+because\s+\S",
 # a line of its own, what is new or changed and what is left out as already read; the caller cannot write that line without
 # looking. The script cannot check that the line is true: it is logged with the pass.
 SCOPE_RE = re.compile(r"^\s*READ SCOPE:\s*new or changed:\s*\S.*;\s*left out, already read or accepted:\s*\S", re.I | re.M)
+# ONE PART OF A SETTLED BATCH (2026-12-24). Two medium workers that built parts with files of
+# their own came back in 4 and 25 minutes while the session built the core, and honest estimates would have been refused: the
+# 30 minutes measure a worker one waits for. A part is let through when the line names the settled plan, the worker's
+# files, what the session itself builds meanwhile, and its files. The script checks that the plan is there and that no
+# file is named on both sides; that the two are really built at the same time is for whoever reads the log.
+BATCH_RE = re.compile(r"part\s+of\s+a?\s*settled\s+batch:\s*(\S.*?);\s*its\s+files:\s*(\S.*?);\s*meanwhile\s+I\s+build:\s*(\S.*?);"
+                      r"\s*my\s+files:\s*(\S.*)$", re.I)
+BATCH_FORM = ("part of a settled batch: <path of the plan or spec>; its files: <a, b>; meanwhile I build: <what>; my files: <c, d>")
+
+
+def _files(listed):
+    """The paths a list names, comparable: `./x/` and `x` are one."""
+    names = (part.strip().strip("`'\"") for part in re.split(r"[,\s]+", listed))
+    return {os.path.normpath(os.path.join(PROJECT, os.path.expanduser(n))) for n in names if re.search(r"[./]", n) and n.strip("./")}
+
+
+def batch_part(m):
+    """(passes, label) for one part of a settled batch."""
+    plan = os.path.join(PROJECT, os.path.expanduser(m[1].strip().strip("`'\"")))
+    if not os.path.isfile(plan):
+        return False, "batch-plan-not-found"
+    theirs, mine = _files(m[2]), _files(m[4])
+    if not (theirs and mine):
+        return False, "batch-files-not-named"
+    if any(a == b or a.startswith(b + os.sep) or b.startswith(a + os.sep) for a in theirs for b in mine):
+        return False, "batch-files-shared"
+    return True, "batch-part"
+
+
 # After a worker overclaimed, a stated runtime earns a worker again only when it names what it is calibrated on
 # (owner 2026-11-29 "y": one bad estimate locked workers out for the whole session; ask for a calibrated one instead).
 CALIBRATED_RE = re.compile(r"calibrated\s+(?:on|from|by|against)\s+\S+", re.I)
@@ -299,7 +328,10 @@ def design_agreed(text):
 
 
 def earned(reason):
-    """(passes, label) for the text after the mark: a stated runtime >= MIN_RUNTIME_MIN or an independent reader."""
+    """(passes, label) for the text after the mark: a stated runtime >= MIN_RUNTIME_MIN, an independent reader, another model
+    or one part of a settled batch."""
+    if part := BATCH_RE.search(reason):
+        return batch_part(part)
     if READER_RE.search(reason):
         return True, "independent-reader"
     if OTHER_MODEL_RE.search(reason):
@@ -358,7 +390,7 @@ def check_facts(kind, text, ti, exempt):
         if a and a[1] and not (READER_RE.search(line0) or OTHER_MODEL_RE.search(line0)):
             return "worker-already-reported"
         return ""
-    if READER_RE.search(line0) or CALIBRATED_RE.search(line0) or OTHER_MODEL_RE.search(line0):
+    if READER_RE.search(line0) or CALIBRATED_RE.search(line0) or OTHER_MODEL_RE.search(line0) or BATCH_RE.search(line0):
         return ""
     for name, (start, end, text0) in agents.items():
         m = RUNTIME_RE.search(text0.split(MARK, 1)[1].splitlines()[0]) if MARK in text0 else None
@@ -474,7 +506,8 @@ if INLINE_MODE != "off":
             "Blocked (%s): this %s does not open with an inline-vs-dispatch line "
             "that earns a worker. Doing the work in the main session is the "
             "default; a worker must earn its brief by its run time, by needing "
-            "an independent reader, or by work this model must not do. Citing a "
+            "an independent reader, by work this model must not do, or as one part "
+            "of a settled batch that is built while you build another. Citing a "
             "rule is not a reason.\n"
             "FIRST ask: do I already hold the context (paths, environment, the "
             "diagnosis)? If writing the brief means TRANSCRIBING facts you "
@@ -486,6 +519,8 @@ if INLINE_MODE != "off":
             "       %s runtime ~N min (N >= 30) of independent wall-clock while "
             "I do X  -- or --  needs an independent reader because Y  -- or --  "
             "must run on another model because Y\n"
+            "     or, for a part with files of its own (none on both sides, the plan "
+            "there on disk): %s %s\n"
             "     A reader's brief also carries `READ SCOPE: new or changed: ...; left "
             "out, already read or accepted: ...`.\n"
             "  3. A SendMessage that adds NO work opens with `INFO:` instead.\n"
@@ -495,7 +530,7 @@ if INLINE_MODE != "off":
             "before a /clear or a restart, add its UTC day after the closing "
             "quotation mark: `\"...\" (typed 2026-12-21)`.\n"
             "If neither fits, do it inline; if you think this block is wrong, "
-            "say so and ask (D15)." % (why, kind, MARK),
+            "say so and ask (D15)." % (why, kind, MARK, MARK, BATCH_FORM),
             file=sys.stderr)
         sys.exit(2)
 
