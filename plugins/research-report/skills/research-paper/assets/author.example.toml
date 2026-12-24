@@ -1,0 +1,13 @@
+# Whose papers these are, what the author allows, and the rules they give for EVERY paper. `library.py init` writes the
+# first lines; the rules are added as the author gives them. One author a folder, private.
+name = "Ann Example"
+as_printed = ["A. Example"]
+spelling = "British"
+consent = "how and when the author agreed that their papers are kept here"
+sound_most_like_them = []          # ids of the papers they name
+
+# An example of a rule: a tally of wins hides how large each difference is.
+[[refuse]]
+pattern = '\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:out )?of (?:the |our )?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:systems|cases|cells|comparisons|scores|measures|metrics|problems|tasks|data ?sets|benchmarks|settings)\b|\b(?:better|best|ahead|wins?|level|worse) (?:in|on) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b'
+why = "no tally of wins: say how large each difference is"
+allow = []

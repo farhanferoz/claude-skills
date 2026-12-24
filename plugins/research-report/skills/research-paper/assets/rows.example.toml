@@ -1,0 +1,14 @@
+# What the paper is about. Every table and figure script reads this file, and `check` refuses a claim on anything else.
+# The names are the ones the result files use; the value is the name the paper prints.
+
+[systems]
+large = "Large grid"
+
+[models]
+ours = "Our model"
+rival = "Rival model"
+
+[[source]]                         # the result files the paper may rest on
+path = "data/*.csv"
+system = "system"                  # the columns that name the system and the model; leave out if there is none
+model = "model"

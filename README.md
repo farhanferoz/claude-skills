@@ -100,6 +100,12 @@ and no code access can read start to finish.
 
 - **`ai-patterns`** — measures formulaic "AI writing" patterns in prose against a baseline you calibrate from your
   own writing (`scan.py`). It is not an authorship detector and must not be used as one.
+- **`research-paper`** — writes a scientific paper with its author, one agreed page at a time: criticisms and answers,
+  key messages, outline, figures, plain draft, the author's own voice, submission. `paper.py` keeps the agreed pages and
+  a register of claims, and refuses a claim whose stored result no longer shows it, a weak result left out, a pattern
+  the author does not allow, a bibliography entry made of two works, or a rewrite that changes a number or a citation.
+  `library.py` keeps an author's past papers in a private folder outside the skill, with their consent. Needs Python
+  3.11 or later, `pandoc`, and `pdftotext` for the page limit.
 - **`research-plan`** — writes a research or paper plan that collaborators can act on. The PDF build refuses what
   a script can decide (a number with no measure in a table, symbols for results, blank first cells, a verdict its
   caveat undoes, undefined item ids, unlinked figure references); one fresh reader checks the rest before the

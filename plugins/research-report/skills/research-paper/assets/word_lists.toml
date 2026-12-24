@@ -1,0 +1,14 @@
+# Words that paper.py compare counts before and after a rewrite. Add a field's own words; nothing here is a style rule.
+
+# A unit after a number belongs to it: "3 s" and "3 hours" are different numbers.
+units = ["%", "s", "ms", "seconds", "minutes", "hours", "days", "years", "points", "times", "km", "m", "cm", "mm", "K", "GB", "MB", "Hz", "steps", "epochs", "members"]
+
+# Changes of these are listed for a reader, not refused.
+[listed]
+hedge = ["may", "might", "could", "can", "likely", "probably", "possibly", "perhaps", "appears", "appear", "seems", "seem", "suggests", "suggest", "about", "approximately", "roughly", "nearly", "almost"]
+limit = ["only", "except", "unless", "but", "however", "although", "not", "no", "without", "under", "within"]
+quantifier = ["all", "every", "each", "most", "many", "some", "several", "few", "any", "always", "never", "often", "sometimes", "none", "both"]
+tense = ["is", "are", "was", "were", "has", "have", "had", "will", "would"]
+recommendation = ["should", "must", "need", "needs", "recommend", "recommended", "required", "ought"]
+cause = ["due to", "because", "thus", "therefore", "hence", "since", "so that", "as a result", "consequently", "leads to", "causes", "caused by", "explains"]
+weight = ["important", "importantly", "significant", "significantly", "crucial", "key", "remarkable", "remarkably", "clearly", "strong", "strongly", "novel", "substantially"]

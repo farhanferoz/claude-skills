@@ -1,0 +1,11 @@
+# A venue's rules, one file a venue and year, in the library's venues/ folder. "unknown" is a rule nobody has read yet.
+name = "Example 2027"
+read = 2026-12-24                  # the day the addresses below were read
+sources = ["https://example.org/2027/call-for-papers"]
+pages = "unknown"                  # pages before the references
+blind = "unknown"                  # true or false
+style = "unknown"                  # the address of the style files
+statements = []                    # what has to stand in the paper, or in the form: impact, use of AI, limits, data
+use_of_ai = "unknown"              # what has to be declared, with its address
+contribution_types = []
+questions_to_reviewers = []        # the review form, for the reviewer of stage 7

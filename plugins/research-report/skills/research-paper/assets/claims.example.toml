@@ -1,0 +1,30 @@
+# The claims of the paper, one row each. The agent keeps this file; the author never needs to open it.
+# A number goes into the text only from a file that a script wrote. A difference, a share or a range is worked out by
+# that script and stored, so that one file and one row are enough. A claim over several files has a row for each.
+
+[[claim]]
+id = "cost-large-grid"
+message = 1
+kind = "cost"
+says = "the shortest words of the paper that hold the claim or the number"
+source = "data/cost.csv"
+find = "large,ours"                # words that stand in one row of the source
+against = "large,rival"            # for a comparison: the row of the other side, or a list of rows
+names = ["90%"]                    # numbers of `says` that name a thing and report nothing, as in "90% interval"
+new = "what is new in it, or the reference that already has it"
+weakest = "the one thing a critic would say"
+
+[[claim]]
+id = "small-grid-worse"
+message = 1
+kind = "spatial"
+says = "the sentence of the paper that says so"
+source = "data/scores.csv"
+find = "small,ours"
+against = "small,rival"
+weak = true                        # it speaks against us; then the next three are needed
+size = "how large"
+cause = "the likely cause"
+mend = "what would improve it"
+# dropped = "the author's own words that took it out"
+# narrows = "the id of the claim that was narrowed in the same step"
