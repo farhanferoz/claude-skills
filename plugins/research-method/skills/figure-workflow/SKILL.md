@@ -56,8 +56,8 @@ steps, in order, owner present or away:
    figure with Read either, since it shows on their screen: a worker looks and reports in words. 20 Dec: relabelled
    figures went back to the owner again and again ("The figures I've seen before").
 
-**A comment is about the set, not the figure it was made on.** Apply it at once to every figure with the same
-fault and say so ("the noise level is now on all four"). 18 Dec: the noise level, the problem names and the
+**A comment is about the rule it breaks, not the mark or the figure it was made on.** Say the rule, mend it in every panel
+and every figure of the set, and say so ("the noise level is now on all four"). 18 Dec: the noise level, the problem names and the
 baseline were each fixed on one figure and had to be asked for again on the others.
 
 ## 0a. The questions the owner keeps asking
@@ -152,10 +152,12 @@ in colour or small print. The plainest drawing that passes wins.
   get a panel follows the message (above); the rest stay in the table. (2026-09-29 said every measure gets
   a panel; 2026-10-19 trimmed figure 1 to three panels on the owner's word.)
 - **Every mark type in the legend** (bars, whiskers, circles, stars, dashed lines).
-- **Nothing drawn where nothing was measured.** Print the places of the values before choosing the axis. A line never
-  runs over a gap in them: leave it open. A curve with many values is a thin line without dots; dots only where values stand
-  apart, never so many that they run into a band (24 Dec 2026, 441 dots on one curve). A stretch squeezed into an upright line, at
-  either end, means the wrong axis: try a square root or a logarithm, then look at both ends again (24 Dec 2026, a curve scored at 0 and then at every 50th count).
+- **Nothing drawn where nothing was measured, by one rule in every panel.** Print the places of the values of every panel before
+  choosing the axis. A line never runs over a gap in them; the way out (another start of the curves, an axis, a missing value
+  scored) is taken in all panels alike, never dots or an opening in the ones with the gap. A curve with many values is a thin
+  line without dots. A stretch squeezed into an upright line at the falling end, or a few first values stretched into straight
+  pieces, means the wrong axis: look at both ends. A curve that still rises where it stops is marked as such. (24 Dec 2026: one figure
+  took three rounds, each of which mended one panel or one mark.)
 - **It can be seen, or it is not drawn.** No faded picture, no almost white map, no box with "almost none" in it: what is left
   out is a plain grey box, what is nearly nothing is a number (24 Dec 2026). Before a picture is chosen for a quantity, look at its smallest case: if that one is empty
   by construction, the form is wrong.
