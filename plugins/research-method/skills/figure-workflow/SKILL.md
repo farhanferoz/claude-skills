@@ -42,7 +42,7 @@ steps, in order, owner present or away:
    the owner with its open questions stated. Do not order a third.
    Where `figure_read.py` is installed (`hooks/lib/`, settings and questions in `config/figure_read.toml`), it writes the
    brief and keeps the record, and the guard refuses to send a figure with anything left open: `message`, then `dispatch`, which prints the
-   prompt to send, then the reader, then `keep` for what stays. `order FOLDER NAME ...` records the page's order, so that a reader sees first what the page
+   prompt to send, then the reader, then `keep` with a reason for what should stay: the second reader says whether each thing found is gone or its reason holds, and what is still wrong keeps the figure back. `order FOLDER NAME ...` records the page's order, so that a reader sees first what the page
    shows before the figure. The brief describes the reader, in the owner's words where they gave them: add nothing about what the reader knows. When the owner criticises a figure that passed, sharpen the question that
    should have caught it, in general words, and replace rather than add.
    In autocast the deck builder enforces the same for decks (`contracts:` in the deck spec).
