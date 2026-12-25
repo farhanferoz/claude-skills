@@ -69,6 +69,7 @@ A top-to-bottom pass; fix everything at once, not symptom-by-symptom:
 - [ ] every "Fig N" / "section N" cross-reference resolves and is consistent
 - [ ] every acronym expanded once
 - [ ] **no "section 0"**: the summary stays unnumbered; numbering starts at 1
+- [ ] **no formula lost**: after a cut every formula, derivation step and ± of the version before is still on the open page; only prose went
 - [ ] **math in math mode**: no formulas inside backticks; display math for load-bearing equations; ASCII LaTeX inside `$...$` (section 4b)
 - [ ] **ASCII only inside code spans**: no unicode root, half, norm or bracket glyphs; write `sqrt(...)`
 - [ ] **figures placed in-section**: in a PDF build, use `\floatplacement{figure}{H}` (float package) so figures render where written instead of piling up pages later

@@ -23,6 +23,11 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
   numbered nowhere in the note; a reference to one names it.
 - **At most three tables**, small ones, a worked example's included. The full numbers go into `data/<result>.csv` beside the note, linked where
   the result is told. To be posted, the file is committed to the project's repository and linked at a pinned commit.
+- **A shorter note loses prose, never maths or statistics** (25 Dec 2026, after a note was cut from 2,400 to 450 words with its formulas).
+  The model, the loss, how a prediction and its range are made, each
+  step of a derivation, the measure and the ± stay in the open page as display formulas, never folded away under "Details" (GitHub does not
+  draw a display formula there either). What goes: sentences that repeat a figure, a table or a formula, side numbers (into the data file),
+  and points a reader raised that a few words answer. Before a cut and after it, list the formulas: the list may not get shorter.
 - **No "we" and no "our"** in the text or on a figure. A method goes by its name ("the multiplier"), and the method, the test or the data is the subject. Who proposed
   something is said once, with the link. The script refuses it in a new note; a posted one keeps its voice. Papers keep "we".
 - **No table of symbols.** Each symbol is said in words where it first stands ("the noise variance $s^2$"), before its formula.
