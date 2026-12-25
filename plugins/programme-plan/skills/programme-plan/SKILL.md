@@ -216,7 +216,8 @@ One standard for every research project, agreed between two that run long studie
    numbers again before any new result counts: a stored model scored again, a stored search
    replayed, or one training step on a fixed batch, on the same rows and random draws. Exactly
    on the same set-up; on another machine, within the difference two runs of the unchanged code
-   show. A change meant to alter results shows old and new side by side on the same rows, seeds
+   show. The same holds for a new script that measures again something already measured: it gives
+   the stored number first, and refuses to print its table until it does. A change meant to alter results shows old and new side by side on the same rows, seeds
    and settings, and names the quoted results it touches: those stop counting until scored again.
 2. **What works stays the method** until its replacement is shown better on the same set-up and
    the owner adopts it. The same set-up means that the new one inherits from the old and states
