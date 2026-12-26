@@ -22,6 +22,17 @@ later step runs.
   the repository's issues); the workspace only links to them. Nothing is copied into both.
 - **Every plan or note is linked to its project** through the project relation field of its database.
 - **Tasks** go in only where the task database has a project field and each project's board is filtered by it.
+- **The state of a task whose answer opens further work** (26 December 2026). A task asks one question. What is left decides its state:
+
+  | What is left | State | On the task |
+  |---|---|---|
+  | something the claim needs: it is not safe without it | In progress | the needed work as a subtask under it |
+  | optional ideas alone | Done | the tag "Further ideas"; the ideas stand in its note |
+  | nothing | Done | no tag |
+
+  An idea that somebody picks up is a new task, linked both ways; the finished one is not reopened. The last section of the note lists the further work, each entry marked
+  needed or optional, in three lines: the idea, why it could help, the test that settles it. A task that a collaborator wrote or took keeps its words, its name and its state:
+  what it raises is a new task beside it.
 
 ## Before posting: read the workspace as it is now
 

@@ -60,7 +60,7 @@ A note with experiments has this order. A reader who knows none of the work must
    numbers before any picture of them holds the whole note, when
    it is shown and when it is posted. Where a method chooses, one section shows what it chose on each problem.
 8. **Conclusion**: a table of where the method helps, where it does not and what it falls back to, then what to use.
-9. **Limits**, at most four.
+9. **Limits**, at most four, then **Further work** where there is any: each entry needed or optional, with the test that settles it (the states of the tasks behind them: `research-plan`, `references/posting.md`, "Tasks").
 10. **References**.
 11. `## Internal sources`, always LAST: job ids, decision codes, local paths. The heading is matched exactly. It is
     dropped from everything published, and an internal code above it stops the publish.
