@@ -49,6 +49,11 @@ The owner of the workspace changes it. Every time, before saying where anything 
 5. Write the page links into the plan's source file and the session notes, and tell the reviewer exactly where to
    click (the page, the project tab that lists it).
 
+## Correcting pages that are posted
+
+Corrected in place by the short way in the results-note skill, "Correcting notes that are posted": the changed passages alone, one reader for new text, fetched back and compared.
+A page that a newer one replaces gets one line at its top with the link.
+
 ## When something lands wrong
 
 Say so at once, plainly. Remove only what you posted, and only with the reviewer's agreement; the workspace's

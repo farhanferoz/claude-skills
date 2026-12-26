@@ -142,6 +142,27 @@ explained before it is used, a long formula in a sentence, two equations in one 
 render; a formula the page does not draw; a section no reader has cleared. `--notation OVERVIEW.md` lets the symbols that a set's
 overview explains hold for its other notes.
 
+## Correcting notes that are posted
+
+A posted note is corrected by the short way below, never by the whole procedure. Several notes are gone through in one pass, with one go from the owner for all of them
+and one table of what changed at the end.
+
+1. **Save every page as it is now** and read it against what was found or decided since. Each note gets one of three outcomes:
+
+   | The note | What happens |
+   |---|---|
+   | is used and has something wrong, out of date or without its reason | that passage is corrected in place, with no dated remark |
+   | is replaced by a newer one | one line at the top, "Superseded.", with the link to the newer note. The text stays |
+   | is old and still right | nothing |
+
+2. **Corrections are pairs of old and new text** in one file, applied by a script that refuses an old text it does not find once.
+3. **Reading.** One fresh reader reads the new passages of all notes together, once, with a paragraph of context each. A changed number, link or word is checked by whoever
+   changed it. A page nobody changed is not read again.
+4. **Post, fetch again, compare** with the corrected text by script. A PDF of the note that is not built again says its date.
+5. **The owner is asked first** where a correction changes what a note concludes, and about any page that somebody else wrote.
+
+The same holds for pages in a shared workspace such as Notion.
+
 ## Maths on GitHub
 
 Display maths is `$$` on its own lines with a blank line before and after; inline maths is `$...$`. Never a
