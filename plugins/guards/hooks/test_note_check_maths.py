@@ -66,7 +66,7 @@ def test_a_page_with_more_braces_than_github_draws_is_refused() -> None:
 
 def test_a_working_note_is_held_to_its_tables_only_when_asked(tmp_path: Path) -> None:
     note = tmp_path / "n.md"
-    note.write_text(TABLE + "Here we use $q r_1$.\n")
+    note.write_text(TABLE + "The sum uses $q r_1$.\n")
     assert nc.check_note(str(note), figures=False) == []
     assert [f.kind for f in nc.check_note(str(note), figures=False, maths=True)] == [Kind.UNDEFINED_SYMBOL, Kind.SYMBOL_TABLE]
 
@@ -122,3 +122,9 @@ def test_a_result_opens_with_its_picture(body: str, bare: bool) -> None:
     assert bool(found) == bare
     assert not found or found[0].detail in (*body.split("\n")[0].split("## "), "above the first heading")
     assert nc.unpictured_results("n.md", "# T\n\n" + body, posted=body.replace("## 5.", "## 4.")) == []  # a correction of what its readers have, a section put in before it
+
+
+def test_first_person_is_found_in_prose_alone_and_a_posted_note_keeps_its_voice() -> None:
+    text = 'Our multiplier links the frames.\n\nThe owner wrote "can we do better", see [the page](https://x.org/we/our).\n\n`we` and $we$ are no prose.\n'
+    assert [(f.kind, f.line) for f in nc.first_person(text)] == [(Kind.FIRST_PERSON, 1)]
+    assert nc.first_person(text, posted="We trained it.") == []

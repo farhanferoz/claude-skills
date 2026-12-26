@@ -23,6 +23,8 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
   numbered nowhere in the note; a reference to one names it.
 - **At most three tables**, small ones, a worked example's included. The full numbers go into `data/<result>.csv` beside the note, linked where
   the result is told. To be posted, the file is committed to the project's repository and linked at a pinned commit.
+- **No "we" and no "our"** in the text or on a figure. A method goes by its name ("the multiplier"), and the method, the test or the data is the subject. Who proposed
+  something is said once, with the link. The script refuses it in a new note; a posted one keeps its voice. Papers keep "we".
 - **No table of symbols.** Each symbol is said in words where it first stands ("the noise variance $s^2$"), before its formula.
 - **One list of names.** The models of a note stand in one file that the calculation, the figures and the tables read, the same word everywhere;
   a name or number that was given up goes into the project's banned terms.

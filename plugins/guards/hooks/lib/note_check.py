@@ -17,7 +17,7 @@ standard?"): the standard itself said "a figure or a table". `unpictured_results
 numbers before any picture of them. It does not see whether the picture shows those numbers.
 
 The form check (2026-12-24: a note with 20 tables, a table of symbols and headings that were questions was not read): `unread_form` finds a heading that is a question, more tables than anybody reads, and a table of symbols. A
-symbol is explained in words where it stands. What a posted note already has may stay.
+symbol is explained in words where it stands. What a posted note already has may stay. `first_person` (2026-12-26) finds "we" and "our".
 
 Used by every caller below, so each rule exists once:
   * note_format_guard.sh (PreToolUse, Write|Edit): hard wraps and math fences in the text being written;
@@ -87,6 +87,7 @@ class Kind(StrEnum):
     UNPICTURED_RESULT = "results-without-a-picture"
     QUESTION_HEADING = "heading-that-is-a-question"
     TOO_MANY_TABLES = "more-tables-than-anybody-reads"
+    FIRST_PERSON = "first-person"
     SYMBOL_TABLE = "table-of-symbols"
 
 
@@ -422,6 +423,7 @@ _QUOTED = re.compile(r"\"[^\"]*\"|\u201c[^\u201d]*\u201d")
 _POWER = re.compile(r"\^\s*(?:\{[^{}]*\}|\\[A-Za-z]+|[^\s{])")
 _ARGUMENT = re.compile(r"\((?:[^()]|\([^()]*\))*\)|\\[lcdv]?dots(?![A-Za-z])")  # of a function: p_k(x) names p; and the dots of a list
 _RANGE = re.compile(r"\\[lcdv]?dots(?![A-Za-z])|\.\.")  # classes k = 1, ..., K name both ends
+_FIRST_PERSON = re.compile(r"\b(?:[Ww]e|[Oo]urs?|[Oo]urselves)\b")
 _SYMBOL_TABLE = re.compile(r"^[ \t>]*\|\s*\**(?:symbols?|notation)\**\s*\|.*\n[ \t>]*\|[ \t>:|-]+\n((?:[ \t>]*\|.*(?:\n|$))*)", re.MULTILINE | re.IGNORECASE)
 _GLOBAL_SECTION = re.compile(r"notation|symbols", re.IGNORECASE)
 
@@ -646,6 +648,20 @@ def unread_form(text: str, posted: str = "", max_tables: int = DEFAULT_MAX_TABLE
     return found
 
 
+def first_person(text: str, posted: str = "") -> list[Finding]:
+    """The lines in which a note says "we" or "our" of its writers.
+
+    Code, formulas, links' addresses and quoted words are left out. `posted`: a note whose readers already have it in that voice may stay so.
+    """
+    def spoken(note: str) -> list[int]:
+        plain = re.sub(r"\]\([^)\n]*\)", blank, _QUOTED.sub(blank, re.sub(r"\$[^$\n]+\$", blank, masked_code(note))))
+        return [_line(note, m.start()) for m in _FIRST_PERSON.finditer(plain)]
+    if spoken(posted):
+        return []
+    return [Finding(Kind.FIRST_PERSON, line, "\"we\" or \"our\": call each method by its name and make the method, the test or the data the subject")
+            for line in dict.fromkeys(spoken(text))]
+
+
 def check_note(path: str, *, figures: bool = True, maths: bool = False, page_width_px: int = DEFAULT_PAGE_WIDTH_PX,
                min_pt: float = DEFAULT_MIN_TEXT_PT) -> list[Finding]:
     """The checks on one note. `maths`: hold it to explained symbols, a picture for each result and the form that is read too, as a posted note is; a working note may define a symbol in
@@ -654,7 +670,7 @@ def check_note(path: str, *, figures: bool = True, maths: bool = False, page_wid
         text = fh.read()
     found = hard_wraps(text) + math_fences(text) + dead_links(path, text)
     if maths:
-        found += undrawable_maths(text) + unreadable_maths(text) + unpictured_results(path, text) + unread_form(text)
+        found += undrawable_maths(text) + unreadable_maths(text) + unpictured_results(path, text) + unread_form(text) + first_person(text)
     if figures:
         found += small_figure_text(path, text, page_width_px, min_pt)
     return found

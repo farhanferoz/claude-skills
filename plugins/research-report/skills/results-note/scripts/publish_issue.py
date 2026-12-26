@@ -12,7 +12,7 @@ Steps, in order:
    (CSV) beside the note may be linked in the dry run; to be posted it is committed and linked at a pinned commit.
 3. Render the body with GitHub's Markdown renderer, refuse a code block, italics inside maths, or a ``$$`` left unrendered, and
    draw the page as GitHub shows it (``github_page``): ``page.html`` and ``page.pdf`` in ``--out``.
-4. Refuse a heading that is a question, more tables than anybody reads, and a table of symbols (``note_check.unread_form``), but for what the
+4. Refuse a heading that is a question, more tables than anybody reads, a table of symbols and "we" or "our" (``note_check.unread_form``, ``first_person``), but for what the
    posted version already has. Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
    ``reader_brief.md`` for them, unless a section gives its result in tables or text before any picture of it
    (``note_check.unpictured_results``; a section posted that way may stay), or a line agreed with the owner is not on the page
@@ -302,7 +302,7 @@ def refuse_unread_form(text: str, posted: str) -> None:
     Raises:
         NoteRefusedError: naming each heading and table, and what to write instead.
     """
-    if found := note_check.unread_form(text, posted):
+    if found := note_check.unread_form(text, posted) + note_check.first_person(text, posted):
         raise NoteRefusedError("a form that nobody reads:\n" + note_check.summarise(found))
 
 
