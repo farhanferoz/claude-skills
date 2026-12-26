@@ -28,6 +28,10 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
   step of a derivation, the measure and the ± stay in the open page as display formulas, never folded away under "Details" (GitHub does not
   draw a display formula there either). What goes: sentences that repeat a figure, a table or a formula, side numbers (into the data file),
   and points a reader raised that a few words answer. Before a cut and after it, list the formulas: the list may not get shorter.
+- **Nothing is assumed without its reason** (26 Dec 2026, after a note justified a curve by the name of a principle). For each curve, form or number that a person
+  chose, and each thing taken as independent or as the same everywhere, the page has the reason worked out in formulas, why not the nearest other
+  choice, and what goes wrong where it is false, with the test or "not tested". A number in place of an adjective, a line each; the derivation where it
+  carries the method. The separate reader asks for all three.
 - **No "we" and no "our"** in the text or on a figure. A method goes by its name ("the multiplier"), and the method, the test or the data is the subject. Who proposed
   something is said once, with the link. The script refuses it in a new note; a posted one keeps its voice. Papers keep "we".
 - **No table of symbols.** Each symbol is said in words where it first stands ("the noise variance $s^2$"), before its formula.
