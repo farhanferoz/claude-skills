@@ -231,8 +231,8 @@ its own `autonomous_ask_guard` (not shipped here, to avoid double-registration).
 
 **Optional Superpowers companion.** `subagent-driven-development` points at a few
 sibling Superpowers skills — `superpowers:requesting-code-review` for the final
-whole-branch review, and `test-driven-development` / `using-git-worktrees` /
-`finishing-a-development-branch` in its Integration list. This plugin does **not**
+whole-branch review, and `test-driven-development` / `using-git-worktrees`
+in its Integration list; `merge-and-tag` is in this plugin. This plugin does **not**
 bundle them; those steps degrade to a generic review when they are absent. To get
 them, install the `superpowers` plugin from
 [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace)
