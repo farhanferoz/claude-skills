@@ -19,6 +19,13 @@ takes in (by path, glob, directory, `.`, -A/--all, -u) join the set, from the wo
 only when the same command `git add`s it (owner, 2026-11-03). A command that cannot be parsed counts the whole working
 tree (it over-counts rather than misses). A merge in progress is skipped (its tests were justified on their branch).
 
+A limit on the total (2026-12-27): a reason for each commit held nothing back. In one repository 634 of 1,416
+commits in five weeks raised the number, by 1 in the middle and 1,849 in all, each with its reason; 24 lowered it.
+So a repository named in ~/.claude/config/test_limits.toml has a most ([<folder that holds .git>] tests = N, lines =
+M): once it is reached, a commit that adds tests, or lines of test files, takes out as many. A commit that takes out
+more than it adds always passes. No file, or no entry: only the reason is asked. TEST_LIMITS_SETTINGS names another
+file (the self-test's).
+
 Fix recurrence (owner, 2026-11-29: "No point finding a problem doing a temporary fix which recurs again"; "Is there a
 gap in our process?"): a commit whose subject is a fix (`fix:`, `fix(scope):`, `fix!:`, or a plain `Fix`/`Fixes`/
 `Fixed`) must carry a `Recurrence:` line of at least three words: what was searched for the same failure, what earlier
@@ -49,6 +56,7 @@ import fnmatch
 import shlex
 import subprocess
 import sys
+import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -96,6 +104,17 @@ class Growth:
     grown: list[str]
     left_out: int  # untracked test files the command does not add
     sources: str
+    lines: int = 0
+    root: Path | None = None
+    base: str = ""
+
+
+@dataclass(frozen=True)
+class Size:
+    """How many tests a repository holds, or may hold, and how many lines of test files."""
+
+    tests: int
+    lines: int
 
 
 @dataclass(frozen=True)
@@ -344,18 +363,76 @@ def growth(repo: Path, amend: bool, cmd: str = "") -> Growth:
     if git(root, "rev-parse", "--verify", "-q", base) is None:
         base = (git(root, "hash-object", "-t", "tree", "/dev/null") or "").strip()
     chosen, left_out = select(root, repo, base, cmd, amend)
-    total, grown = 0, []
+    total, lines, grown = 0, 0, []
     for path in chosen.files:
         if path in chosen.worktree:
             file = root / path
             text = file.read_text(encoding="utf-8", errors="replace") if file.is_file() else None
         else:
             text = git(root, "show", f":{path}")
-        delta = count(path, text) - count(path, git(root, "show", f"{base}:{path}"))
+        before = git(root, "show", f"{base}:{path}")
+        delta = count(path, text) - count(path, before)
         total += delta
+        lines += (text or "").count("\n") - (before or "").count("\n")
         if delta > 0:
             grown.append(f"{path} +{delta}")
-    return Growth(total, grown, left_out, "+".join(sorted(chosen.sources)))
+    return Growth(total, grown, left_out, "+".join(sorted(chosen.sources)), lines, root, base)
+
+
+def limit_of(root: Path) -> tuple[str, Size] | None:
+    """The repository's name (the folder that holds its .git, so a worktree has its repository's) and its limit."""
+    settings = Path(os.environ.get("TEST_LIMITS_SETTINGS") or Path.home() / ".claude/config/test_limits.toml")
+    if not settings.is_file():
+        return None
+    shared = (git(root, "rev-parse", "--path-format=absolute", "--git-common-dir") or "").strip()
+    name = Path(shared).parent.name
+    stated = tomllib.loads(settings.read_text(encoding="utf-8")).get(name)
+    return (name, Size(stated["tests"], stated["lines"])) if stated else None
+
+
+def held(root: Path, base: str) -> Size:
+    """What the repository holds at `base`, over all its test files."""
+    listed = [line.split("\t", 1) for line in (git(root, "ls-tree", "-r", "-z", base) or "").split("\0") if line]
+    files = [(path, meta.split()[2]) for meta, path in listed if is_test_file(path) and meta.split()[1] == "blob"]
+    asked = "".join(f"{blob}\n" for _, blob in files).encode()
+    out = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input=asked, capture_output=True, check=True).stdout
+    tests = lines = at = 0
+    for path, _ in files:
+        head_end = out.index(b"\n", at)
+        size = int(out[at:head_end].split()[2])
+        text = out[head_end + 1:head_end + 1 + size].decode("utf-8", errors="replace")
+        at = head_end + 1 + size + 1
+        tests += count(path, text)
+        lines += text.count("\n")
+    return Size(tests, lines)
+
+
+def over_the_limit(found: Growth) -> tuple[str, str]:
+    """What the log says of the limit, and the refusal when the commit goes on past it (else empty)."""
+    limit = limit_of(found.root) if found.root else None
+    if found.root is None or limit is None:
+        return "none", ""
+    name, most = limit
+    if found.total <= 0 and found.lines <= 0:
+        return "not-grown", ""
+    now = held(found.root, found.base)
+    after = Size(now.tests + found.total, now.lines + found.lines)
+    said = f"{after.tests}/{most.tests}tests,{after.lines}/{most.lines}lines"
+    over = []
+    if found.total > 0 and after.tests > most.tests:
+        over.append(f"at least {min(found.total, after.tests - most.tests)} test(s)")
+    if found.lines > 0 and after.lines > most.lines:
+        over.append(f"at least {min(found.lines, after.lines - most.lines)} line(s) of tests")
+    if not over:
+        return said, ""
+    return said, (
+        f"TOO MANY TESTS: {name} would hold {after.tests} tests in {after.lines} lines; its limit is {most.tests} in\n"
+        f"{most.lines} (~/.claude/rules/coding-standards.md, 7. Tests). This commit adds {found.total} test(s) and {found.lines} line(s)"
+        f"{' (' + '; '.join(found.grown[:6]) + ')' if found.grown else ''}.\n"
+        f"A new test replaces an old one: take out {' and '.join(over)} in this same commit. First candidates: the test\n"
+        "that should have caught this fault (change it, add none), tests of the same behaviour in the same file, tests\n"
+        "that cannot fail, tests of a study that is finished. If the limit itself is wrong here, say why and ask the owner.\n"
+    )
 
 
 def message_option(args: list[str]) -> tuple[str, str] | None:
@@ -444,17 +521,22 @@ def main() -> int:
     text = message(cmd, repo)
     justified = bool(TESTS_LINE.search(text))
     verdict = "ALLOW" if found.total <= 0 or justified else os.environ.get("CCLAUDE_TEST_GROWTH_MODE", "BLOCK").upper()
+    limit, refusal = over_the_limit(found)
+    if refusal:
+        verdict = os.environ.get("CCLAUDE_TEST_GROWTH_MODE", "BLOCK").upper()
     recurrence, lacks = recurrence_verdict(commit_messages(cmd, repo))
     log = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "test_growth_check.log"
     with log.open("a", encoding="utf-8") as out:
         out.write(f"{datetime.now().isoformat(timespec='seconds')} {verdict} repo={repo} tests={found.total:+d} "
-                  f"untracked_test_files_not_added={found.left_out} files={found.sources}"
+                  f"lines={found.lines:+d} limit={limit} untracked_test_files_not_added={found.left_out} files={found.sources}"
                   f"{'' if recurrence in ('ALLOW', 'n/a', 'n/a-no-subject') else ' lacks=' + ','.join(lacks)}"
                   f" recurrence={recurrence}\n")
-    if verdict == "BLOCK":
+    if verdict == "BLOCK" and refusal:
+        sys.stderr.write(refusal)
+    elif verdict == "BLOCK":
         sys.stderr.write(
             f"TEST GROWTH: this commit adds {found.total} test(s) ({'; '.join(found.grown[:6])}) and its message does not say why.\n"
-            "Owner rule (~/.claude/rules/coding-standards.md, section 6 Tests): first fold each new check into an existing\n"
+            "Owner rule (~/.claude/rules/coding-standards.md, 7. Tests): first fold each new check into an existing\n"
             "test of the same behaviour, and delete any new test that only repeats one. If tests still grow, add a line\n"
             "to the message: `Tests: +N, <the defect each new test catches that no existing test does>`.\n"
         )

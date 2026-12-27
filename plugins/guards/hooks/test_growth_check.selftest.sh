@@ -152,4 +152,27 @@ check 2 "cd $R && git commit -m \"fix: a$BOTH\" -- $B && git commit -m 'fix: b' 
 check 2 "cd $R && git commit -m 'fix: read HEREDOC_BODY_7' -- $B"                            # our own word in a message
 check 0 "cd $R && git commit -m 'fix: the flag' -m 'Recurrence: searched git log: none
 Left: none known' -- $B"
+# --- A limit on the total: at it, a new test replaces an old one (2026-12-27) ---
+export CCLAUDE_RECURRENCE_MODE=observe
+export TEST_LIMITS_SETTINGS="$T/test_limits.toml"
+at_most() { printf '[%s]\ntests = %s\nlines = %s\n' "$1" "$2" "$3" > "$TEST_LIMITS_SETTINGS"; }
+at_most repo 1 10; reset; grow_a
+check 2 "cd $R && git commit -am \"feat: more$TL\""                                           # a reason is not enough
+check_log "limit=2/1tests"
+printf 'def test_b():\n    assert 2\n' > "$R/$A"
+check 0 "cd $R && git commit -am 'feat: another test in its place'"
+{ printf 'def test_a():\n'; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "    assert $i"; done; } > "$R/$A"
+check 2 "cd $R && git commit -am 'feat: twelve checks stuffed into one test'"
+check_log "limit=1/1tests,13/10lines"
+reset; printf 'x = 9\n' > "$R/$B"; at_most repo 0 0                                            # held before the limit came
+check 0 "cd $R && git commit -am 'feat: no test touched'"
+git -C "$R" rm -q "$A"; check 0 "cd $R && git commit -m 'test: take one out'"
+at_most repo 2 10; reset; grow_a
+check 0 "cd $R && git commit -am \"feat: below the limit$TL\""
+check 2 "cd $R && git commit -am 'feat: below the limit, no reason'"
+at_most other 1 10; check 0 "cd $R && git commit -am \"feat: a repository without a limit$TL\""
+at_most repo 1 10; reset; git -C "$R" worktree add -q "$T/beside" >/dev/null 2>&1
+printf 'def test_a():\n    assert 1\n\ndef test_b():\n    assert 2\n' > "$T/beside/$A"
+check 2 "cd $T/beside && git commit -am \"feat: from a worktree$TL\""
+rm "$TEST_LIMITS_SETTINGS"; reset; grow_a; check 0 "cd $R && git commit -am \"feat: no limits stated$TL\""
 exit "$fails"
