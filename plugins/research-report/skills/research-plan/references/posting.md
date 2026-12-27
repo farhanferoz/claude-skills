@@ -22,6 +22,19 @@ later step runs.
   the repository's issues); the workspace only links to them. Nothing is copied into both.
 - **Every plan or note is linked to its project** through the project relation field of its database.
 - **Tasks** go in only where the task database has a project field and each project's board is filtered by it.
+- **A task list is big tasks with their subtasks under them** (27 December 2026; the owner on a list split into "open" and "done": "a jumbled mess, very difficult to penetrate. What
+  we want is big items, then subtasks under it").
+  1. A big task is one kind of work, named by its aim ("Test it on real data"). Everything that belongs to it stands under it, done and open together. Never group by state, by date or
+     by person: that spreads one topic over several places.
+  2. The reader sees the big tasks alone first, on one screen: name, subtasks done ("6 of 7"), what is open in a few words. Phases, if there are any, are the only level above them.
+  3. A subtask is one piece of work that could be handed to somebody. It has its state with the day, and the link to its note. An open one says what ends it. A big task has at least two
+     subtasks, else it is a subtask of another, and about seven at most, else it is two.
+  4. A task that waits names what it waits for. A question that a finished subtask left open is a subtask of its own, under the big task where the work will be done.
+  5. In a database a subtask hangs on its big task by the parent relation. Give the list a table view of the big tasks alone (parent empty, sorted by name, with the state and the
+     column of subtasks). Number with two digits ("02. ...", "02.1 ..."), because names are sorted as text and "10" would come before "2". A collaborator's task keeps its own name.
+  6. Before the reviewer sees a list: count the subtasks against the numbers in the overview, compare it with the old list so that nothing is lost, and open the note of every "done" item to
+     check that it holds the result and the day. On the first list done this way (35 subtasks of phase 1) that found four wrong days, one wrong note, and one finished task that still had
+     an unexplained result.
 - **The state of a task whose answer opens further work** (26 December 2026). A task asks one question. What is left decides its state:
 
   | What is left | State | On the task |
