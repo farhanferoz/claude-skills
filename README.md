@@ -217,7 +217,7 @@ the list one task at a time.
 - **Guard hooks** (wired automatically on install) that make this safe: `write_set_guard` enforces single-writer
   discipline (no two subagents write the same path), `agent_reaper` records unstopped agents at session end and
   before compaction, `teammate_idle_guard` keeps a teammate working while its tasks remain, `task_completed_guard` checks a task's completion,
-  plus foreground-job, subagent-foreground and poll-loop guards. All fail open and are inert outside their trigger
+  plus subagent-foreground and poll-loop guards. All fail open and are inert outside their trigger
   conditions. (A per-turn doctrine re-injection hook used to ship here; it was removed because repeating the
   doctrine every turn did not change behaviour.)
 - The routing policy the doctrine points at is in the `workers` plugin.
