@@ -7,7 +7,9 @@
 It checks what a program can decide. The form was saved and holds every field of the sheet, the deadline is ahead, each
 answer is inside its limit, each request adds up and stands in its field, the plan fits the people's time, nobody is
 named who is not on the application, no web address where the form asks for none, and no note is left over. The title
-and the summary hold no name that only we know, each table cell holds one thing, and a stranger has read the text. For each
+and the summary hold no name that only we know, each table cell holds one thing, and a stranger has read the text. Vague
+phrases that engineers have a term for, and sentences on a bare pronoun, are refused. A colleague's comments were each
+judged before the text was changed. For each
 measured or published value it checks that the quoted words are in the file named as the source and hold the same
 number. Whether those words mean what the application says is for a reader, and so is the case itself.
 
@@ -48,6 +50,15 @@ SECOND_SENTENCE = re.compile(r"[A-Za-z].*?[.!?]\s+(?=[A-Z(\d])")  # a letter fir
 CLEAR_VERDICT = re.compile(r"^\W*Verdict\W+CLEAR\b", re.IGNORECASE | re.MULTILINE)
 # The reader's two lists. A verdict alone let four unexplained names through, which the same report had listed.
 EMPTY_LISTS = {n: re.compile(rf"^\W*{n}\W+none\b", re.IGNORECASE | re.MULTILINE) for n in ("Unexplained", "Doubtful")}
+ENGINEERS_TERMS = Path(__file__).parent.parent / "references/engineers_terms.toml"
+# A sentence whose subject is a bare pronoun sends the reader back to the sentence before.
+BARE_PRONOUN = re.compile(
+    r"(?:^|(?<=[.!?] )|(?<=[.!?]\n))(?:It|They|This|These|That|Both)\s+(?:is|are|was|were|has|have|had|does|do|did|can|will|would|"
+    r"could|may|must|takes?|gives?|gave|makes?|made|needs?|limits?|covers?|repeats?|stops?|shows?|keeps?|kept|ran|serves?|trained)\b",
+    re.MULTILINE)
+MOST_BARE_PRONOUNS = 1  # in one field; one alone is a note
+STATUS_LABEL = re.compile(r"\((?:all )?(?:calculated|measured|estimated)\b[^)]*\)", re.IGNORECASE)
+MOST_STATUS_LABELS = 2  # a third one in the same field: a sentence at its start says it for all
 CITATION = re.compile(r"(?:19|20)\d\d[a-z]?$")
 LEFTOVERS = {
     "a hidden comment": re.compile(r"<!--"),
@@ -185,6 +196,16 @@ class Figure:
 
 
 @dataclass(frozen=True)
+class Feedback:
+    """A colleague's comments, and our judgement of each before the text was changed."""
+
+    who: str
+    comments: str  # the file of the comments
+    judged: str  # the file with a table of Comment, Agree, Why, and a heading "The pattern"
+    carried_to: tuple[str, ...]  # the other open applications that the pattern was applied to; [] if there are none
+
+
+@dataclass(frozen=True)
 class Sheet:
     programme: Programme
     text: Text
@@ -193,6 +214,7 @@ class Sheet:
     request: tuple[Request, ...]
     figure: tuple[Figure, ...] = ()
     term: tuple[Term, ...] = ()
+    feedback: tuple[Feedback, ...] = ()
 
 
 def convert(kind: Any, value: Any, where: str) -> Any:
@@ -416,6 +438,38 @@ def check_first_reading(text: Text, folder: Path, answers: dict[str, str], clear
         report.note("no first-glance read with 'Verdict: CLEAR' yet: it comes before the read in the assessor's role")
 
 
+def check_wording(cleared: dict[str, str], report: Report) -> None:
+    """What a program can see of vague wording: everyday phrases, sentences on a bare pronoun, a label on each number."""
+    terms = tomllib.loads(ENGINEERS_TERMS.read_text())["terms"]
+    for heading, body in cleared.items():
+        for phrase, term in terms.items():
+            if found := re.search(rf"\b{phrase}\b", body, re.IGNORECASE):
+                report.check(False, f"'{heading}' says '{found[0]}': an engineer writes '{term}'")
+        bare = [f"'{heading}' has a sentence that starts on a bare pronoun: name the thing: {squeeze(body[m.start():m.start() + 60])}..."
+                for m in BARE_PRONOUN.finditer(body)]
+        for text in bare:
+            report.check(False, text) if len(bare) > MOST_BARE_PRONOUNS else report.note(text)
+        labels = STATUS_LABEL.findall(body)
+        report.check(len(labels) <= MOST_STATUS_LABELS,
+                     f"'{heading}' labels {len(labels)} numbers as measured or calculated: more than {MOST_STATUS_LABELS}, and one sentence says it for the field")
+
+
+def check_feedback(feedback: tuple[Feedback, ...], folder: Path, report: Report) -> None:
+    """Each comment was judged, with a reason, before the text was changed, and its pattern was looked for elsewhere."""
+    for given in feedback:
+        report.check((folder / given.comments).is_file(), f"the comments of {given.who} are saved ({given.comments})")
+        judged = folder / given.judged
+        if not report.check(judged.is_file(), f"the comments of {given.who} are judged one by one ({given.judged})"):
+            continue
+        said = judged.read_text()
+        rows = [r for r in table(said) if {"Comment", "Agree", "Why"} <= r.keys()]
+        report.check(bool(rows), f"{given.judged} has a table with the columns Comment, Agree, Why")
+        for row in (r for r in rows if not (r["Agree"] and r["Why"])):
+            report.check(False, f"{given.judged}: no verdict or no reason for '{row['Comment'][:60]}'")
+        report.check(any("pattern" in heading.lower() for heading in sections(said)), f"{given.judged} says what the comments have in common (a heading with 'pattern')")
+        report.note(f"the pattern of {given.who}'s comments was carried to: {', '.join(given.carried_to) or 'no other open application'}")
+
+
 def check_names(terms: tuple[Term, ...], text: Text, answers: dict[str, str], cleared: dict[str, str], report: Report) -> None:
     """Every name in the text is one that an engineer knows, or is explained where it first comes."""
     whole = "\n".join(answers.values())
@@ -561,6 +615,8 @@ def check(config: Path, now: dt.datetime, *, final: bool = False) -> Report:
     check_fields(sheet.field, answers, final, report)
     check_leftovers(sheet.text, sheet.field, cleared, report)
     check_first_reading(sheet.text, config.parent, answers, cleared, final, report)
+    check_wording(cleared, report)
+    check_feedback(sheet.feedback, config.parent, report)
     check_names(sheet.term, sheet.text, answers, cleared, report)
     check_people(sheet.people, facts, "\n".join(cleared.values()), report)
     for request in sheet.request:

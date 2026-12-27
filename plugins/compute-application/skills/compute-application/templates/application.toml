@@ -19,7 +19,7 @@ our_words = [""]           # names and terms that only we know: our models, our 
 must_say = [""]            # what makes the project this one ("probabilistic"), in plain words the applicant agreed to. The title and the summary each keep every one
 first_glance = ""          # the first-glance reader's report, once it says 'Verdict: CLEAR', 'Unexplained: none', and 'Doubtful: none'. Needed with --final
 refuse = []                # further phrases that must not go out
-allow = []                 # exact phrases that the checks for notes, addresses, and names let pass
+allow = []                 # exact phrases that the checks for notes, addresses, names, and wording let pass
 
 [[term]]                   # every name in the text that an engineer of the centre may not know: software, data sets, projects, machines
 name = ""
@@ -80,3 +80,10 @@ text = ""                  # the exact words of the form text
 basis = "measured"
 source = ""
 find = ""
+
+# One for each colleague who commented on the text. Judge every comment against the criteria above before changing a word.
+# [[feedback]]
+# who = ""
+# comments = "feedback/<name>_<date>.pdf"
+# judged = "feedback/judgement_<date>.md"   # a table Comment, Agree, Why, and a heading "The pattern"
+# carried_to = []                           # the other open applications that got the same pattern

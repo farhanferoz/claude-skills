@@ -1,0 +1,14 @@
+# Everyday phrases that engineers of a computing centre read as vague, each with the term they use. The checker refuses
+# the phrase (a regular expression, any case) and names the term. From a colleague's hand-written comments on one
+# application, December 2026. Add a line when a comment names another; put a phrase into `allow` where it is meant.
+[terms]
+'perfect speed' = "parallel efficiency"
+'held back' = "held out"
+'reading rate' = "read throughput"
+'how wrong' = "the size of the error"
+'whole trainings?' = "complete training run"
+'trainings' = "training runs"
+'random starts' = "random initialisations"
+'passes over' = "epochs over"
+'(?:many )?nodes work together' = "data parallelism over many nodes"
+'shares? (?:one|an|each|the) (?:training )?example over' = "distributes the example over (model parallelism)"

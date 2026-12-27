@@ -115,6 +115,14 @@ make the project this one, such as "probabilistic", and put them into `must_say`
 them. When a name of ours goes out, what it stood for stays in: in the summary, in the description of the code, and in
 the tests of the plan.
 
+**The rest is for engineers, in their words.** Plain does not mean vague. Where the trade has a term, use it: distributed
+training, model and data parallelism, all-reduce, parallel efficiency, strong and weak scaling, held-out data,
+throughput. "The error" and not "how wrong", "resolution" or "scale" and not "size". `references/engineers_terms.toml`
+lists phrases that a colleague marked, and the checker refuses them. No sentence leans on a bare "it", "this", or "they"
+from the sentence before (one in a field is a note, two are refused). Whether numbers are measured or calculated is said once at the start of a field, and a field
+with a label on every number is refused. Each heading, table row, and plan step is understood alone, and a step from one
+topic to the next has its linking sentence.
+
 **Explain every name where it first comes, in the whole text.** Software, data sets, projects, machines: a few words say
 what it is, and our own software has its link. Each gets a `[[term]]` in the sheet. The checker refuses a name without one,
 in every field.
@@ -164,7 +172,28 @@ plain words, and the applicant is told of the rest at the handover. Check each s
 owns a machine, what has run, what is public) against the facts file. One rewrite of ours was cleared by both readers with
 "probabilistic" gone from the title and a university's machine called "our own".
 
-## 8. Handing over, filling, and after
+## 8. A colleague's feedback
+
+Judge first, change second.
+
+1. Save the comments as they came. Read every page as a picture too: hand-written marks are in no text layer.
+2. **Do we agree?** One table, one row for each comment: Comment, Agree, Why. The measure is the programme's criteria and
+   who judges, from the rules sheet, and not politeness to the colleague. Three answers are normal: yes, in substance
+   (the fault is real and the proposed word is not the right one), and no. A comment against something that the call asks
+   for in words is a no, with the line of the call, and usually still asks for a shorter version.
+3. Check each comment about a fact, a library, or a machine at its source before agreeing or disagreeing. Where the
+   colleague is right about the fact and the text did not need it, the sentence goes out, and the answer goes into the
+   evidence file.
+4. **What do the comments have in common?** Under a heading "The pattern", in the same file: the few rules behind them. A
+   colleague marks examples and not every case.
+5. Apply the rules to the whole text, in one pass, and to every other open application of the group. Compare the numbers
+   of the old and the new text: none may go out or come in without a reason.
+6. Whatever a program can see of the pattern goes into the checker or its list of terms, tried on the text before the
+   feedback (it has to fail) and after (it has to pass).
+7. Enter it as a `[[feedback]]` in the sheet. Then the first-glance read again, of what changed.
+8. The applicant sees the table, above all each no, together with the new text.
+
+## 9. Handing over, filling, and after
 
 - Hand over the text with the list of what is still the applicant's: open fields, decisions, declarations, and the
   submission. Once those are in, `C application.toml --final` has to pass. Never submit, and never invite people through
