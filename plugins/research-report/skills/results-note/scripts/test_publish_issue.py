@@ -282,3 +282,7 @@ def test_the_story_pages_of_a_project(tmp_path: Path) -> None:
     pages.write_text('["o/r"]\nmethod = "https://example.org/1"\n')
     assert pi.story_pages("o/r", pages) == {"method": "https://example.org/1"}
     assert pi.story_pages("o/other", pages) == pi.story_pages("o/r", tmp_path / "absent.toml") == {}
+    new, updated = (pi.story_reminders({"method": "https://example.org/1"}, issue) for issue in (None, 7))
+    assert "link it" in new[0]
+    assert "old copy of issue 7" in updated[0] and "notion_copies.py" in updated[0]
+    assert pi.story_reminders({}, 7) == []

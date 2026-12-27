@@ -328,6 +328,13 @@ def story_pages(repo: str, pages: Path = STORY_PAGES) -> dict[str, str]:
     return tomllib.loads(pages.read_text()).get(repo, {}) if pages.is_file() else {}
 
 
+def story_reminders(pages: dict[str, str], issue: int | None) -> list[str]:
+    """What is left to do on the story's pages: a new note (no ``issue`` yet) is linked there, an updated one may have an old copy there."""
+    if issue is None:
+        return [f"link it today at its step of the story, if it belongs to {story}: {address}" for story, address in pages.items()]
+    return [f"look for an old copy of issue {issue} under {story} ({address}): fetch the pages, run {Path(__file__).with_name('notion_copies.py')}; replace a copy by a link" for story, address in pages.items()]
+
+
 def _is_local(target: str) -> bool:
     return "://" not in target and not target.startswith(("#", "mailto:"))
 
@@ -636,9 +643,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.parent is not None:
         add_sub_issue(args.repo, args.parent, int(str(issue["id"])))
         print(f"[publish_issue] attached as a sub-issue of #{args.parent}")
-    if args.issue is None:
-        for story, address in story_pages(args.repo).items():
-            print(f"[publish_issue] link it today at its step of the story, if it belongs to {story}: {address}")
+    for line in story_reminders(story_pages(args.repo), args.issue):
+        print(f"[publish_issue] {line}")
     return 0
 
 
