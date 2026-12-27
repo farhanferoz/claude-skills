@@ -1,0 +1,32 @@
+# Example settings of the test cut (test_cut.py): copy to ~/.claude/config/test_cut.toml, one [projects.<name>] block a project: `test_cut.py <name> <step>`.
+# Paths: `repo` and `out` may start with ~; every other path is from the repository's root, or absolute.
+#   repo, out        the checkout, and where passes, tables and decisions go (never inside the repository)
+#   source           folders of the code that is measured and judged
+#   tests            test folders (default ["tests"])
+#   import_roots     folders where import names start (default ["src", "."])
+#   entries          live programs: modules, files or folders; what none of them reaches is finished work
+#   also_search      further users of the code: configs, scripts, notes, other projects
+#   python, ruff     the project's commands; pytest and pytest-cov must be importable by `python`
+#   env              set for every test run; {root} is the checkout being measured
+#   public           a git ref holding another repository's tests, which are never touched
+#   jobs, piece_seconds, piece_timeout, piece_tests, rounds   how a pass is cut into pieces
+#   near, keep_share, readers                                 how repeats are judged and shared out
+#   areas            rows of the owner's table: name -> test folders ("top" is the test folder itself)
+#   [[projects.<name>.finished]]   work finished and named by hand: why, tests (patterns over test ids or files)
+# A user that is not named under entries or also_search makes what it uses look dead: read dead_modules.txt.
+
+[projects.my-project]
+repo = "~/dev/my-project"
+out = "~/cache/test_cut/my-project"
+source = ["src/my_package", "scripts"]
+import_roots = ["src", "."]
+entries = ["my_package.cli", "scripts"]
+also_search = ["src/my_package/configs", "docs", "~/dev/another-project-that-imports-it"]
+python = [".venv/bin/python"]
+ruff = [".venv/bin/ruff"]
+env = { PYTHONPATH = "{root}/src:{root}" }
+jobs = 4
+
+[projects.my-project.areas]
+"Models" = ["models", "losses"]
+"Command line" = ["cli", "top"]

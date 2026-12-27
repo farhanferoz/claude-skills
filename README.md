@@ -276,6 +276,8 @@ logs every decision, allows included, to `$CLAUDE_CONFIG_DIR/<guard>.log`, and e
 - **On demand:** `scripts/structure_ratchet.py --check` lets ruff's code-shape rules (`PLR0913`, `PLR0915`, `PLR0912`,
   `C901`) only get better in a repository that holds a `.structure-baseline.json`; `--update` lowers the baseline.
   No hook calls it, and it exits 0 in a repository without a baseline.
+- **On demand:** `test_cut/test_cut.py` cuts a grown test suite back by what each test reaches: it measures, shows one
+  table, and removes tests only in a worktree and after a person's yes (`test_cut/README.md`).
 - **Setting:** `LM_LOOKUP_EXEMPT_GLOBS` (asked for when you enable the plugin; default empty) lists colon-separated
   path globs the model-load check never flags.
 - Every guard with a `*.selftest.sh` beside it can be checked with `bash <name>.selftest.sh`.
