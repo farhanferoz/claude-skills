@@ -38,9 +38,12 @@ analysis may skip 1, 2 and 7.
    the measured best, not "fits the budget".
 7. **Tests.** One test per behaviour that can break, not per helper; fold a new check into an existing test, cut
    duplicates and tests that cannot fail (never trust-boundary, data-loss or security tests); a commit adding tests
-   says why (`Tests: +N, <defect caught>`). Mutation-check new tests. Run only the change's own tests, once; any
-   check runs in seconds, never over 3-4 minutes, else cut it down; a whole suite runs in minutes, slow tests
-   opt-in. Enforced by `~/.claude/pytest_budget` (one broad run per session and checkout, 240 s cap). A gate (test,
+   says why (`Tests: +N, <defect caught>`). **The total has a limit** (`config/test_limits.toml`, enforced at the
+   commit): at it a new test replaces an old one, and a fix changes the test that should have caught the fault
+   instead of adding one. A suite that has grown past use is cut with `test_cut.py` (claude-skills,
+   `plugins/guards/test_cut`), after the owner's yes to its table. A finished study's tests leave with its code.
+   Mutation-check new tests. Run only the change's own tests, once; any check runs in seconds, never over 3-4
+   minutes, else cut it down; a whole suite runs in minutes, slow tests opt-in. Enforced by `~/.claude/pytest_budget` (one broad run per session and checkout, 240 s cap). A gate (test,
    lint, typecheck, build) must be able to fail: run it as its own command, never piped into `tail` or similar, and
    see it red once before trusting it. A plan lists each permanent test with its edge cases, keeps one-off release
    checks apart from permanent tests, and says what is deliberately not tested.
