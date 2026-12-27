@@ -170,6 +170,19 @@ def test_only_a_report_on_these_words_lets_a_section_through() -> None:
         pi.refuse_unread(changed, "", report + "no points\n")
     new = next(iter(pi.unread(changed, NOTE, "")))
     pi.refuse_unread(changed, "", report + f"- [small] a word => changed it\nfixed as {new}\n")
+    can_go = report + '- [cut] Notation: "One ... line.", 2 words => side detail\n'
+    with pytest.raises(pi.NoteRefusedError, match="can go and is still there"):
+        pi.refuse_unread(NOTE, "", can_go)
+    pi.refuse_unread(NOTE, "", can_go.replace("[cut]", "[kept]"))
+    with pytest.raises(pi.NoteRefusedError, match="a figure's words"):
+        pi.refuse_unread(NOTE, "", report + '- [cut] Result: "Drawn in the picture", 4 words => said twice\n', NOTE)
+    gone = NOTE.replace("One line.", "One more.")  # its first word stands, the passage does not
+    pi.refuse_unread(gone, "", can_go + f"fixed as {next(iter(pi.unread(gone, NOTE, '')))}\n")
+
+
+def test_the_growth_of_a_note_names_the_section_that_grew() -> None:
+    longer = NOTE.replace("is large", "is large and grows on")
+    assert pi.growth(pi.section_lengths(NOTE), pi.section_lengths(longer)).endswith("now: 'Result' +3")
 
 
 def test_a_figure_address_is_not_a_change() -> None:

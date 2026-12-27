@@ -4,7 +4,8 @@
 is, to one fresh agent that has not seen the conversation (a medium worker is enough). Below the line is the brief.
 
 A point the reader marks [open] is fixed and that section read again: the script lists it again, since its words have changed. After
-a [small] fix add the line `fixed as <mark>` with the section's new mark to the report; the one who made the fix checks it.
+a [small] fix or a [cut] add the line `fixed as <mark>` with the section's new mark to the report; the one who made the fix checks it. A [cut] passage goes, its side
+details into the data file; one that has to stay is marked [kept] with the reason after `=>`.
 
 ---
 
@@ -30,6 +31,13 @@ Take the sections in order. For each one:
 5. **Look.** Name each formula, table or figure that is broken, shows raw source, is cut off, or is too small or too crowded to read,
    and each paragraph so full of formulas that you lost the thread.
 6. **Claims.** Name each number or statement that does not say what it is compared with or where it comes from.
+7. **More text than the standard gives.** The standard of these pages: a finding in the Answer takes one or two sentences. Beside a figure stand one or two sentences
+   that say its result. A table cell and an entry under Next steps or Limits take a line. The other settings of a run, what was tried and left out, and the history of
+   the work belong into the data file that the page links. Nothing is said twice in the text. Name each passage, a whole sentence or more, that goes beyond this.
+   The page needs these, so never name them: a formula and the sentences that derive it or test it; the words that explain a symbol or a term where it first stands; the
+   reason for an assumption or for a result; a result that no figure, table or other sentence of the page gives; a ±; a result or limit that speaks against the page's own
+   method; how many data sets, rows and settings stand behind a result, and what a model costs in time; what a figure shows and with which models; words inside a figure;
+   the Question, and the table of the Conclusion; in a note about papers, how they were searched and picked.
 
 Report what you find as a fact, also when you understood it anyway: weighing it is not your task.
 
@@ -38,7 +46,8 @@ Write the report to <REPORT>, one line each:
     read <mark> <heading>: <your sentence>              for every section listed
     - [open] <mark>: <what, with the words or formula quoted>      a reader is stopped or misled, or something is wrong
     - [small] <mark>: <what, quoted> => <the fix>                   anything else
+    - [cut] <mark>: "<first words> ... <last words>", <n> words => <where the page says it already, or: beyond the standard, and which line of it>
     no points                                           only when there is none at all
 
 If that file exists already, keep its lines: check on this page each [open] point about these sections, and change it to `[fixed]` where
-it is. Your final message is one line: how many [open] and how many [small] points.
+it is. Your final message is one line: how many [open], [small] and [cut] points.

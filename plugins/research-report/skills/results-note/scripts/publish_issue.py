@@ -503,15 +503,27 @@ def unread(body: str, posted: str, report: str) -> dict[str, str]:
     return {mark: heading for mark, heading in sections(body).items() if mark not in sections(posted) and mark not in cleared}
 
 
-def refuse_unread(body: str, posted: str, report: str) -> None:
-    """Raise ``NoteRefusedError`` unless the reader's ``report`` covers every section that is new since ``posted`` and leaves no point open."""
+def refuse_unread(body: str, posted: str, report: str, asked: str = "") -> None:
+    """Raise ``NoteRefusedError`` unless the reader's ``report`` covers every section that is new since ``posted`` and leaves no point open; ``asked`` is the body as the reader got it."""
     left = unread(body, posted, report)
     problems = [f"not read: {mark} {heading!r}" for mark, heading in left.items()]
     if report or left:
-        problems += reader_report.point_problems(report)
+        problems += reader_report.point_problems(report, body, asked)
     if problems:
         msg = "an independent reader has to clear the page first: send reader_brief.md to a fresh agent, fix what it finds, and pass its report with --read:\n  "
         raise NoteRefusedError(msg + "\n  ".join(problems))
+
+
+def section_lengths(body: str) -> dict[str, int]:
+    """The number of words of each section of a body, tables and formulas included, by its heading."""
+    return {text.splitlines()[0].lstrip("# "): len(text.split()) for text in section_texts(body).values()}
+
+
+def growth(first: dict[str, int], now: dict[str, int]) -> str:
+    """One line: the words of a note at its first dry run and now, and what each section gained or lost, the largest gain first."""
+    changes = {name: now.get(name, 0) - first.get(name, 0) for name in {**first, **now}}
+    listed = ", ".join(f"{name!r} {change:+d}" for name, change in sorted(changes.items(), key=lambda item: -item[1]) if change)
+    return f"{sum(first.values())} words at the first dry run, {sum(now.values())} now" + (f": {listed}" if listed else "")
 
 
 def write_brief(out_dir: Path, pdf: Path, left: dict[str, str], body: str, posted: str) -> None:
@@ -589,6 +601,10 @@ def main(argv: list[str] | None = None) -> int:
         counts = check_render(rendered)
         page, pdf = github_page.draw(rendered, args.title or note.stem, local, out_dir, args.browser)
         print(f"[publish_issue] {counts.inline} inline and {counts.display} display formulas drawn as GitHub's page draws them: {page} and {pdf}")
+        lengths = out_dir / "first_lengths.json"
+        if not lengths.exists():
+            lengths.write_text(json.dumps(section_lengths(draft)))
+        print(f"[publish_issue] length: {growth(json.loads(lengths.read_text()), section_lengths(draft))}")
         posted = _gh("api", f"repos/{args.repo}/issues/{args.issue}", "--jq", ".body") if args.issue else ""
         (out_dir / "posted.md").write_text(posted)
         refuse_unread_form(shareable_text(text), posted)
@@ -596,10 +612,13 @@ def main(argv: list[str] | None = None) -> int:
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):
             write_brief(out_dir, pdf, left, draft, posted)
+            with (out_dir / "asked.md").open("a") as asked:  # every body a reader was sent
+                asked.write(draft)
             print(f"[publish_issue] {len(left)} sections that nobody has read; the reader's brief: {out_dir / 'reader_brief.md'}")
         if args.publish:
             refuse_local_data(draft)
-            refuse_unread(draft, posted, report)
+            asked = out_dir / "asked.md"
+            refuse_unread(draft, posted, report, asked.read_text() if asked.exists() else "")
             refuse_unaccepted_pictures(list(local.values()), cache)
     except (NoteRefusedError, github_page.PageError) as refusal:
         print(f"[publish_issue] REFUSED: {refusal}\n[publish_issue] nothing was posted.")
