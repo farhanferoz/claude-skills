@@ -176,6 +176,9 @@ and one table of what changed at the end.
 5. **The owner is asked first** where a correction changes what a note concludes, and about any page that somebody else wrote.
 
 The same holds for pages in a shared workspace such as Notion.
+A page there never sums up a note: it links to it. When a note is updated, fetch the project's pages with everything under them and run
+`scripts/notion_copies.py FOLDER`; a copy it names is replaced by the link and removed, never given a line on top (27 December 2026: 12 copies of notes had stayed behind
+when the notes were updated, two still asking questions that were settled).
 
 ## Maths on GitHub
 
