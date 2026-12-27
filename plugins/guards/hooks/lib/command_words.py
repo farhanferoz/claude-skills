@@ -22,7 +22,7 @@ what approval_prompt_guard needs and a quote-stripping tokenizer cannot say.
 Deviation from "parse with shlex": shlex throws away which quote a word was in, so
 `'$(x)'` (inert) and `"$(x)"` (runs) look identical. This scanner keeps that bit. The
 existing shlex users (container_lifecycle_guard, docker_hostnet_guard,
-foreground_long_job_guard, test_scope_guard) tokenise with the same separators and prefix
+test_scope_guard) tokenise with the same separators and prefix
 list; only container_lifecycle_guard and the five other hooks in this change use this one.
 test_scope_guard takes only its heredoc handling from here (`heredoc_at`, `skip_heredoc`).
 

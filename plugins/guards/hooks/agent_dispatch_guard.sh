@@ -19,8 +19,7 @@
 # lever. The only mechanisms in this setup with a proven record are the ones that
 # exit non-zero.
 #
-# THE CHECK IS PURELY MECHANICAL — no judgment, so it can enforce from day one
-# (the same property that let foreground_long_job_guard ship in enforce mode):
+# THE CHECK IS PURELY MECHANICAL — no judgment, so it can enforce from day one:
 #   deny iff  subagent_type resolves to NO definition file carrying `model:`
 #             AND the call passes no explicit `model`.
 # A dispatch that names a pinned role agent, or states its own model, is untouched.
