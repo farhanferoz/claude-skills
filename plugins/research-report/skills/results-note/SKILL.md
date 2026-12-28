@@ -19,7 +19,8 @@ description: >-
 Figures carry the results: one result is one figure and one sentence. Prose stays short. Maths stays rigorous. The script refuses what its
 readers turned away from (24 Dec 2026, a note with 20 tables):
 
-- **A heading names what its section holds** ("Ranking of the models"), it is no question. Sections carry no numbers unless something else is
+- **A heading names the subject of its section in concrete words** ("Gain of the second model on rainy days"). It is no question, no riddle ("What is known can be given") and no label
+  that fits any note ("The models", "What can be improved"). The sections listed below are roles, not headings: only "Question", "Answer" and "References" stand as they are. Sections carry no numbers unless something else is
   numbered nowhere in the note; a reference to one names it.
 - **At most three tables**, small ones, a worked example's included. The full numbers go into `data/<result>.csv` beside the note, linked where
   the result is told. To be posted, the file is committed to the project's repository and linked at a pinned commit.
@@ -140,12 +141,14 @@ Once every line is met, someone other than the writer holds the note against the
 3. **Before every send to the reader**, logged as one line in `send_log.md` beside the notes (`references/note_sets.md`, section 5):
    the whole-note audit (`references/doc_standard.md`, "One whole-doc audit before showing the reader"), your prose-style skill's
    pass (if you have one) over the prose, `scripts/ledger_check.py` for a set, and the dry run below.
-4. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
+4. **Headings**, before any reader: `scripts/check_headings.py check NOTE.md`. Two readers see the title and the headings alone (about 3 cents). A heading that both object to
+   is rewritten and checked again, or kept with a reason (`keep NOTE.md "HEADING" --because "..."`).
+5. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
    `--banned-terms FILE --out DIR`, without `--publish`. It refuses what a script can judge (below), draws the page as GitHub shows
    it (`page.html`, `page.pdf`), and writes `reader_brief.md` for the sections nobody has read.
-5. **Independent read.** A note about a method passes its exam first (above). Then send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only what is new or changed is ever
+6. **Independent read.** A note about a method passes its exam first (above). Then send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only what is new or changed is ever
    read, of a section posted before the changed paragraphs alone: the script compares with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
-6. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
+7. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
    a new issue as a sub-issue of issue N, and `--labels a,b` to label it.
 
 What the script refuses: a heading that is a question, a fourth table, a table of symbols (a posted note keeps those it has); a section with its result in tables or text and no picture before it (a section already posted that way may be
