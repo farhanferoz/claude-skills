@@ -64,9 +64,12 @@ def test_sign_positive_again():
 def test_sign_negative():
     assert sign(-1) == "negative"
 PYTEST
+# A program in the top folder, named as source: it may be imported only once in a process (as numpy may).
+printf 'import sys\n\nassert not hasattr(sys, "top_seen")\nsys.top_seen = True\n\n\ndef top():\n    return 3\n' > "$R/top.py"
+printf 'from top import top\n\n\ndef test_top():\n    assert top() == 3\n' > "$R/tests/test_top.py"
 git -C "$R" add -A && git -C "$R" commit -qm init && git -C "$R" worktree add -q --detach "$W"
-{ printf '[projects.toy]\nrepo = "%s"\nout = "%s"\nsource = ["src"]\nentries = ["pkg.main", "src/pkg/started.py"]\nnear = 1\nreaders = 1\n' "$R" "$O"
-  printf 'python = [%s]\nenv = { PYTHONPATH = "{root}/src" }\n' "$(printf '"%s",' $PY)"; } > "$TEST_CUT_SETTINGS"
+{ printf '[projects.toy]\nrepo = "%s"\nout = "%s"\nsource = ["src", "top.py"]\nentries = ["pkg.main", "src/pkg/started.py", "top.py"]\nnear = 1\nreaders = 1\n' "$R" "$O"
+  printf 'python = [%s]\nenv = { PYTHONPATH = "{root}/src:{root}" }\n' "$(printf '"%s",' $PY)"; } > "$TEST_CUT_SETTINGS"
 
 fails=0
 ok()   { echo "ok   $1"; }
@@ -86,6 +89,8 @@ step 0 measure
 grep -q 'did not run 0 .*red 0' <<<"$said" && ok "every test ran and passed in the first pass" || bad "every test ran and passed in the first pass"
 [ "$(grep -c ' pieces, ' <<<"$said")" = 1 ] && ok "folders with their own conftest.py needed no second round" \
     || bad "folders with their own conftest.py needed no second round"
+sed -i.old 's/"finished": true/"finished": false/' "$O/before/meta.json"; step 1 table   # a pass still running is not a table
+mv "$O/before/meta.json.old" "$O/before/meta.json"
 step 0 table
 [ "$(twins "$O/verdict.csv" 'test_child_a(_again)?,needed')" = 1 ] && has "$O/verdict.csv" 'test_child_b,needed' \
     "branches reached in a child process count for the test that started it" || bad "branches reached in a child process count for the test that started it"
@@ -111,7 +116,7 @@ step 0 cut "$W"
     && ok "one of the two equal tests is left" || bad "one of the two equal tests is left"
 has "$W/tests/test_live.py" 'def test_sign_negative'         "the test that alone reaches a branch is kept"
 has "$W/tests/test_tool.py" 'def test_double'               "the test of the program run by hand is kept"
-grep -q 'tests = 7$' <<<"$said" && ok "the new limit is what is left" || bad "the new limit is what is left"
+grep -q 'tests = 8$' <<<"$said" && ok "the new limit is what is left" || bad "the new limit is what is left"
 grep -q 'no lines came back: 1 ' "$O/table.md" \
     && ok "the table says which repeats may be unmeasured" || bad "the table says which repeats may be unmeasured"
 [ "$(twins "$R/tests/test_live.py" 'def test_sign_positive')" = 2 ] \

@@ -88,6 +88,7 @@ class Settings:
     search_suffixes: tuple[str, ...] = (".py", ".sh", ".yaml", ".yml", ".toml", ".slurm", ".sbatch", ".service")
     python: tuple[str, ...] = (".venv/bin/python",)
     ruff: tuple[str, ...] = ("ruff",)
+    format: tuple[str, ...] = ()  # the project's own formatter for the files the cut touched; default `<ruff> format -q`
     pytest_args: tuple[str, ...] = ()
     env: dict[str, str] = field(default_factory=dict)  # {root} stands for the checkout being measured
     public: str = ""  # a git ref holding another repository's tests
@@ -351,14 +352,17 @@ def run_piece(s: Settings, root: Path, folder: Path, number: int, ids: list[str]
     temp, log = Path(tempfile.mkdtemp(prefix="cut")), folder / f"log_{number:03d}.txt"
     settings = folder / f"children_{number:03d}.ini"
     # Read by each child process for itself, so ${PYTEST_CURRENT_TEST-} is the test that started it.
-    source = "".join(f"    {root / d}\n" for d in s.source)
+    # Coverage takes a file named as source for a module and imports it once more by itself, which numpy refuses: measure the
+    # whole tree then, since the table looks only at the files of `source` anyway.
+    folders = s.source if all((root / d).is_dir() for d in s.source) else (".",)
+    source = "".join(f"    {root / d}\n" for d in folders)
     settings.write_text(
         f"[run]\nbranch = True\nparallel = True\ndata_file = {folder / f'c.{number:03d}'}\n"
         f"context = ${{PYTEST_CURRENT_TEST-}}\nsource =\n{source}"
     )
     command = [*s.command(s.python), "-m", "pytest", "-q", "-p", "child_processes", "-p", "no:cacheprovider",
                "-o", "addopts=", *s.pytest_args,
-               *(f"--cov={d}" for d in s.source), "--cov-branch", "--cov-context=test", "--cov-report=",
+               *(f"--cov={d}" for d in folders), "--cov-branch", "--cov-context=test", "--cov-report=",
                f"--basetemp={temp}", f"--junitxml={folder / f'j_{number:03d}.xml'}", *ids]  # fmt: skip
     env = s.environment(root) | {"COVERAGE_FILE": str(folder / f"c.{number:03d}"),
                                  "TEST_CUT_CHILD_SETTINGS": str(settings),
@@ -395,11 +399,23 @@ def check_imports_own_code(s: Settings, root: Path, code: Code) -> None:
             raise Refused(msg)
 
 
+def check_coverage(s: Settings, root: Path) -> None:
+    """Every piece fails without these; a coverage built for another Python has no compiled tracer."""
+    probe = [*s.command(s.python), "-c", "import sys,pytest_cov,coverage.tracer; print(sys.version.split()[0])"]
+    done = subprocess.run(probe, cwd=root, env=s.environment(root), capture_output=True, text=True, check=False)
+    if done.returncode:
+        msg = (f"pytest-cov or coverage's compiled tracer does not load in the project's python:\n{done.stderr[-600:]}\n"
+               "Install both for that python into a folder of its own and put it on PYTHONPATH in the project's `env`:\n"
+               "  uv pip install --python <the project's python> --target <folder> --no-deps pytest-cov coverage")  # fmt: skip
+        raise Refused(msg)
+
+
 def measure(s: Settings, args: list[str]) -> None:
     root = Path(args[0]).resolve() if args else s.repo
     folder = s.out / ("after" if args else "before")
     code = Code(s, root)
     check_imports_own_code(s, root, code)
+    check_coverage(s, root)
     collect = [*s.command(s.python), "-m", "pytest", "--collect-only", "-q", "-o", "addopts=", "-p", "no:cacheprovider",
                *s.pytest_args, *s.tests]  # fmt: skip
     done = subprocess.run(collect, cwd=root, env=s.environment(root), capture_output=True, text=True, check=False)
@@ -413,7 +429,8 @@ def measure(s: Settings, args: list[str]) -> None:
             raise Refused(msg)
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    (folder / "meta.json").write_text(json.dumps({"root": str(root), "commit": git(root, "rev-parse", "HEAD").strip()}))
+    meta = {"root": str(root), "commit": git(root, "rev-parse", "HEAD").strip(), "finished": False}
+    (folder / "meta.json").write_text(json.dumps(meta))
     for f in code.files:  # what was measured, so that `compare` can follow lines and say what changed
         (folder / "src" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / f, folder / "src" / f)
@@ -432,6 +449,7 @@ def measure(s: Settings, args: list[str]) -> None:
         stuck, left, limit = len(still) == len(left), still, limit / 2
         if stuck or not left:
             break
+    (folder / "meta.json").write_text(json.dumps(meta | {"finished": True}))
     report = junit(folder)
     red = sorted(f"{c}::{n}" for (c, n), (_, outcome) in report.items() if outcome in ("failure", "error"))
     print(f"asked {len(ids)}, did not run {len(left)} (see {folder}/log_*.txt), red {len(red)}", *red[:40], sep="\n  ")
@@ -469,7 +487,11 @@ def arcs(folder: Path) -> dict[tuple[str, int, int], set[str]]:
     if not meta.is_file():
         msg = f"no pass in {folder}: run `measure` first"
         raise Refused(msg)
-    root = json.loads(meta.read_text())["root"].rstrip("/") + "/"
+    told = json.loads(meta.read_text())
+    if told.get("finished") is False:  # a pass of before 28 December 2026 does not say
+        msg = f"the pass in {folder} has not finished: wait for `measure`, or run it again if it was stopped"
+        raise Refused(msg)
+    root = told["root"].rstrip("/") + "/"
     out: dict[tuple[str, int, int], set[str]] = defaultdict(set)
     for data in sorted(folder.glob("c.*")):
         db = sqlite3.connect(f"file:{data}?mode=ro", uri=True)
@@ -530,15 +552,17 @@ def area(s: Settings, test: str) -> str:
 
 def table(s: Settings, args: list[str]) -> None:
     before = s.out / "before"
+    code = Code(s, s.repo)
+    judged = set(code.files)
     reach: dict[str, set[object]] = defaultdict(set)
     for arc, tests in arcs(before).items():
-        for t in tests - {""}:
-            reach[t].add(arc)
+        if arc[0] in judged:  # not the lines of the test files: each test alone reaches its own, so none would be a repeat
+            for t in tests - {""}:
+                reach[t].add(arc)
     report = by_function(junit(before))
     if not reach:
         msg = f"the pass in {before} traced no test: was `measure` run with --cov-context=test?"
         raise Refused(msg)
-    code = Code(s, s.repo)
     live = code.live()
     files = test_files(s, s.repo)
     public = public_names(s, files)
@@ -903,8 +927,9 @@ def tidy(s: Settings, tree: Path) -> None:
                 git(tree, "rm", "-rqf", "--", str(folder))
                 removed = True
         git(tree, "add", "-u", "--", *s.tests)
-    if have_ruff and (files := [f for f in changed() if f.endswith(".py")]):
-        subprocess.run([*ruff, "format", "-q", *files], cwd=tree, capture_output=True, check=False)
+    formatter = s.command(s.format) if s.format else [*ruff, "format", "-q"]
+    if (have_ruff or s.format) and (files := [f for f in changed() if f.endswith(".py")]):
+        subprocess.run([*formatter, *files], cwd=tree, capture_output=True, check=False)
         git(tree, "add", "-u", "--", *s.tests)
     elif not have_ruff:
         print(f"no `{s.ruff[0]}`: unused imports were not removed")

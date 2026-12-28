@@ -22,9 +22,9 @@ Where a long command has to go through a scheduler (a shared GPU machine under s
 
 One `[projects.<name>]` block in `~/.claude/config/test_cut.toml` (start from `projects.example.toml`); `TEST_CUT_SETTINGS=<file>` uses another file. `repo`, `out`, `source` and `entries` are required.
 
-- What is judged: `source`, `tests`, `import_roots`.
+- What is judged: `source` (folders, and programs in the top folder such as `main.py`), `tests`, `import_roots`.
 - Who counts as a user of a module: `entries` (live programs), `also_search` (notes, other projects), `skip`, `search_suffixes`, `program_bytes`.
-- How tests run: `python`, `pytest_args`, `env`, `jobs`, `piece_seconds`, `piece_timeout`, `piece_tests`, `rounds`, `ruff`.
+- How tests run: `python` (pytest-cov and coverage must be built for its version; `measure` says so before it starts), `pytest_args`, `env`, `jobs`, `piece_seconds`, `piece_timeout`, `piece_tests`, `rounds`, `ruff`, `format` (the project's own formatter, if it is not plain `ruff format`).
 - What the table says: `areas`, `near`, `keep_share`, `readers`, `public` (a git ref holding another repository's tests, never touched), `finished` (finished work named by hand, each with `why` and `tests` patterns).
 
 ## What a person has to judge
