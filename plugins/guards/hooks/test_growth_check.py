@@ -7,7 +7,7 @@ in every project because each task adds tests and nothing ever counts the total.
 whose tests grow, so it costs nothing on the others.
 
 What counts: test functions in test files (Python `def test_`, Go `func Test`, JS/TS `it(`/`test(` in
-*.test.* / *.spec.*, bats `@test`), against the commit being built on (HEAD, or HEAD's parent for --amend), over
+*.test.* / *.spec.*, bats `@test`, pgTAP `select is(` in *.test.sql), against the commit being built on (HEAD, or HEAD's parent for --amend), over
 the files the commit will include, each read as the commit will take it (owner, 2026-11-21: a commit that names
 its files was charged for another session's uncommitted tests in files it does not include):
   - pathspecs given (`git commit -- <paths>`, `git commit <paths>`): only the changed files they match (exact path,
@@ -17,7 +17,8 @@ its files was charged for another session's uncommitted tests in files it does n
 The guard runs before the command, so a `git add` earlier in the same command has not happened yet: the files it
 takes in (by path, glob, directory, `.`, -A/--all, -u) join the set, from the working tree. An untracked file counts
 only when the same command `git add`s it (owner, 2026-11-03). A command that cannot be parsed counts the whole working
-tree (it over-counts rather than misses). A merge in progress is skipped (its tests were justified on their branch).
+tree (it over-counts rather than misses). A merge needs no reason (its tests were justified on their
+branch), but the limit holds for it (owner, 2026-12-28).
 
 A limit on the total (2026-12-27): a reason for each commit held nothing back. In one repository 634 of 1,416
 commits in five weeks raised the number, by 1 in the middle and 1,849 in all, each with its reason; 24 lowered it.
@@ -77,6 +78,15 @@ COUNTERS: list[tuple[re.Pattern[str], re.Pattern[str]]] = [
     (re.compile(r"_test\.go$"), re.compile(r"^func Test", re.M)),
     (re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$"), re.compile(r"^\s*(it|test)(\.each\([^)]*\))?\(", re.M)),
     (re.compile(r"\.bats$"), re.compile(r"^@test ", re.M)),
+    # pgTAP: one check a line, `select [schema.]is(...)`; its own function names (pgtap.org documentation)
+    (
+        re.compile(r"\.test\.sql$"),
+        re.compile(
+            r"^\s*select\s+(?:\w+\.)?(?:is|isnt|ok|matches|cmp_ok|(?:results|set|bag)_(?:eq|ne|has|hasnt)|(?:throws|lives|performs)_\w+|"
+            r"is_empty|isnt_empty|row_eq|(?:has|hasnt|col|check|isnt|is)_\w+|policies_are)\s*\(",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
 ]
 
 
@@ -356,8 +366,8 @@ def select(root: Path, repo: Path, base: str, cmd: str, amend: bool, wanted: Cal
 def growth(repo: Path, amend: bool, cmd: str = "") -> Growth:
     """Tests added over the commit being built on, in the files the commit will include."""
     top = (git(repo, "rev-parse", "--show-toplevel") or "").strip()
-    if not top or (Path(top) / ".git" / "MERGE_HEAD").exists():
-        return Growth(0, [], 0, "merge-or-no-repo")
+    if not top:
+        return Growth(0, [], 0, "no-repo")
     root = Path(top)
     base = "HEAD^" if amend else "HEAD"
     if git(root, "rev-parse", "--verify", "-q", base) is None:
@@ -376,7 +386,14 @@ def growth(repo: Path, amend: bool, cmd: str = "") -> Growth:
         lines += (text or "").count("\n") - (before or "").count("\n")
         if delta > 0:
             grown.append(f"{path} +{delta}")
-    return Growth(total, grown, left_out, "+".join(sorted(chosen.sources)), lines, root, base)
+    source = "merge" if merging(root) else "+".join(sorted(chosen.sources))
+    return Growth(total, grown, left_out, source, lines, root, base)
+
+
+def merging(root: Path) -> bool:
+    """A merge under way, in a main clone or a worktree (whose .git is a file)."""
+    at = (git(root, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD") or "").strip()
+    return bool(at) and Path(at).exists()
 
 
 def limit_of(root: Path) -> tuple[str, Size] | None:
@@ -519,7 +536,7 @@ def main() -> int:
     repo = repo_of(cmd, data.get("cwd") or os.getcwd())
     found = growth(repo, amend="--amend" in cmd, cmd=cmd)
     text = message(cmd, repo)
-    justified = bool(TESTS_LINE.search(text))
+    justified = found.sources == "merge" or bool(TESTS_LINE.search(text))  # a merge: said on its branch; only the limit holds
     verdict = "ALLOW" if found.total <= 0 or justified else os.environ.get("CCLAUDE_TEST_GROWTH_MODE", "BLOCK").upper()
     limit, refusal = over_the_limit(found)
     if refusal:

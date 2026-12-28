@@ -175,4 +175,12 @@ at_most repo 1 10; reset; git -C "$R" worktree add -q "$T/beside" >/dev/null 2>&
 printf 'def test_a():\n    assert 1\n\ndef test_b():\n    assert 2\n' > "$T/beside/$A"
 check 2 "cd $T/beside && git commit -am \"feat: from a worktree$TL\""
 rm "$TEST_LIMITS_SETTINGS"; reset; grow_a; check 0 "cd $R && git commit -am \"feat: no limits stated$TL\""
+# pgTAP checks count, and a merge is held to the limit but asked for no reason
+mkdir -p "$R/sql"; printf "select is(1, 1, 'a');\n" > "$R/sql/a.test.sql"
+check 2 "git -C $R add -A && git -C $R commit -m 'feat: a database check without its reason'"
+rm -r "$R/sql"; reset
+git -C "$R" checkout -qb side && grow_a && git -C "$R" commit -qam side && git -C "$R" checkout -q - && git -C "$R" merge -q --no-ff --no-commit side >/dev/null 2>&1
+check 0 "git -C $R commit -m 'Merge branch side'"
+TEST_LIMITS_SETTINGS="$T/limits.toml"; export TEST_LIMITS_SETTINGS; at_most repo 1 100
+check 2 "git -C $R commit -m 'Merge branch side'"
 exit "$fails"
