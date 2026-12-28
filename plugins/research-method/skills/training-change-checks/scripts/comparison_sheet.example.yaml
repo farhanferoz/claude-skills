@@ -1,0 +1,44 @@
+# One comparison of versions. Copy it beside the study's settings and fill it BEFORE the scores exist, then:
+#   comparison_page.py plan SHEET     every fault but the numbers; the measures are fixed from here on (job_sheet.py check runs it)
+#   comparison_page.py judge SHEET    when the scores are there: the page (SHEET.page.md) and the separate reader's ruling (SHEET.ruling.json)
+# For a table from OLD results the same two steps; the page then says that the scores existed.
+kind: forecast                  # which questions a user asks: comparison_questions.yaml
+question: Does the new covariance forecast better than the original one?
+answers:                        # what is done after each answer; two of them differ
+  new better: it becomes the default
+  level: the simpler one stays
+  original better: the original stays
+predicted: "level one step ahead, because ...; the new one's spread follows the state, so its width over error is nearer 1"
+versions:                       # as many `runs` of each; further trainings go to `repeats`, which only show how far two trainings differ
+  original: {runs: [original-43]}
+  new: {runs: [adaptive-43], repeats: [adaptive-44]}
+# repeat_unknown: "one training of each; on the 32x32 grid two trainings of one model differed by up to ..."
+reference: {name: simulator, what: "started from the same states with its own random forcing; nothing can do better", run: simulator}
+# no_reference: "why there is none, and what the best possible value is"
+simple: the last frame repeated ("no change")
+conditions: which data, how many test runs, how many members; everything that is not alike on both sides
+measures:
+  - name: "error, step {lead}"
+    each: {lead: [1, 8]}        # one entry for several steps, fields or sizes
+    asks: accurate
+    says: distance of the forecast from what happened (CRPS)
+    kind: size                  # size, ratio, correlation, nats, time
+    unit: "% of the fields' normal variation"
+    when: trained               # trained, rollout, cost
+    good: reference             # low, high, reference, or the number it should have
+    source: {file: "scores/{run}/per_step.csv", row: {lead: "{lead}"}, column: crps, times: 100, simple: {"1": 20, "8": 55}}
+  - name: width over error, step 8
+    asks: uncertainty
+    says: spread of the ensemble over the error of its mean
+    kind: ratio
+    of: "error, step 8"         # the measure that shows how large the thing is that it is divided by
+    unit: a ratio
+    when: rollout
+    good: "1"
+    source: {file: "scores/{run}/per_step.csv", row: {lead: "8"}, column: width_over_error}
+    # numbers that stand only in a text: source: {typed: {original-43: 0.94, adaptive-43: 0.98, simulator: 0.93}, from: findings.md}
+not_asked:
+  movement: why it cannot be asked here
+  realism: why it cannot be asked here
+left_out:                       # every other column of numbers in the score files, with the reason
+  "*_low": ends of intervals; no verdict rests on them

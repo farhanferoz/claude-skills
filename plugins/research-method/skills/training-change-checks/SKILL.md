@@ -39,6 +39,13 @@ design note, each step in a few lines; steps 1 and 2 before anyone is sent to wr
 8. **Predict, then test small.** The prediction in numbers with its assumptions, then one small trained case before the
    full build or study. A miss is traced to the assumption that broke (steps 7 and 8 of the loop below), and the note says so.
 
+**Two readers before the owner sees it.** Any new or changed method, in chat too. A separate reader without the session's
+history answers `references/proposal_question.md` on the text, the owner's list and the page of what is settled (both
+written from the project's rulings by `references/list_question.md` and `references/settled_question.md`, renewed when
+rulings are added). Mend what it names. If it says STOP, a second reader answers `references/stop_question.md`: FORCED
+ends the proposal; OPEN goes to the owner with the objection as its first line. It finds what the owner has objected to
+before, not what he would say for the first time.
+
 One review, after the owner's yes, of what is new; it asks first whether the design does the agreed steps.
 
 What skipping cost: trained probabilities broke an assumption that held for exact ones, and turned the best of three
@@ -55,6 +62,8 @@ on the list, not into a run.
    numbers. List the derivation's assumptions in the findings note, each with a status (open, held, broken).
 3. **Review before building.** Test a design or a theory against stored data, or in seconds on a small case,
    before code is built or a job runs. A design is not "established" until that check has run.
+   A number carried over from another system or another size is checked on stored data, or on a made-up case of
+   the right size, before a run is planned on it.
 4. **Plan each run on paper, in the note, before it runs:** what the analysis says; what the run changes and what
    it holds fixed; what you look for; the prediction in numbers; what you do with each possible result; why this
    is the cheapest run that answers it. No run without one. One run per question in flight; no chain of probes
@@ -76,6 +85,20 @@ on the list, not into a run.
 
 Project facts (the assumptions table, the findings note, the run index, their paths) live in the project; this
 skill holds the method.
+
+## Comparing two versions
+
+Every comparison of versions of a model or method by their scores goes this way, from old results too. The table and the
+verdict are never made by hand.
+
+1. **Before the first run:** copy `scripts/comparison_sheet.example.yaml`, fill it (the question and what each answer
+   changes, the score files, the measures that answer what a user would ask, the reference in the first row, the
+   prediction) and run `python3 scripts/comparison_page.py plan SHEET`. A job sheet names it under `comparison:`.
+2. **After it:** `python3 scripts/comparison_page.py judge SHEET` fills one page with every gap beside its yardsticks (two
+   trainings of one version; a simple forecast against the best possible) and asks a separate reader, who sees only that
+   page with made-up names, for the ruling.
+3. **The answer to the owner follows the ruling.** An objection without a new number does not change it. The
+   like-for-like line of the report names the `.page.md`, or says that no versions are compared.
 
 ## Reporting it to the owner
 - Answer the question asked in the first line, with its number (yes, no, or partly, and in which setting). Then

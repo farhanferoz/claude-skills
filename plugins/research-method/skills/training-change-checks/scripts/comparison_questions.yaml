@@ -1,0 +1,10 @@
+# The questions that a user of a result asks, by kind of comparison. A sheet names its kind; each question needs a measure, or
+# a reason in `not_asked`. The measures are chosen from these questions, never because they separate the versions.
+forecast:
+  accurate: Is the forecast accurate?
+  uncertainty: Is its uncertainty right?
+  movement: Does a single forecast move from step to step like the real system?
+  realism: Does a single forecast look like the real system?
+prediction:
+  accurate: Is the prediction accurate?
+  uncertainty: Is its uncertainty right?
