@@ -38,8 +38,11 @@ parts written afterwards included.
   on naming the subject. Its bans on questions, register commentary and glosses stay.
 - **No two figures say the same thing**, and a section heavy with text and without a
   figure is not finished.
-- **A comparison gives the factor**, beside the two numbers it comes from. Where the
-  factor is the point, a figure shows it.
+- **A comparison gives the size of the gap in the quantity's own units**, beside something
+  the reader can judge it by (how much the values move, how far two repeats differ). A
+  factor is for times, costs and memory; a ratio of two scores hides how small both are.
+- **Every measure goes into one figure, and every number into a data file.** The tables
+  hold the one or two cases that the text speaks of.
 - **Cases that differ share one table** that shows them all at a glance.
 - **One word for one thing.** Two quantities never share a name, and a new word is tied
   to one the readers know (frequency on a line, degree on a globe).
