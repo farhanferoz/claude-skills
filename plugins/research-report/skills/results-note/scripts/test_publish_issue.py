@@ -109,6 +109,10 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     now = pi.hashlib.sha256(note.read_bytes()).hexdigest()[:12]
     assert f"the exam read page {read}, this page is {now}; changed since: 'No results yet. Another line.'" in capsys.readouterr().out
     assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json"), "--publish"]) == 1
+    note.write_text(note.read_text().replace("Another line.", "It beats today's method."))
+    capsys.readouterr()
+    assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json")]) == 1
+    assert "false once the method changes" in "".join(capsys.readouterr())
 
 
 def test_the_reader_of_a_small_change_gets_the_change_alone(tmp_path: Path) -> None:
@@ -280,6 +284,15 @@ def test_a_link_to_a_data_file_stops_a_note_but_not_the_links_a_posted_page_has(
     pi.refuse_data_links("# T\n\nText.\n\n## References\n\n- Smith 2024, [the scores](https://zenodo.org/record/1/files/scores.csv)\n")  # the data of others
     with pytest.raises(pi.NoteRefusedError, match=r"drop the link:\n  data/a.CSV\n  https://h.org/b.json\?raw=1$"):
         pi.refuse_data_links(posted + "[a](data/a.CSV) and [b](https://h.org/b.json?raw=1)\n", posted)
+
+
+def test_a_state_that_passes_stops_a_note_but_not_a_posted_paragraph() -> None:
+    """29 December 2026: a note went on calling an old version "today's" after a new one was adopted."""
+    posted = "Today's method finds 4 patterns on the news data, and one fit takes 9 minutes on two cores.\n\n"
+    fine = 'Version 1.0 finds 8, `today` or not. "Grids are currently required", says the paper. A fit is running out of memory at the moment of the split.\n\n'
+    pi.refuse_passing_words(posted.replace("9 minutes", "8 minutes") + fine + "## References\n\n- [Needs of today](https://h.org/a)\n", posted)
+    with pytest.raises(pi.NoteRefusedError, match=r"(?s)the date.*It beats today's method\..*These fits are still running\.'$"):
+        pi.refuse_passing_words(posted + "It beats today's method.\n\nThese fits are still running.\n", posted)
 
 
 def test_results_told_in_text_alone_stop_a_note_but_not_a_posted_paragraph() -> None:
