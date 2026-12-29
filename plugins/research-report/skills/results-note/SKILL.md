@@ -19,36 +19,40 @@ description: >-
 Figures carry the results: one result is one figure and one sentence. Prose stays short. Maths stays rigorous. The script refuses what its
 readers turned away from (24 Dec 2026, a note with 20 tables):
 
-- **A heading names the subject of its section in concrete words** ("Gain of the second model on rainy days"). It is no question, no riddle ("What is known can be given") and no label
-  that fits any note ("The models", "What can be improved"). The sections listed below are roles, not headings: only "Question", "Answer" and "References" stand as they are. Sections carry no numbers unless something else is
-  numbered nowhere in the note; a reference to one names it.
-- **At most three tables**, small ones, a worked example's included. The full numbers go into `data/<result>.csv` beside the note, kept for the project;
+- **A heading is a name, two to eight words with a noun at the head**: "Derivation of the steepness formula", "Gain of the second model on rainy days", "Expected y against the input". It is no sentence or clause
+  ("Where the formula comes from", "What the model gets right", "The expected y changes with the input"), no question, no riddle ("What is known can be given") and no label that fits any note
+  ("The models", "What can be improved"). The sections listed below are roles, not headings: only "Question", "Answer" and "References" stand as they are. Sections carry no numbers unless something else
+  is numbered nowhere in the note; a reference to one names it.
+- **At most three tables of results**, small ones. The steps of a calculation are not counted. The full numbers go into `data/<result>.csv` beside the note, kept for the project;
   the note does not link it, since its reader does not open it (29 Dec 2026). A result the reader needs stands on a figure, in a table or in a sentence.
 - **A note for understanding holds no results while there are none** (29 Dec 2026: a note wanted to understand a new model gave ten pages of tests, although the
   model had not been trained). The header line of every note says where its results come from, or `no results yet`. With `no results yet` a note about a model is the model
   alone: its equations, one input worked through, the reason for each step. Calculations on a stand-in for the model are results too, and wait with the others for the
   note on the trained model. A question the owner asked on the way is answered there or in the chat, and gets no section here unless it is about how the model works.
-- **Nothing that is calculated is told in words alone** (29 Dec 2026). Each loss, prior, prediction and step of a calculation stands as its equation, with its symbols said in words
-  before it and one sentence after it on what it does. The words explain the equation; they never take its place.
+- **Every quantity answers four questions where it first stands** (29 Dec 2026: a page that an exam and two readers had passed left its owner to ask them one after the other):
+  1. *What is it?* A curve or a density also says what runs along it, what is held fixed, and how many there are (one for each class at every input). A thing that is fitted says on which
+     rows, once for all or anew for each input. Each curve that enters the answer is plotted: a probability and an expected value against the input, a density against y. Two that could be taken for one stand side by side.
+  2. *From what is it calculated?* As its equation, and with the numbers put in: **one small table for each step**, a row a class or a case, the cell "0.044 × 8.30 = 0.36", hardly any text
+     beside it. A step is never told by its name alone ("rescaled", "corrected").
+  3. *Where does the formula come from?* Derived: the lines are shown, with the smallest case in numbers, and one sentence says why it comes out so. Chosen by a person: the reason worked out, why not the nearest
+     other choice, and what goes wrong where it is false, with the test or "not tested". "It can take either sign" is an effect and no reason.
+  4. *Why is it needed?*
+
+  This holds for each loss, prior, prediction, assumption, output of the model and name on a figure's axis or in its legend (a model there: what it is, what trains it, how many settings
+  were tried and how many networks are averaged; where these differ between rivals, whom it favours). The words explain the equation and never take its place. A thing has the name a textbook gives it, no word of one's own;
+  a textbook step under that name needs no origin, and a setting of the experiment only says what it is.
+- **Every output and step of a model is drawn** in the figure of the model, the arrows with their formula. A reader who finds in the text an output that the figure lacks has found "something new about this model".
 - **Every tested problem and condition is on a figure**, in a note that has results: kind of noise, level of noise, number of inputs, data set, model; or the figure says which is
   missing and why. One picture in a section says nothing about the cases it leaves to the text (29 Dec 2026).
 - **A reader's point is met by better words, not by more of them** (27 Dec 2026, after a literature note grew from 1,400 to 4,900 words over five reads). A side detail a
   reader asks for goes into the data file. The reader also names the text beyond this standard, and the script refuses the note while such a passage stands
   without a reason; the dry run prints how much each section has grown.
-- **The derivation of a section's main result carries its smallest case with numbers from the first line to the result, the note's own example where it has one, and one sentence says why it comes out so** (29 Dec 2026, after a
-  note whose derivation its owner could not follow). It holds for every note, not only for one about a method.
-- **Every name on a figure's axis or in its legend is described in the text under the same words, or on the one page that a link beside the name opens** (29 Dec 2026: "fine if the model on y-axis are clear & described in note").
-  For a model: what it is, what trains it, how many settings were tried and how many networks are averaged; where these differ between rivals, whom it favours.
 - **A result names the version of its method, never "today's"** (29 Dec 2026, after a note went stale the day a new version was adopted). The script refuses words such as "today's", "currently" and "is running", outside quotations and references.
 - **A shorter note loses prose, never maths or statistics** (25 Dec 2026, after a note was cut from 2,400 to 450 words with its formulas).
   The model, the loss, how a prediction and its range are made, each
   step of a derivation, the measure and the ± stay in the open page as display formulas, never folded away under "Details" (GitHub does not
   draw a display formula there either). What goes: sentences that repeat a figure, a table or a formula, side numbers (into the data file),
   and points a reader raised that a few words answer. Where the page has fewer display formulas than the posted one, or than its first dry run, the script names each one gone: it is put back or gets its reason.
-- **Nothing is assumed without its reason** (26 Dec 2026, after a note justified a curve by the name of a principle). For each curve, form or number that a person
-  chose, and each thing taken as independent or as the same everywhere, the page has the reason worked out in formulas, why not the nearest other
-  choice, and what goes wrong where it is false, with the test or "not tested". A number in place of an adjective, a line each; the derivation where it
-  carries the method. The exam of a method note asks for the reason, the nearest other choice and where it fails.
 - **No "we" and no "our"** in the text or on a figure. A method goes by its name ("the multiplier"), and the method, the test or the data is the subject. Who proposed
   something is said once, with the link. The script refuses it in a new note; a posted one keeps its voice. Papers keep "we".
 - **No table of symbols.** Each symbol is said in words where it first stands ("the noise variance $s^2$"), before its formula.
@@ -94,17 +98,13 @@ With `no results yet` it ends after 6, with one line on what is not trained, the
    opens at the new idea is read from the middle (29 Dec 2026).
 2. **The first page**, above the first heading: what it is, how good it is, what is still open.
 3. **Architecture and loss.** The architecture as a figure, and the loss as an equation.
-4. **Worked example: one input through every stage**, to the answer and its uncertainty: a figure, then a small table of every number with a last
-   column that says where it comes from (the network, the training rows, the validation rows, a formula).
+4. **Worked example: one input through every stage**, to the answer and its uncertainty: a figure, then a small table for each step with the numbers put in. No number stands there that cannot be
+   redone from the page.
 5. **How everything we train is used**, in the answer and in its uncertainty.
-6. **Assumptions and where they fail.** The simpler method beside it: does it fail there too?
+6. **Assumptions and their limits.** The simpler method beside it: does it fail there too?
 7. The result sections, then 8 to 11 above.
 
-One example runs from the first figure to the test of the assumption. Before its owner sees it, the note passes the **reader's exam**
-(`references/method_exam.md`): a fresh reader calculates another input from the note alone, and answers what its owner would otherwise have to
-ask. The exam takes the place of step 1 of the reader's brief; the other steps stay. Its record is `exam/result.md` beside the note, with the
-`page` line of the reader's report; the dry run then prints which page was examined and the sections changed since, because a note was shown
-whose exam had read an older text (29 Dec 2026).
+One example runs from the first figure to the test of the assumption.
 
 ## The shape of a scoping issue
 
@@ -124,13 +124,13 @@ written from a finished screen (the `literature-screen` skill), never from memor
 1. Title. Header line: the project, `results from the papers below`, the date of the search, a link to the page where the question was raised (a meeting, a
    task).
 2. **Question** and **Answer**: two to four numbered findings. The first says plainly how much is already published, and by whom.
-3. **Which steps the papers cover.** A figure, a row a paper and a column a step of our idea (`coverage_figure.py` of the
+3. **Steps covered by the papers.** A figure, a row a paper and a column a step of our idea (`coverage_figure.py` of the
    `literature-screen` skill), then one line that defines each step.
-4. **What each paper does.** One table: the paper, linked; its family; what it does, in one line; what it lacks for us.
+4. **Methods of the papers.** One table: the paper, linked; its family; what it does, in one line; what it lacks for us.
 5. **The closest paper against ours**: a table, a row an aspect, its result and ours included. Where the two disagree, how each side
    measured it.
-6. **What we do next**: a table of steps, the status of each, and what would stop us.
-7. **How we searched**: the count at each stage; the papers not read, each with the reason and what it could change.
+6. **Next steps**: a table of steps, the status of each, and what would stop us.
+7. **Literature search**: the count at each stage; the papers not read, each with the reason and what it could change.
 8. `## Internal sources`.
 
 A cell about a paper rests on a quote that `check_quotes.py` has passed. A paper that nobody read in full is named under 7 and judged
@@ -152,24 +152,28 @@ Once every line is met, someone other than the writer holds the note against the
 
 ## Procedure
 
-1. **Visuals plan.** For each figure, write its one-sentence message and the marks that prove it, and agree the plan
+1. **The calculation first.** Before any text, one script calculates every number of the note and prints one table a step, a row for every quantity from what goes in to the answer: its numbers, its result, where its
+   formula comes from. The figures and the text are built from these tables by script. What is not in them does not go on the page.
+2. **Visuals plan.** For each figure, write its one-sentence message and the marks that prove it, and agree the plan
    with the reader before drawing. Use the `figure-workflow` skill.
-2. **Figures and numbers from data.** Figures come from tracked code reading stored records. A claims ledger
+3. **Figures and numbers from data.** Figures come from tracked code reading stored records. A claims ledger
    (claim | value | source) is generated from the same data pull, so no number in the prose is typed by hand.
-3. **Before every send to the reader**, logged as one line in `send_log.md` beside the notes (`references/note_sets.md`, section 5):
+4. **Before every send to the reader**, logged as one line in `send_log.md` beside the notes (`references/note_sets.md`, section 5):
    the whole-note audit (`references/doc_standard.md`, "One whole-doc audit before showing the reader"), your prose-style skill's
    pass (if you have one) over the prose, `scripts/ledger_check.py` for a set, and the dry run below.
-4. **Headings**, before any reader: `scripts/check_headings.py check NOTE.md`. Two readers see the title and the headings alone (about 3 cents). A heading that both object to
-   is rewritten and checked again, or kept with a reason (`keep NOTE.md "HEADING" --because "..."`).
-5. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
+5. **Headings**, before any reader: `scripts/check_headings.py check NOTE.md`. Two readers see the title and the headings alone (about 3 cents). A heading that both object to
+   is rewritten and checked again, or kept with a reason (`keep NOTE.md "HEADING" --because "..."`). The dry run refuses a note whose headings were not judged.
+6. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
    `--banned-terms FILE --out DIR`, without `--publish`. It refuses what a script can judge (below), draws the page as GitHub shows
    it (`page.html`, `page.pdf`), and writes `reader_brief.md` for the sections nobody has read.
-6. **Independent read.** A note about a method passes its exam first (above). Then send `reader_brief.md` as it is to one fresh agent. Fix what it finds. Only what is new or changed is ever
-   read, of a section posted before the changed paragraphs alone: the script compares with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
-7. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
+7. **Independent read, twice at most.** Send `reader_brief.md` as it is to one fresh agent. It fills a form with the four questions for every quantity and never says whether the page is clear. An empty cell is
+   answered on the page with its calculation or its reason; a bare formula put in to close the point is the next gap. The second read takes the changed passages alone. Nothing is cut
+   to end the reading, and what changed after the second read is named in one line where the page is handed over. Only what is new or changed is ever read, of a section posted before the changed paragraphs alone: the script compares
+   with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
+8. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
    a new issue as a sub-issue of issue N, and `--labels a,b` to label it.
 
-What the script refuses: a heading that is a question, a fourth table, a table of symbols (a posted note keeps those it has); a section with its result in tables or text and no picture before it (a section already posted that way may be
+What the script refuses: a heading that is a question or a clause, or that nobody has judged; a fourth table of results, a table of symbols (a posted note keeps those it has); a section with its result in tables or text and no picture before it (a section already posted that way may be
 corrected as it is); internal codes above `## Internal sources` (absolute paths, decision codes, job numbers; a project adds its
 own with `--internal-pattern REGEX`, repeatable); a project's banned terms; a reference with no link, a link to a front page or a
 person's page; a new note whose header line does not say where its results come from; a paragraph with three or more results "a ± b", or a section of results, in a note that says

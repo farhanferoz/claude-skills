@@ -12,17 +12,15 @@ Steps, in order:
 2. Join hard wraps (``note_check.unwrap``) so GitHub shows each paragraph as one; refuse a local link to anything but an image.
 3. Render the body with GitHub's Markdown renderer, refuse a code block, italics inside maths, or a ``$$`` left unrendered, and
    draw the page as GitHub shows it (``github_page``): ``page.html`` and ``page.pdf`` in ``--out``.
-4. Refuse a heading that is a question, more tables than anybody reads, a table of symbols and "we" or "our" (``note_check.unread_form``, ``first_person``), but for what the
+4. Refuse a heading that is a question or a clause or that no reader has judged (``check_headings``), more tables than anybody reads, a table of symbols and "we" or "our" (``note_check.unread_form``, ``first_person``), but for what the
    posted version already has. Refuse a paragraph that gives several results with their errors and names no figure and no table
    (``refuse_results_in_text``; a paragraph posted that way may stay). Refuse a new note whose header line does not say where its results
    come from, a result in one that says "no results yet" (``refuse_results_before_there_are_any``), words such as "today's" that are false once
    the method changes (``refuse_passing_words``), and a page with fewer display formulas than
    the posted one, or than its first dry run, until each lost one has its reason (``refuse_dropped_formulas``). Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
-   ``reader_brief.md`` for them, unless a section gives its result in tables or text before any picture of it
-   (``note_check.unpictured_results``; a section posted that way may stay), or a line agreed with the owner is not on the page
-   (``agreed_list.py``, where it is installed): the page is drawn to look at, and nothing more. A new issue needs such a list. A dry run (the default) stops
-   here; it uploads and posts nothing. Where the note's folder has ``exam/result.md``, it prints which page the reader's exam
-   read, this page, and the sections changed since.
+   ``reader_brief.md`` for them. Then refuse a section that gives its result in tables or text before any picture of it
+   (``note_check.unpictured_results``; a section posted that way may stay), and a line agreed with the owner that is not on the page
+   (``agreed_list.py``, where it is installed). A new issue needs such a list. A dry run (the default) stops here; it uploads and posts nothing.
 5. ``--publish``: refuse unless the reader's report (``--read FILE``) clears every one of those sections; then upload the figures
    (cached by content hash), create the issue or replace its body, and with ``--parent`` attach it as a sub-issue. A new issue
    is linked the same day from the project's story page: the pages of ``story_pages.toml`` are printed.
@@ -78,6 +76,7 @@ try:
 except ImportError as missing:
     msg = f"note_check.py and reader_report.py not found in {NOTE_CHECK_DIR}: install the guards plugin from the same marketplace"
     raise SystemExit(msg) from missing
+import check_headings
 import github_page
 
 FIGURE_RECORDS = Path.home() / ".claude" / "hooks" / "lib" / "figure_read.py"  # the owner's record of accepted pictures, where it is installed
@@ -132,10 +131,6 @@ CORRECTED = 0.6  # share of words in common from which a paragraph is a posted o
 FORMULAS_GONE = "formulas_gone.md"  # in the output folder: each display formula that a shorter page lost, and why
 FORMULA_GONE_RE = re.compile(r"^- (\$\$.+?\$\$) =>[ \t]*(.*)$", re.MULTILINE)
 TABLE_ROW_RE = re.compile(r"^[ \t>]*\|.*$", re.MULTILINE)
-# The reader's exam of a note about a method: the author's record of it, and the line that names the page it read.
-EXAM_RESULT = Path("exam") / "result.md"  # beside the note
-EXAM_PAGE_RE = re.compile(r"^page ([0-9a-f]{12})\b", re.MULTILINE)
-DRAWN_PAGES = "drawn_pages.json"  # beside the upload cache: the sections of every page drawn, by the page file's mark
 # The reader's brief, and where its lists go.
 PARAGRAPH_START = 110  # characters of a changed paragraph in the reader's brief: enough to find it on the page
 READER_BRIEF = Path(__file__).resolve().parents[1] / "references" / "reader_brief.md"
@@ -330,6 +325,19 @@ def refuse_unread_form(text: str, posted: str) -> None:
     """
     if found := note_check.unread_form(text, posted) + note_check.first_person(text, posted):
         raise NoteRefusedError("a form that nobody reads:\n" + note_check.summarise(found))
+
+
+def refuse_unjudged_headings(note: Path, posted: str) -> None:
+    """Refuses a note with a heading that no reader has judged, or that they stopped (``check_headings``); the headings of the ``posted`` version may stay.
+
+    On 29 December 2026 a page went to its owner with the heading "Where the formula of the steepness comes from": the check was there and had not been run.
+
+    Raises:
+        NoteRefusedError: naming each heading and the command that has them judged.
+    """
+    kept = {line.lstrip("#").strip() for line in posted.splitlines() if HEADING_RE.match(line)}
+    if left := [line for name, line in check_headings.unsettled(note).items() if name not in kept]:
+        raise NoteRefusedError("\n".join(left) + f"\nrun: check_headings.py check {note}")
 
 
 def data_links(text: str, posted: str = "") -> list[str]:
@@ -683,25 +691,7 @@ def write_brief(out_dir: Path, pdf: Path, left: dict[str, str], body: str, poste
         lines += [f"- {mark} {heading}" + (": judge ONLY these changed paragraphs, given by their first words" if changed else "")]
         lines += [f"  - {part[:PARAGRAPH_START]}" for part in changed]
     listed = "\n".join(lines)
-    (out_dir / "reader_brief.md").write_text(brief.replace("<PAGE>", str(pdf)).replace("<SECTIONS>", listed).replace("<REPORT>", str(out_dir / "reader_report.md")) + "\n")
-
-
-def exam_report(exam: Path, drawn: dict[str, dict[str, str]], mark: str, now: dict[str, str]) -> str:
-    """One line on the reader's exam recorded in ``exam``: the page it read, this page (``mark``), and the sections changed since.
-
-    ``drawn``: the sections of every page drawn so far by its mark; ``now``: the sections of this page.
-    """
-    read = EXAM_PAGE_RE.search(exam.read_text())
-    if read is None:
-        return f"{exam} names no page; copy into it the line 'page <mark>' that starts the exam reader's report"
-    line = f"the exam read page {read.group(1)}, this page is {mark}"
-    if (then := drawn.get(read.group(1))) is None:
-        return f"{line}; the exam's page is not one drawn here, so its changed sections cannot be named"
-    changed = [heading for key, heading in now.items() if key not in then]
-    gone = [heading for key, heading in then.items() if key not in now and heading not in changed]
-    listed = [f"changed since: {', '.join(map(repr, changed))}"] if changed else []
-    listed += [f"gone since: {', '.join(map(repr, gone))}"] if gone else []
-    return f"{line}; " + ("; ".join(listed) or "the words of every section are the same")
+    (out_dir / "reader_brief.md").write_text(brief.replace("<PAGE>", str(pdf)).replace("<SECTIONS>", listed).replace("<REPORT>", str(out_dir / "reader_report.md")).replace("<FORM>", str(out_dir / "reader_form.md")) + "\n")
 
 
 def post_issue(repo: str, body_file: Path, *, issue: int | None, title: str | None, labels: list[str]) -> dict[str, object]:
@@ -777,26 +767,19 @@ def main(argv: list[str] | None = None) -> int:
         if not first_body.exists():
             first_body.write_text(posted or draft)
         print(f"[publish_issue] length: {growth(json.loads(lengths.read_text()), section_lengths(draft))}")
-        drawn_file = args.upload_cache.with_name(DRAWN_PAGES)
-        drawn = json.loads(drawn_file.read_text()) if drawn_file.exists() else {}
-        mark = hashlib.sha256(pdf.read_bytes()).hexdigest()[:12]
-        drawn[mark] = sections(draft)
-        drawn_file.parent.mkdir(parents=True, exist_ok=True)
-        drawn_file.write_text(json.dumps(drawn))
-        if (exam := note.parent / EXAM_RESULT).is_file():
-            print(f"[publish_issue] {exam_report(exam, drawn, mark, sections(draft))}")
         refuse_unread_form(shareable_text(text), posted)
+        refuse_unjudged_headings(note, posted)
         refuse_results_before_there_are_any(shareable_text(text), posted)
         refuse_dropped_formulas(draft, first_body.read_text(), out_dir / FORMULAS_GONE)
         refuse_results_in_text(shareable_text(text), posted)
         refuse_passing_words(shareable_text(text), posted)
-        refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):
             write_brief(out_dir, pdf, left, draft, posted)
             with (out_dir / "asked.md").open("a") as asked:  # every body a reader was sent
                 asked.write(draft)
             print(f"[publish_issue] {len(left)} sections that nobody has read; the reader's brief: {out_dir / 'reader_brief.md'}")
+        refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)  # after the brief: a page once went out with a passage nobody was asked to read (29 December 2026)
         if args.publish:
             asked = out_dir / "asked.md"
             refuse_unread(draft, posted, report, asked.read_text() if asked.exists() else "")

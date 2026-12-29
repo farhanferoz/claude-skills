@@ -419,6 +419,10 @@ _SECTION = re.compile(r"^##\s+(.*)$", re.MULTILINE)
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*$", re.MULTILINE)
 _TABLE_RULE = re.compile(r"^[ \t>]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")  # the line under a table's heads
 _HTML_TABLE = re.compile(r"<table\b", re.IGNORECASE)
+_CALCULATED_CELL = re.compile(r"\d[^=]*(?:\s(?:[\u00d7\u00b7/+\u2212*-]|\\times|\\cdot)\s|[\u00b2)]\s*)[^=]*(?:=|\u2248|\\approx)[^=]*\d")  # "0.599 \u00d7 15.66 = 9.39", "exp(2.05) = 7.78": numbers put in, and what comes out
+_LINK_TARGET = re.compile(r"\]\([^)\s]*\)")
+_NO_RESULTS = re.compile(r"\bno results yet\b", re.IGNORECASE)
+_CLAUSE = re.compile(r"(?:where|what|why|how|when|who|which|whether)\b", re.IGNORECASE)  # the first word of a heading that is a clause ("Where the formula comes from")
 _QUOTED = re.compile(r"\"[^\"]*\"|\u201c[^\u201d]*\u201d")
 _POWER = re.compile(r"\^\s*(?:\{[^{}]*\}|\\[A-Za-z]+|[^\s{])")
 _ARGUMENT = re.compile(r"\((?:[^()]|\([^()]*\))*\)|\\[lcdv]?dots(?![A-Za-z])")  # of a function: p_k(x) names p; and the dots of a list
@@ -564,7 +568,7 @@ def unreadable_maths(text: str, max_inline: int = DEFAULT_MAX_INLINE, shared: st
 
 
 # Sections that stay tables or text, by the headings the results-note skill gives them.
-_NO_PICTURE_NEEDED = re.compile(r"(?:question|answer|summary|what do we compare|the closest paper|how we searched|conclusion|limits|limitations|all numbers|appendix|references"
+_NO_PICTURE_NEEDED = re.compile(r"(?:question|answer|summary|what do we compare|the closest paper|how we searched|literature search|conclusion|limits|limitations|all numbers|appendix|references"
                                 r"|internal sources)\b", re.IGNORECASE)
 _NUMBERING = re.compile(r"^(?:\d+(?:\.\d+)*[.):]?|[A-Z]\d*[.)])\s+")  # of a heading: it changes when a section is put in before it
 _PICTURE = re.compile(r"!\[(?:[^\[\]]|\[[^\]]*\])*\][(\[]|!\[\[|<(?:img|svg)\b", re.IGNORECASE)
@@ -591,8 +595,10 @@ def unpictured_results(path: str, text: str, posted: str = "", table_numbers: in
 
     `path`: the note's file; a local picture counts only when its file is there. `posted`: the version its readers have, where a section under
     the same heading may stand without a picture (a wrong number in an old note is corrected without waiting for a figure). The summary
-    above the first heading is held to its tables only.
+    above the first heading is held to its tables only. A note that says `no results yet` there has none: its numbers are those of a worked example.
     """
+    if _NO_RESULTS.search(_sections(text)[0][1] if text else ""):
+        return []
     missing = {line for line, embed, _, found in links(path, text) if embed and found is None}
     allowed = {_NUMBERING.sub("", f.detail) for f in unpictured_results(path, posted)} if posted else set()
     found = []
@@ -601,10 +607,13 @@ def unpictured_results(path: str, text: str, posted: str = "", table_numbers: in
         if _NO_PICTURE_NEEDED.match(heading(body)):
             continue
         first, tables, prose = _line(text, start), 0, 0
+        calculated = {n for table in _markdown_tables(body) if _is_calculation(table[1]) for n in range(table[0] + first - 1, table[0] + first + len(table[1]) + 1)}
         for n, line in enumerate(DISPLAY_MATH_RE.sub(blank, masked_code(body)).split("\n"), first):
             if _PICTURE.search(line) and n not in missing:
                 break
             row = line.lstrip(" \t>")  # a table may stand in a list or a quote
+            if n in calculated:
+                continue
             if row.startswith("|"):
                 tables += sum(bool(_NUMBER_CELL.match(cell)) for cell in re.split(r"(?<!\\)\|", row.strip().strip("|"))[1:])
             elif cells := _HTML_CELL.findall(line):
@@ -617,31 +626,44 @@ def unpictured_results(path: str, text: str, posted: str = "", table_numbers: in
     return found
 
 
-def _tables(text: str) -> list[int]:
-    """The line of each table outside code: Markdown's by the rule under its heads, HTML's by its tag."""
+def _markdown_tables(text: str) -> list[tuple[int, list[str]]]:
+    """Each Markdown table outside code: the line of its heads, and its rows below the rule."""
     lines = masked_code(text).split("\n")
     ruled = [n for n, line in enumerate(lines, 1) if n > 1 and "|" in line and _TABLE_RULE.match(line) and "|" in lines[n - 2]]
-    return sorted([n - 1 for n in ruled] + [n for n, line in enumerate(lines, 1) if _HTML_TABLE.search(line)])
+    return [(n - 1, list(itertools.takewhile(lambda line: "|" in line, lines[n:]))) for n in ruled]
+
+
+def _is_calculation(rows: list[str]) -> bool:
+    """Whether a table is a step of a calculation: at least a third of its rows have a cell with the numbers put in and what comes out."""
+    done = [any(_CALCULATED_CELL.search(cell) for cell in re.split(r"(?<!\\)\|", _LINK_TARGET.sub("]", row))) for row in rows]
+    return bool(done) and 3 * sum(done) >= len(done)
+
+
+def _tables(text: str) -> list[int]:
+    """The line of each table outside code that holds results: Markdown's by the rule under its heads, HTML's by its tag. A step of a calculation is none:
+    its reader wants it (29 December 2026: "This form is much better", of a calculation told in one small table a step)."""
+    html = [n for n, line in enumerate(masked_code(text).split("\n"), 1) if _HTML_TABLE.search(line)]
+    return sorted([n for n, rows in _markdown_tables(text) if not _is_calculation(rows)] + html)
 
 
 def _question_headings(text: str) -> dict[str, int]:
-    """Each heading that asks (a question mark outside quotation marks), without its number, and its line; the title of the note is none."""
-    masked = masked_code(text)
-    return {_NUMBERING.sub("", m.group(2)): _line(text, m.start()) for m in _HEADING.finditer(masked) if len(m.group(1)) > 1 and "?" in _QUOTED.sub("", m.group(2))}
+    """Each heading that asks (a question mark outside quotation marks) or is a clause, without its number, and its line; the title of the note is none."""
+    named = [(_NUMBERING.sub("", m.group(2)), m) for m in _HEADING.finditer(masked_code(text)) if len(m.group(1)) > 1]
+    return {name: _line(text, m.start()) for name, m in named if "?" in _QUOTED.sub("", name) or _CLAUSE.match(name)}
 
 
 def unread_form(text: str, posted: str = "", max_tables: int = DEFAULT_MAX_TABLES) -> list[Finding]:
-    """What the readers of a note turned away from: a heading that is a question, more than `max_tables` tables, a table of symbols.
+    """What the readers of a note turned away from: a heading that is a question or a clause, more than `max_tables` tables, a table of symbols.
 
     `posted`: the version its readers have. A question that is a heading there, as many tables as it has, and its tables of symbols may stand.
     """
     kept = _question_headings(posted)
-    found = [Finding(Kind.QUESTION_HEADING, line, "%r: name what the section holds (\"Ranking of the models\")" % name)
+    found = [Finding(Kind.QUESTION_HEADING, line, "%r is a question or a clause: name what the section holds (\"Ranking of the models\", \"Derivation of the steepness formula\")" % name)
              for name, line in _question_headings(text).items() if name not in kept]
     lines, allowed = _tables(text), max(max_tables, len(_tables(posted)))
     if len(lines) > allowed:
-        found.append(Finding(Kind.TOO_MANY_TABLES, lines[allowed], "%d tables, at most %d: show each result as one figure and one sentence, and put the full numbers into "
-                             "data/<result>.csv beside the note, linked where the result is told" % (len(lines), allowed)))
+        found.append(Finding(Kind.TOO_MANY_TABLES, lines[allowed], "%d tables of results, at most %d (a calculation with its numbers put in is not counted): show each result as one figure and one sentence, and put the full numbers into "
+                             "data/<result>.csv beside the note" % (len(lines), allowed)))
     symbol_tables = [_line(text, m.start()) for m in _SYMBOL_TABLE.finditer(masked_code(text))]
     if len(symbol_tables) > len(_SYMBOL_TABLE.findall(masked_code(posted))):
         found.append(Finding(Kind.SYMBOL_TABLE, symbol_tables[0], "say in words what a symbol is where it first stands, in place of the table"))
