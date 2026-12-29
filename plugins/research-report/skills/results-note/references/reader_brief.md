@@ -29,7 +29,7 @@ Take the sections in order. For each one:
 3. **Symbols.** For every letter: where is it defined? Name each one that is not, that means two things, or that could be taken for
    something else (a constant for a variable, an index for a quantity).
 4. **Terms.** Name each word or label used before it is explained. Then go through the names on the axes and in the legends of the figures: each stands in the text
-   under the same words, with enough said, there or on a page linked beside it, to build that model or data set. A name on a figure that does not is an [open] point.
+   under the same words, with enough said to build that model or data set, or with a link beside it to the page that says it (do not open that page). A name on a figure without either is an [open] point.
 5. **Look.** Name each formula, table or figure that is broken, shows raw source, is cut off, or is too small or too crowded to read,
    and each paragraph so full of formulas that you lost the thread.
 6. **Claims.** Name each number or statement that does not say what it is compared with or where it comes from.
@@ -39,7 +39,7 @@ Take the sections in order. For each one:
    The page needs these, so never name them: a formula and the sentences that derive it or test it; the words that explain a symbol or a term where it first stands; the
    reason for an assumption or for a result; a result that no figure, table or other sentence of the page gives; a ±; a result or limit that speaks against the page's own
    method; how many data sets, rows and settings stand behind a result, and what a model costs in time; what a figure shows and with which models; words inside a figure;
-   the Question, and the table of the Conclusion; in a note about papers, how they were searched and picked.
+   the Question, and the table of the Conclusion; a derivation's case with numbers; what a model on a figure is and how it was tuned; in a note about papers, how they were searched and picked.
 8. **Results.** Does the page say `no results yet` above its first heading, or say anywhere that the model it explains was not trained? Then it holds the model alone: name each
    passage, figure and table that reports how well something works, a calculation on a stand-in included, as an [open] point, and skip the rest of this step.
    Otherwise, **what is not shown.** Once, for the listed sections together; skip this when every one of them has its changed paragraphs given. List
@@ -47,13 +47,17 @@ Take the sections in order. For each one:
    Name each one whose result stands in the text alone, or nowhere: an [open] point. Is there one table or figure that says, for each condition
    tested, whether the method is better, level or worse than the simplest rival? If not, that is an [open] point. A reader who is not asked what
    is missing judges only what is there (29 Dec 2026).
-9. **Following the main derivation.** Take the derivation that the heading or the figure of a listed section states; skip this step where there is none. Choose
+For the figures of step 4 and for steps 9 and 10 take only what you were given to judge: of a section with changed paragraphs, the figure or derivation that such a
+paragraph touches; the Answer only if it is listed.
+
+9. **Following the main derivation.** For each listed section, take the derivation of the result that its heading or its figure's title announces; skip this step where there is none. Choose
    numbers of your own for its smallest case and carry them from its first line to its result with nothing but the page. Write into the report
    `    worked <mark>: <your numbers, line by line>` and `    because <mark>: <in one sentence, with words a school pupil knows, why the result comes out so>`.
-   It is an [open] point if the page itself carries no case with numbers from the first line to the result, or does not say in words why it comes out so.
-   Whatever else you had to add yourself, there or in a side result, is [small].
-10. **Text against figures, and the ± of the Answer.** Does every sentence about a figure, its title included, agree with what the figure shows, in every panel and row? Has each
-   difference that a finding of the Answer rests on its ±, there or in the section it sums up, or the words that it is one data set or one run? Each no is an [open] point.
+   It is an [open] point if the page itself carries no case with numbers from the first line to the result, if your numbers do not reach the page's result, or if
+   the page does not say in words why it comes out so.
+   A step you had to add yourself, there or in a side result, is [small].
+10. **Text against figures, and the ± of the Answer.** Does every sentence about a figure, its title included, agree with what the figure shows, in every panel and row? Each measured
+   difference on which a finding of the Answer rests: does it have its ±, there or in the section it sums up, or the words that it is one data set or one run? Each no is an [open] point.
 
 Report what you find as a fact, also when you understood it anyway: weighing it is not your task.
 

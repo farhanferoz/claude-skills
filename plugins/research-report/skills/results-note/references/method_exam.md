@@ -41,7 +41,7 @@ End each of the answers 1 to 13 with one line, judged against the words of the q
 5. **Calculate the uncertainty** of that prediction: how far a new value typically lies from it. Show the steps. Which part of it is scatter in the data, and which part is the method's own error?
 6. **Training.** What is trained, and on which rows? What does the loss compare with what? Does it look at the final answer or at a part of it?
 7. **Everything that is trained.** How many trained networks are left at the end? Is each one used in the final answer? Is each one used in the uncertainty? How are they combined?
-8. **What is assumed.** Each thing the method takes for granted: why it is reasonable, how it was tested, what came out.
+8. **What is assumed.** Each thing the method takes for granted: why it is reasonable, why not the nearest other choice, how it was tested, what came out.
 9. **Where it fails.** For which data is the answer or its uncertainty wrong, and by how much? Does the simpler method fail there too?
 10. **The parts inside.** Were the quantities between input and final answer compared with the truth, or only the final answer? What came out?
 11. **The difference.** What is the ONE thing that differs from the simpler method it is compared with? If the page names two ways to do the same step: what does each do, and can they be combined?
