@@ -282,6 +282,14 @@ def test_a_link_to_a_data_file_stops_a_note_but_not_the_links_a_posted_page_has(
         pi.refuse_data_links(posted + "[a](data/a.CSV) and [b](https://h.org/b.json?raw=1)\n", posted)
 
 
+def test_a_state_that_passes_stops_a_note_but_not_a_posted_paragraph() -> None:
+    """29 December 2026: a note went on calling an old version "today's" after a new one was adopted."""
+    posted = "Today's method finds 4 patterns.\n\n"
+    pi.refuse_passing_words(posted + "Version 1.0 finds 8, and a fit took `today` 9 minutes of running time.\n", posted)
+    with pytest.raises(pi.NoteRefusedError, match=r"(?s)write its version, or the date:.*It beats today's method\..*These fits are still running\.'$"):
+        pi.refuse_passing_words(posted + "It beats today's method.\n\nThese fits are still running.\n", posted)
+
+
 def test_results_told_in_text_alone_stop_a_note_but_not_a_posted_paragraph() -> None:
     values = "With 60 inputs it is 0.137 ± 0.004, the rival $0.124 \\pm 0.006$ and the other 21% ± 0.4."
     head = "# T\n\n**Answer.** " + values + "\n\n## Result\n\n"

@@ -117,6 +117,8 @@ DISPLAY_MATH_CLASS = "js-display-math"
 PLACEHOLDER_URL = "https://example.invalid/uploaded/{name}"
 DATA_FILE_TYPES = {".csv", ".tsv", ".json", ".npz", ".parquet", ".xlsx"}  # files of numbers, which no reader of a note opens
 MIN_VALUES = 3  # results with their error in one paragraph from which it has to name a figure or a table
+# A state that passes: it is false from the next version or the next run on, and nothing on the page says so.
+PASSING_WORD_RE = re.compile(r"\b(?:today|currently|at the moment|right now|(?:is|are) (?:still )?running)\b", re.IGNORECASE)
 VALUE_WITH_ERROR_RE = re.compile(r"\d[%)$]*\s*\(?(?:±|\\pm(?![A-Za-z]))\s*\$?\d")  # "a ± b", as words or as maths
 SHOWN_BY_RE = re.compile(r"\b(?:figures?|fig\.|tables?)\s+\d", re.IGNORECASE)  # a paragraph that names what shows its results
 SUMMARY_SECTION_RE = re.compile(r"^#{1,2}\s+(?:\d+[.)]\s*)?(?:question|answer|limits|references)\b", re.IGNORECASE)  # headings whose text sums up or cites
@@ -355,6 +357,18 @@ def is_correction(part: str, posted: set[str], value: re.Pattern[str] = VALUE_WI
         return True
     words, results = part.split(), len(value.findall(part))
     return any(len(value.findall(old)) >= results and difflib.SequenceMatcher(None, words, old.split(), autojunk=False).ratio() >= CORRECTED for old in posted)
+
+
+def refuse_passing_words(text: str, posted: str = "") -> None:
+    """Refuses "today's method" and "these fits are running", but for the paragraphs that the ``posted`` version already has.
+
+    Raises:
+        NoteRefusedError: naming each word with what stands around it.
+    """
+    before = set(paragraphs(_prose(posted)))
+    found = [f"{part[max(0, m.start() - 40) : m.end() + 40]!r}" for part in paragraphs(_prose(text)) if part not in before for m in PASSING_WORD_RE.finditer(part)]
+    if found:
+        raise NoteRefusedError("words that are false once the method changes; write its version, or the date:\n  " + "\n  ".join(found))
 
 
 def results_in_text(text: str, posted: str = "", min_values: int = MIN_VALUES, value: re.Pattern[str] = VALUE_WITH_ERROR_RE) -> list[str]:
@@ -768,6 +782,7 @@ def main(argv: list[str] | None = None) -> int:
         refuse_results_before_there_are_any(shareable_text(text), posted)
         refuse_dropped_formulas(draft, first_body.read_text(), out_dir / FORMULAS_GONE)
         refuse_results_in_text(shareable_text(text), posted)
+        refuse_passing_words(shareable_text(text), posted)
         refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):

@@ -52,6 +52,8 @@ Take the sections in order. For each one:
    `    worked <mark>: <your numbers, line by line>` and `    because <mark>: <in one sentence, with words a school pupil knows, why the result comes out so>`.
    It is an [open] point if the page itself carries no case with numbers from the first line to the result, or does not say in words why it comes out so.
    Whatever else you had to add yourself, there or in a side result, is [small].
+10. **Text against figures, and the ± of the Answer.** Does every sentence about a figure, its title included, agree with what the figure shows, in every panel and row? Has each
+   difference that a finding of the Answer rests on its ±, or the words that it is one data set or one run? Each no is an [open] point.
 
 Report what you find as a fact, also when you understood it anyway: weighing it is not your task.
 

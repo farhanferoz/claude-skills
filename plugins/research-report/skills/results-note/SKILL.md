@@ -38,6 +38,8 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
 - **A derivation carries its smallest case with numbers from the first line to the result, and one sentence says why it comes out so** (29 Dec 2026, after a
   note whose derivation its owner could not follow). It holds for every note, not only for one about a method.
 - **Every name on a figure's axis or in its legend is described in the text under the same words** (29 Dec 2026: "fine if the model on y-axis are clear & described in note").
+  For a model: what it is, what trains it, how many settings were tried and how many networks are averaged; where these differ between rivals, whom it favours.
+- **A result names the version of its method, never "today's"** (29 Dec 2026, after a note went stale the day a new version was adopted). The script refuses the words that pass.
 - **A shorter note loses prose, never maths or statistics** (25 Dec 2026, after a note was cut from 2,400 to 450 words with its formulas).
   The model, the loss, how a prediction and its range are made, each
   step of a derivation, the measure and the ± stay in the open page as display formulas, never folded away under "Details" (GitHub does not
@@ -46,7 +48,7 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
 - **Nothing is assumed without its reason** (26 Dec 2026, after a note justified a curve by the name of a principle). For each curve, form or number that a person
   chose, and each thing taken as independent or as the same everywhere, the page has the reason worked out in formulas, why not the nearest other
   choice, and what goes wrong where it is false, with the test or "not tested". A number in place of an adjective, a line each; the derivation where it
-  carries the method. The separate reader asks for all three.
+  carries the method. The exam of a method note asks for all three.
 - **No "we" and no "our"** in the text or on a figure. A method goes by its name ("the multiplier"), and the method, the test or the data is the subject. Who proposed
   something is said once, with the link. The script refuses it in a new note; a posted one keeps its voice. Papers keep "we".
 - **No table of symbols.** Each symbol is said in words where it first stands ("the noise variance $s^2$"), before its formula.
