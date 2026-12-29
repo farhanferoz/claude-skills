@@ -91,9 +91,6 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(github_page, "draw", draw)
     out = tmp_path / "out"
     monkeypatch.chdir(tmp_path)  # a relative folder must reach the browser and the reader's brief as a full path
-    (tmp_path / "exam").mkdir()
-    read = pi.hashlib.sha256(note.read_bytes()).hexdigest()[:12]
-    (tmp_path / "exam" / "result.md").write_text(f"# Exam\npage {read}\n")
     code = pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", "out", "--upload-cache", str(tmp_path / "c.json")])
     body = (out / "body.md").read_text()
     assert code == 0
@@ -102,14 +99,9 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     assert "/home/x" not in body
     brief = (out / "reader_brief.md").read_text()
     assert str(out / "page.pdf") in brief
-    assert "<SECTIONS>" not in brief
-    note.write_text(note.read_text().replace("Wrapped\nline.", "Another line."))
-    capsys.readouterr()
-    assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json")]) == 0
-    now = pi.hashlib.sha256(note.read_bytes()).hexdigest()[:12]
-    assert f"the exam read page {read}, this page is {now}; changed since: 'No results yet. Another line.'" in capsys.readouterr().out
+    assert not re.search("<[A-Z]+>", brief)  # every place in it is filled
     assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json"), "--publish"]) == 1
-    note.write_text(note.read_text().replace("Another line.", "It beats today's method."))
+    note.write_text(note.read_text().replace("Wrapped\nline.", "It beats today's method."))
     capsys.readouterr()
     assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json")]) == 1
     assert "false once the method changes" in "".join(capsys.readouterr())
@@ -330,6 +322,18 @@ def test_a_note_without_results_gives_none_and_a_cut_keeps_the_formulas(tmp_path
     assert record.read_text() == "- $$ L = a $$ => \n"
     record.write_text("- $$ L = a $$ => wrong sign\n")
     pi.refuse_dropped_formulas(other, f"{loss}\n\n{other}", record)
+
+
+def test_a_heading_nobody_judged_stops_a_note_but_not_a_correction(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """29 December 2026: the check of the headings was there, and a page went out without it."""
+    monkeypatch.setattr(pi.check_headings, "RECORDS", tmp_path / "records")
+    note = tmp_path / "n.md"
+    note.write_text("# T\n\n## Question\n\n## Gain on rainy days\n\nText.\n")
+    with pytest.raises(pi.NoteRefusedError, match="not judged yet: \"Gain"):
+        pi.refuse_unjudged_headings(note, "")
+    pi.refuse_unjudged_headings(note, posted=note.read_text())
+    pi.check_headings.store(note, "T", {"Gain on rainy days": {"state": "clear"}})
+    pi.refuse_unjudged_headings(note, "")
 
 
 def test_a_form_nobody_reads_stops_a_note_but_not_a_correction() -> None:

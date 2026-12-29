@@ -26,7 +26,7 @@ QUESTION = Path(__file__).resolve().parent.parent / "references" / "headings_que
 RECORDS = Path(os.environ.get("HEADING_CHECKS_DIR", Path.home() / ".cache" / "claude" / "heading_checks"))
 STANDING = {"question", "answer", "references", "internal sources"}  # sections every note of the skill has under these names
 CLEAR = "clear"
-VERDICTS = [CLEAR, "label", "riddle", "thin"]
+VERDICTS = [CLEAR, "sentence", "label", "riddle", "thin"]
 SCHEMA = {
     "type": "object",
     "required": ["headings"],
@@ -104,18 +104,23 @@ def check(note: Path, args: argparse.Namespace) -> None:
     store(note, title, record)
 
 
-def refusal(note: Path) -> list[str]:
-    """One line for each heading that no reader has judged or that is stopped without a reason."""
+def unsettled(note: Path) -> dict[str, str]:
+    """Each heading that no reader has judged or that is stopped without a reason, with the line that says so."""
     title, _, judged = outline(note)
     record = load(note, title)
-    lines = []
+    lines = {}
     for name in judged:
         state = record.get(name, {}).get("state")
         if state is None:
-            lines.append(f'heading not judged yet: "{name}"')
+            lines[name] = f'heading not judged yet: "{name}"'
         elif state == "stopped":
-            lines.append(f'heading stopped ({record[name]["verdict"]}): "{name}", missing: {record[name]["missing"]}')
+            lines[name] = f'heading stopped ({record[name]["verdict"]}): "{name}", missing: {record[name]["missing"]}'
     return lines
+
+
+def refusal(note: Path) -> list[str]:
+    """The lines of `unsettled`."""
+    return list(unsettled(note).values())
 
 
 def main() -> int:

@@ -32,7 +32,7 @@ design note, each step in a few lines; steps 1 and 2 before anyone is sent to wr
    gain over the simplest rival, by problem and by setting. No room, no build, and no place among the test problems.
 6. **Apply it.** What the maths settles goes into the design as settled; what it leaves is the list to test. Work ONE
    input through on paper, from what goes in to the answer and its uncertainty: where each number comes from, what is
-   assumed, where it fails (questions 3 to 9 of the `results-note` skill's `references/method_exam.md`). A step that
+   assumed, where it fails (the form in the `results-note` skill's `references/reader_brief.md`, steps 1 and 2). A step that
    cannot be filled in is not designed.
 7. **Fix the comparison.** A few problems, small to large, with room, the true answer where one is known, and their cost
    on the machine at hand; the simplest rival and step 2's relatives on equal terms; the project's whole set of scores.

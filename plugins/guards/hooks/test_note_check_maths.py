@@ -71,15 +71,17 @@ def test_a_working_note_is_held_to_its_tables_only_when_asked(tmp_path: Path) ->
     assert [f.kind for f in nc.check_note(str(note), figures=False, maths=True)] == [Kind.UNDEFINED_SYMBOL, Kind.SYMBOL_TABLE]
 
 
+STEP = "| Class | Probability |\n|---|---|\n| 1 | 0.570 / 12.978 = **0.044** |\n| 2 | exp(2.051) / 12.978 = **0.599** |\n| Sum | 1 |\n\n"
 GRID = "| Model | Error |\n|---|---|\n| A | 0.13 |\n\n"
 
 
 @pytest.mark.parametrize(
     ("text", "kinds"),
     [
-        ("# Why do they differ?\n\n## C3. Why the bars are good\n\n### 2. Is it better?\n\n", [Kind.QUESTION_HEADING]),  # the title may ask; a first word is no question
+        ("# Why do they differ?\n\n## C3. Why the bars are good\n\n### 2. Is it better?\n\n", [Kind.QUESTION_HEADING] * 2),  # the title may ask; a clause is no name either
         ("## What are the **ideas?**\n\n```\n## Is this code?\n```\n", [Kind.QUESTION_HEADING]),
         ("# T\n\n" + GRID * 3, []),
+        ("# T\n\n" + (STEP + GRID) * 3, []),  # the steps of a calculation are no results
         ("# T\n\n" + GRID * 3 + "<table><tr><td>1</td></tr></table>\n", [Kind.TOO_MANY_TABLES]),
         ("|a|b|\n|-|-|\n|1|2|\n\n" * 4, [Kind.TOO_MANY_TABLES]),
         ("## Which is best? (all cases)\n\n## The answer to \"Is it better?\"\n", [Kind.QUESTION_HEADING]),
@@ -88,7 +90,7 @@ GRID = "| Model | Error |\n|---|---|\n| A | 0.13 |\n\n"
     ],
 )
 def test_a_note_keeps_the_form_its_readers_read(text: str, kinds: list[Kind]) -> None:
-    """24 December 2026: 20 tables, a table of symbols and nine headings that were questions."""
+    """24 December 2026: 20 tables, a table of symbols and nine headings that were questions; 29 December: "Where the formula of the steepness comes from. Is that a heading?" """
     assert [f.kind for f in nc.unread_form(text)] == kinds
     assert nc.unread_form(text, posted=text) == []  # a correction of what its readers have
     assert Kind.TOO_MANY_TABLES in [f.kind for f in nc.unread_form(text + GRID * 4, posted=text)]  # but no more of it
@@ -111,6 +113,8 @@ PICTURE = "![the error](https://example.org/error.png)\n\n"
         ("## 5. Is it better?\n\n" + "".join(f"  > {row}\n" for row in ROWS.splitlines()), True),  # a table in a quote
         ("## 5. Is it better?\n\n<table><tr><td>much</td><td>0.49</td><td>3.2 ms</td><td>[0.1, 0.3]</td></tr></table>\n", True),
         ("## 9. All numbers\n\n" + ROWS, False),
+        ("## 5. The softmax\n\n" + STEP * 3, False),
+        ("## 5. The softmax\n\n" + STEP + ROWS, True),
         ("## 1. What do we compare?\n\n" + ROWS, False),
         ("## 5. The rows\n\n| Row | Comes from |\n|---|---|\n| 1 | the network |\n| 2 | 10 inputs of it |\n", False),
         (ROWS, True),  # above the first heading
