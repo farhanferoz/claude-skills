@@ -24,7 +24,8 @@ Take the sections in order. For each one:
 1. Write in one sentence what it says.
 2. **Formulas.** Stop at every formula, also the ones inside sentences. Is it one you know, in the form you know it? If it is a known
    result in another form, or a step is missing between it and the line before, say which formula and what you expected to see.
-   Work at least one formula of the section through yourself.
+   Work at least one formula of the section through yourself. Name each loss, prior, prediction or step of a calculation that is told in words and has no
+   equation on the page: an [open] point.
 3. **Symbols.** For every letter: where is it defined? Name each one that is not, that means two things, or that could be taken for
    something else (a constant for a variable, an index for a quantity).
 4. **Terms.** Name each word or label used before it is explained.
@@ -38,7 +39,9 @@ Take the sections in order. For each one:
    reason for an assumption or for a result; a result that no figure, table or other sentence of the page gives; a ±; a result or limit that speaks against the page's own
    method; how many data sets, rows and settings stand behind a result, and what a model costs in time; what a figure shows and with which models; words inside a figure;
    the Question, and the table of the Conclusion; in a note about papers, how they were searched and picked.
-8. **What is not shown.** Once, for the listed sections together; skip this step when every one of them has its changed paragraphs given. List
+8. **Results.** Does the page say `no results yet` above its first heading, or say anywhere that the model it explains was not trained? Then it holds the model alone: name each
+   passage, figure and table that reports how well something works, a calculation on a stand-in included, as an [open] point, and skip the rest of this step.
+   Otherwise, **what is not shown.** Once, for the listed sections together; skip this when every one of them has its changed paragraphs given. List
    every problem, condition, level and model that they name as tested. For each, the figure or table, anywhere on the page, that shows its result.
    Name each one whose result stands in the text alone, or nowhere: an [open] point. Is there one table or figure that says, for each condition
    tested, whether the method is better, level or worse than the simplest rival? If not, that is an [open] point. A reader who is not asked what

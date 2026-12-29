@@ -14,7 +14,9 @@ Steps, in order:
    draw the page as GitHub shows it (``github_page``): ``page.html`` and ``page.pdf`` in ``--out``.
 4. Refuse a heading that is a question, more tables than anybody reads, a table of symbols and "we" or "our" (``note_check.unread_form``, ``first_person``), but for what the
    posted version already has. Refuse a paragraph that gives several results with their errors and names no figure and no table
-   (``refuse_results_in_text``; a paragraph posted that way may stay). Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
+   (``refuse_results_in_text``; a paragraph posted that way may stay). Refuse a new note whose header line does not say where its results
+   come from, a result in one that says "no results yet" (``refuse_results_before_there_are_any``), and a page with fewer display formulas than
+   the posted one, or than its first dry run, until each lost one has its reason (``refuse_dropped_formulas``). Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
    ``reader_brief.md`` for them, unless a section gives its result in tables or text before any picture of it
    (``note_check.unpictured_results``; a section posted that way may stay), or a line agreed with the owner is not on the page
    (``agreed_list.py``, where it is installed): the page is drawn to look at, and nothing more. A new issue needs such a list. A dry run (the default) stops
@@ -117,6 +119,11 @@ MIN_VALUES = 3  # results with their error in one paragraph from which it has to
 VALUE_WITH_ERROR_RE = re.compile(r"\d[%)$]*\s*\(?(?:±|\\pm(?![A-Za-z]))\s*\$?\d")  # "a ± b", as words or as maths
 SHOWN_BY_RE = re.compile(r"\b(?:figures?|fig\.|tables?)\s+\d", re.IGNORECASE)  # a paragraph that names what shows its results
 SUMMARY_SECTION_RE = re.compile(r"^#{1,2}\s+(?:\d+[.)]\s*)?(?:question|answer|limits|references)\b", re.IGNORECASE)  # headings whose text sums up or cites
+RESULTS_FROM_RE = re.compile(r"\bno results yet\b|\bresults (?:from|of)\b", re.IGNORECASE)  # what a new note says of its results above its first heading
+NO_RESULTS_RE = re.compile(r"\bno results yet\b", re.IGNORECASE)
+RESULT_HEADING_RE = re.compile(r"^#{2,6}\s.*\b(?:results?|tests?|tested|benchmarks?|conclusions?)\b", re.IGNORECASE)
+FORMULAS_GONE = "formulas_gone.md"  # in the output folder: each display formula that a shorter page lost, and why
+FORMULA_GONE_RE = re.compile(r"^- (\$\$.+?\$\$) =>[ \t]*(.*)$", re.MULTILINE)
 TABLE_ROW_RE = re.compile(r"^[ \t>]*\|.*$", re.MULTILINE)
 # The reader's exam of a note about a method: the author's record of it, and the line that names the page it read.
 EXAM_RESULT = Path("exam") / "result.md"  # beside the note
@@ -365,6 +372,62 @@ def refuse_results_in_text(text: str, posted: str = "", min_values: int = MIN_VA
     if found := results_in_text(text, posted, min_values):
         listed = "\n  ".join(part[:PARAGRAPH_START] for part in found)
         raise NoteRefusedError("results told in text alone; show them on a figure or in a table, and name it in the paragraph:\n  " + listed)
+
+
+def first_page(text: str) -> str:
+    """What stands above the first ``##`` heading."""
+    return SECTION_RE.split(note_check.masked_code(text), maxsplit=1)[0]
+
+
+def refuse_results_before_there_are_any(text: str, posted: str = "") -> None:
+    """Refuses a new note that does not say where its results come from, and results in a note that says it has none yet.
+
+    On 29 December 2026 a note that was wanted to understand a model gave ten pages of tests, although the model had not been trained.
+    What the ``posted`` version has may stay.
+
+    Raises:
+        NoteRefusedError: with what the header line has to say, or each result and where it goes.
+    """
+    top = first_page(text)
+    if not posted and not RESULTS_FROM_RE.search(top):
+        raise NoteRefusedError("the header line does not say where the results come from: write 'results from <which trained runs, papers or calculation>', or 'no results yet' where the model is not trained")
+    if not NO_RESULTS_RE.search(top):
+        return
+    before = set(paragraphs(posted))
+    parts = [part for section in section_texts(note_check.masked_code(text)).values() if not REFERENCES_HEADING_RE.match(section) for part in paragraphs(section)]
+    if found := [part for part in parts if part not in before and (RESULT_HEADING_RE.match(part) or VALUE_WITH_ERROR_RE.search(part))]:
+        listed = "\n  ".join(part[:PARAGRAPH_START] for part in found)
+        raise NoteRefusedError("this note says 'no results yet' and gives results; it explains the model alone, so take them out and keep them for the note on the trained model:\n  " + listed)
+
+
+def formulas_gone(text: str, earlier: str) -> list[str]:
+    """The display formulas of ``earlier`` that ``text`` has nowhere, not inside a sentence either; none unless ``text`` has fewer than ``earlier``."""
+
+    def displayed(note: str) -> list[str]:
+        return [m.group(1) for m in note_check.DISPLAY_MATH_RE.finditer(note_check.masked_code(note))]
+
+    then = displayed(earlier)
+    if len(displayed(text)) >= len(then):
+        return []
+    page = "".join(text.split())
+    return [f"$$ {' '.join(formula.split())} $$" for formula in then if "".join(formula.split()) not in page]
+
+
+def refuse_dropped_formulas(text: str, earlier: str, record: Path) -> None:
+    """Refuses a page that got shorter by its formulas, until ``record`` has a reason for each one that is gone.
+
+    Of 18 posted notes eight had lost formulas when they were corrected, the loss of a model among them (29 December 2026).
+
+    Raises:
+        NoteRefusedError: with the formulas that have no reason, after writing them to ``record``.
+    """
+    known = dict(FORMULA_GONE_RE.findall(record.read_text())) if record.exists() else {}
+    gone = formulas_gone(text, earlier)
+    if missing := [formula for formula in gone if not known.get(formula, "").strip()]:
+        with record.open("a") as out:
+            out.writelines(f"- {formula} => \n" for formula in missing if formula not in known)
+        listed = "\n  ".join(missing)
+        raise NoteRefusedError(f"formulas that the earlier page had are gone; a cut takes prose, never maths. Put each one back, or write in {record}, after its =>, what replaces it or why it was wrong:\n  {listed}")
 
 
 def story_pages(repo: str, pages: Path = STORY_PAGES) -> dict[str, str]:
@@ -675,6 +738,9 @@ def main(argv: list[str] | None = None) -> int:
         lengths = out_dir / "first_lengths.json"
         if not lengths.exists():
             lengths.write_text(json.dumps(section_lengths(draft)))
+        first_body = out_dir / "first_body.md"
+        if not first_body.exists():
+            first_body.write_text(posted or draft)
         print(f"[publish_issue] length: {growth(json.loads(lengths.read_text()), section_lengths(draft))}")
         drawn_file = args.upload_cache.with_name(DRAWN_PAGES)
         drawn = json.loads(drawn_file.read_text()) if drawn_file.exists() else {}
@@ -685,6 +751,8 @@ def main(argv: list[str] | None = None) -> int:
         if (exam := note.parent / EXAM_RESULT).is_file():
             print(f"[publish_issue] {exam_report(exam, drawn, mark, sections(draft))}")
         refuse_unread_form(shareable_text(text), posted)
+        refuse_results_before_there_are_any(shareable_text(text), posted)
+        refuse_dropped_formulas(draft, first_body.read_text(), out_dir / FORMULAS_GONE)
         refuse_results_in_text(shareable_text(text), posted)
         refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)
         report = args.read.read_text() if args.read else ""

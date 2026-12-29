@@ -24,7 +24,13 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
   numbered nowhere in the note; a reference to one names it.
 - **At most three tables**, small ones, a worked example's included. The full numbers go into `data/<result>.csv` beside the note, kept for the project;
   the note does not link it, since its reader does not open it (29 Dec 2026). A result the reader needs stands on a figure, in a table or in a sentence.
-- **Every tested problem and condition is on a figure**: kind of noise, level of noise, number of inputs, data set, model; or the figure says which is
+- **A note for understanding holds no results while there are none** (29 Dec 2026: a note wanted to understand a new model gave ten pages of tests, although the
+  model had not been trained). The header line of every note says where its results come from, or `no results yet`. With `no results yet` the note is the model
+  alone: its equations, one input worked through, the reason for each step. Calculations on a stand-in for the model are results too, and wait with the others for the
+  note on the trained model. A question the owner asked on the way is answered there or in the chat, and gets no section here unless it is about how the model works.
+- **Nothing that is calculated is told in words alone** (29 Dec 2026). Each loss, prior, prediction and step of a calculation stands as its equation, with its symbols said in words
+  before it and one sentence after it on what it does. The words explain the equation; they never take its place.
+- **Every tested problem and condition is on a figure**, in a note that has results: kind of noise, level of noise, number of inputs, data set, model; or the figure says which is
   missing and why. One picture in a section says nothing about the cases it leaves to the text (29 Dec 2026).
 - **A reader's point is met by better words, not by more of them** (27 Dec 2026, after a literature note grew from 1,400 to 4,900 words over five reads). A side detail a
   reader asks for goes into the data file. The reader also names the text beyond this standard, and the script refuses the note while such a passage stands
@@ -33,7 +39,7 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
   The model, the loss, how a prediction and its range are made, each
   step of a derivation, the measure and the ± stay in the open page as display formulas, never folded away under "Details" (GitHub does not
   draw a display formula there either). What goes: sentences that repeat a figure, a table or a formula, side numbers (into the data file),
-  and points a reader raised that a few words answer. Before a cut and after it, list the formulas: the list may not get shorter.
+  and points a reader raised that a few words answer. The script compares the formulas with the posted page, or with the first dry run: each one gone is put back or gets its reason.
 - **Nothing is assumed without its reason** (26 Dec 2026, after a note justified a curve by the name of a principle). For each curve, form or number that a person
   chose, and each thing taken as independent or as the same everywhere, the page has the reason worked out in formulas, why not the nearest other
   choice, and what goes wrong where it is false, with the test or "not tested". A number in place of an adjective, a line each; the derivation where it
@@ -53,7 +59,7 @@ before narrating, one snapshot, maths as maths, the whole-note audit, the claims
 A note with experiments has this order. A reader who knows none of the work must understand section 1 before any result.
 
 1. Title.
-2. One header line: labels, data, snapshot date.
+2. One header line: labels, data, snapshot date, and `results from ...` or `no results yet`.
 3. **Question**: what the note asks, in two or three sentences.
 4. **Answer**: three to five numbered findings, one or two sentences each, with their numbers.
 5. **The models**: a table of every model, the rivals too: what it predicts, what trains it, its architecture, how many
@@ -76,7 +82,8 @@ stored result.
 
 ## The shape of a note about a method
 
-A note that explains a model or a method is one its reader can work with alone. In this order, in place of 3 to 6 above:
+A note that explains a model or a method is one its reader can work with alone. In this order, in place of 3 to 6 above.
+With `no results yet` it ends after 6, with one line on what is not trained, then References; and 2 and 6 say nothing on how good it is:
 
 1. **It starts with what its reader already uses** (today's method): drawn whole, then its equations, then each step before and now. A note that
    opens at the new idea is read from the middle (29 Dec 2026).
@@ -160,7 +167,8 @@ Once every line is met, someone other than the writer holds the note against the
 What the script refuses: a heading that is a question, a fourth table, a table of symbols (a posted note keeps those it has); a section with its result in tables or text and no picture before it (a section already posted that way may be
 corrected as it is); internal codes above `## Internal sources` (absolute paths, decision codes, job numbers; a project adds its
 own with `--internal-pattern REGEX`, repeatable); a project's banned terms; a reference with no link, a link to a front page or a
-person's page; a link to a data file (`.csv`, `.tsv`, `.json`, `.npz`, `.parquet`, `.xlsx`); a paragraph with three or more results written "a ± b" that
+person's page; a new note whose header line does not say where its results come from; a result with its ± or a section of results in a note that says
+`no results yet`; a page that lost display formulas, until each has its reason in `formulas_gone.md`; a link to a data file (`.csv`, `.tsv`, `.json`, `.npz`, `.parquet`, `.xlsx`); a paragraph with three or more results written "a ± b" that
 names no figure and no table by its number, outside the first page (the Question and the Answer), captions, tables, Limits and References (links and paragraphs that are
 posted may stay); maths that GitHub will not draw or a reader cannot follow (`note_check.py`: a command GitHub refuses, a symbol not
 explained before it is used, a long formula in a sentence, two equations in one display); a code block, italics inside maths or a `$$` left in GitHub's

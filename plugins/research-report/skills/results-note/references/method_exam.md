@@ -26,6 +26,8 @@ Answer the questions below. Put one of these three marks before EVERY part of ev
 
 Never fill a gap silently, and do not weigh whether a gap matters: that is not asked. An answer you are sure of but cannot quote is `[worked out]`. Arithmetic with a recipe that the page gives counts as `[said]`.
 
+If the page says `no results yet` above its first heading, skip questions 9, 10 and 12, and answer 1 and 8 without how good the method is and what a test gave.
+
 End each of the answers 1 to 13 with one line, judged against the words of the question alone (a further detail you would like to know goes under 15):
 
     verdict N: answered
@@ -51,4 +53,4 @@ End each of the answers 1 to 13 with one line, judged against the words of the q
 The other input, for questions 4 and 5:
 <INPUT>
 
-Write your answers to <REPORT> as Markdown, numbered as above. Your final message: the thirteen verdict lines, the numbers you calculated under 4 and 5, and your list from question 15, nothing else.
+Write your answers to <REPORT> as Markdown, numbered as above. Your final message: the verdict lines, the numbers you calculated under 4 and 5, and your list from question 15, nothing else.

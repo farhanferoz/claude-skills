@@ -79,7 +79,7 @@ def test_render_check_counts_formulas_and_allows_em_and_code_outside_maths() -> 
 def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "a.png").write_bytes(b"png")
     note = tmp_path / "note.md"
-    note.write_text("Wrapped\nline.\n\n![A](a.png)\n\n## Internal sources\n\n/home/x\n")
+    note.write_text("No results yet. Wrapped\nline.\n\n![A](a.png)\n\n## Internal sources\n\n/home/x\n")
     monkeypatch.setattr(pi, "render_markdown", lambda body, repo: f"<p>{INLINE}</p>")
     monkeypatch.setattr(pi, "upload", lambda *a, **k: _no_upload(Path("x")))
     monkeypatch.setattr(pi, "_gh", lambda *args: "")
@@ -107,7 +107,7 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     capsys.readouterr()
     assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json")]) == 0
     now = pi.hashlib.sha256(note.read_bytes()).hexdigest()[:12]
-    assert f"the exam read page {read}, this page is {now}; changed since: 'Another line.'" in capsys.readouterr().out
+    assert f"the exam read page {read}, this page is {now}; changed since: 'No results yet. Another line.'" in capsys.readouterr().out
     assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json"), "--publish"]) == 1
 
 
@@ -290,6 +290,28 @@ def test_results_told_in_text_alone_stop_a_note_but_not_a_posted_paragraph() -> 
     shown = "**Figure 2.** " + values + "\n\n| a |\n|---|\n| " + values + " |\n\nIt is 0.1 ± 0.01 and 0.2 ± 0.01.\n\n## 7. Limits\n\n" + values + "\n"
     pi.refuse_results_in_text(head + shown)  # the first page, a caption, a table, two values and the limits
     assert pi.results_in_text(head + shown, min_values=2) == ["It is 0.1 ± 0.01 and 0.2 ± 0.01."]
+
+
+def test_a_note_without_results_gives_none_and_a_cut_keeps_the_formulas(tmp_path: Path) -> None:
+    """29 December 2026: ten pages of tests in a note on an untrained model; eight posted notes had lost formulas."""
+    with pytest.raises(pi.NoteRefusedError, match="header line"):
+        pi.refuse_results_before_there_are_any("# T\n\nDerivation.\n\n## The model\n")
+    pi.refuse_results_before_there_are_any("# T\n\nResults from 5 trained runs.\n\n## Error\n\nIt is 0.1 ± 0.01.\n")
+    early = "# T\n\nNo results yet.\n\n## The model\n\nText.\n\n"
+    pi.refuse_results_before_there_are_any(early)
+    for result in ("It is 0.1 ± 0.01.\n", "## Every problem tested\n"):
+        with pytest.raises(pi.NoteRefusedError, match="gives results"):
+            pi.refuse_results_before_there_are_any(early + result)
+        pi.refuse_results_before_there_are_any(early + result, posted=early + result)
+    loss, other, record = "$$\nL = a\n$$", "$$\nb = c\n$$", tmp_path / "gone.md"
+    pi.refuse_dropped_formulas(f"{loss}\n\n$$\nb = d\n$$", f"{loss}\n\n{other}", record)  # changed, not fewer
+    pi.refuse_dropped_formulas(f"{other}\n\nHere $L = a$.", f"{loss}\n\n{other}", record)  # moved into a sentence
+    for _ in range(2):  # a second run finds the same line, still without a reason
+        with pytest.raises(pi.NoteRefusedError, match="L = a"):
+            pi.refuse_dropped_formulas(other, f"{loss}\n\n{other}", record)
+    assert record.read_text() == "- $$ L = a $$ => \n"
+    record.write_text("- $$ L = a $$ => wrong sign\n")
+    pi.refuse_dropped_formulas(other, f"{loss}\n\n{other}", record)
 
 
 def test_a_form_nobody_reads_stops_a_note_but_not_a_correction() -> None:
