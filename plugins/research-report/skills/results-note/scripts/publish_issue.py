@@ -326,10 +326,11 @@ def refuse_unread_form(text: str, posted: str) -> None:
 
 
 def data_links(text: str, posted: str = "") -> list[str]:
-    """The targets of the links to data files that ``text`` has and the ``posted`` version does not, outside code."""
+    """The targets of the links to data files that ``text`` has and the ``posted`` version does not, outside code and the references, which may cite data of others."""
 
     def linked(note: str) -> list[str]:
-        targets = [m.group(2) for m in PLAIN_LINK_RE.finditer(note_check.masked_code(note))]
+        cited = [part for part in section_texts(note_check.masked_code(note)).values() if not REFERENCES_HEADING_RE.match(part)]
+        targets = [m.group(2) for part in cited for m in PLAIN_LINK_RE.finditer(part)]
         return [t for t in targets if Path(re.split(r"[?#]", t)[0]).suffix.lower() in DATA_FILE_TYPES]
 
     return [target for target in linked(text) if target not in set(linked(posted))]
@@ -390,7 +391,7 @@ def refuse_results_before_there_are_any(text: str, posted: str = "") -> None:
     """
     top = first_page(text)
     if not posted and not RESULTS_FROM_RE.search(top):
-        raise NoteRefusedError("the header line does not say where the results come from: write 'results from <which trained runs, papers or calculation>', or 'no results yet' where the model is not trained")
+        raise NoteRefusedError("the header line does not say where the results come from: write 'results from <which trained runs, papers or calculation>', or 'no results yet' where the model is not trained or the note scopes a question")
     if not NO_RESULTS_RE.search(top):
         return
     before = set(paragraphs(posted))

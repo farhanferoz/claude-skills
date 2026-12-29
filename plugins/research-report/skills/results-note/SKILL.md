@@ -25,7 +25,7 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
 - **At most three tables**, small ones, a worked example's included. The full numbers go into `data/<result>.csv` beside the note, kept for the project;
   the note does not link it, since its reader does not open it (29 Dec 2026). A result the reader needs stands on a figure, in a table or in a sentence.
 - **A note for understanding holds no results while there are none** (29 Dec 2026: a note wanted to understand a new model gave ten pages of tests, although the
-  model had not been trained). The header line of every note says where its results come from, or `no results yet`. With `no results yet` the note is the model
+  model had not been trained). The header line of every note says where its results come from, or `no results yet`. With `no results yet` a note about a model is the model
   alone: its equations, one input worked through, the reason for each step. Calculations on a stand-in for the model are results too, and wait with the others for the
   note on the trained model. A question the owner asked on the way is answered there or in the chat, and gets no section here unless it is about how the model works.
 - **Nothing that is calculated is told in words alone** (29 Dec 2026). Each loss, prior, prediction and step of a calculation stands as its equation, with its symbols said in words
@@ -103,7 +103,7 @@ whose exam had read an older text (29 Dec 2026).
 
 ## The shape of a scoping issue
 
-An issue that scopes an open question presents the idea, not results. In this order: title; header line; **Question**,
+An issue that scopes an open question presents the idea, not results. In this order: title; header line, with `no results yet`; **Question**,
 in the reader's words; then per idea a short part: the idea in one sentence, its equation, and an **illustration**
 computed exactly from the toy's own law (a diagram, or exact curves with no model fitted), its title the part's one
 message; **What is known**, where an earlier study gets one line ("tried under older settings; to be redone"), never
@@ -116,7 +116,7 @@ A search that asks whether an idea is published, or which ideas to borrow, alway
 keep notes ... what we found and what are the next items we are doing ... what does the paper say ... organized, not a text wall"). It is
 written from a finished screen (the `literature-screen` skill), never from memory, in this order:
 
-1. Title. Header line: the project, the date of the search, a link to the page where the question was raised (a meeting, a
+1. Title. Header line: the project, `results from the papers below`, the date of the search, a link to the page where the question was raised (a meeting, a
    task).
 2. **Question** and **Answer**: two to four numbered findings. The first says plainly how much is already published, and by whom.
 3. **Which steps the papers cover.** A figure, a row a paper and a column a step of our idea (`coverage_figure.py` of the
@@ -168,7 +168,7 @@ What the script refuses: a heading that is a question, a fourth table, a table o
 corrected as it is); internal codes above `## Internal sources` (absolute paths, decision codes, job numbers; a project adds its
 own with `--internal-pattern REGEX`, repeatable); a project's banned terms; a reference with no link, a link to a front page or a
 person's page; a new note whose header line does not say where its results come from; a result with its ± or a section of results in a note that says
-`no results yet`; a page that lost display formulas, until each has its reason in `formulas_gone.md`; a link to a data file (`.csv`, `.tsv`, `.json`, `.npz`, `.parquet`, `.xlsx`); a paragraph with three or more results written "a ± b" that
+`no results yet`; a page that lost display formulas, until each has its reason in `formulas_gone.md`; a link to a data file (`.csv`, `.tsv`, `.json`, `.npz`, `.parquet`, `.xlsx`) outside the References; a paragraph with three or more results written "a ± b" that
 names no figure and no table by its number, outside the first page (the Question and the Answer), captions, tables, Limits and References (links and paragraphs that are
 posted may stay); maths that GitHub will not draw or a reader cannot follow (`note_check.py`: a command GitHub refuses, a symbol not
 explained before it is used, a long formula in a sentence, two equations in one display); a code block, italics inside maths or a `$$` left in GitHub's

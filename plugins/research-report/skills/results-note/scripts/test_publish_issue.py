@@ -277,6 +277,7 @@ def test_a_link_to_a_data_file_stops_a_note_but_not_the_links_a_posted_page_has(
     posted = "All cases: [all numbers](https://github.com/a/b/blob/1f/data/ranking.csv).\n"
     pi.refuse_data_links(posted, posted)
     pi.refuse_data_links("The file is `[x](data/a.csv)`, and [the script](https://github.com/a/b/blob/1f/fit.py).\n")
+    pi.refuse_data_links("# T\n\nText.\n\n## References\n\n- Smith 2024, [the scores](https://zenodo.org/record/1/files/scores.csv)\n")  # the data of others
     with pytest.raises(pi.NoteRefusedError, match=r"drop the link:\n  data/a.CSV\n  https://h.org/b.json\?raw=1$"):
         pi.refuse_data_links(posted + "[a](data/a.CSV) and [b](https://h.org/b.json?raw=1)\n", posted)
 
@@ -296,6 +297,7 @@ def test_a_note_without_results_gives_none_and_a_cut_keeps_the_formulas(tmp_path
     """29 December 2026: ten pages of tests in a note on an untrained model; eight posted notes had lost formulas."""
     with pytest.raises(pi.NoteRefusedError, match="header line"):
         pi.refuse_results_before_there_are_any("# T\n\nDerivation.\n\n## The model\n")
+    pi.refuse_results_before_there_are_any("# Papers on T\n\nProject A. Results from the papers below, searched 21 December 2026.\n\n## Question\n")
     pi.refuse_results_before_there_are_any("# T\n\nResults from 5 trained runs.\n\n## Error\n\nIt is 0.1 ± 0.01.\n")
     early = "# T\n\nNo results yet.\n\n## The model\n\nText.\n\n"
     pi.refuse_results_before_there_are_any(early)
