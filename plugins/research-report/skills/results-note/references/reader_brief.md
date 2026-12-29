@@ -28,7 +28,8 @@ Take the sections in order. For each one:
    equation on the page: an [open] point.
 3. **Symbols.** For every letter: where is it defined? Name each one that is not, that means two things, or that could be taken for
    something else (a constant for a variable, an index for a quantity).
-4. **Terms.** Name each word or label used before it is explained.
+4. **Terms.** Name each word or label used before it is explained. Go through the names on the axes and in the legends of the figures too: each stands in the text
+   under the same words, with enough said to build that model or data set. One that does not is an [open] point.
 5. **Look.** Name each formula, table or figure that is broken, shows raw source, is cut off, or is too small or too crowded to read,
    and each paragraph so full of formulas that you lost the thread.
 6. **Claims.** Name each number or statement that does not say what it is compared with or where it comes from.
@@ -46,6 +47,11 @@ Take the sections in order. For each one:
    Name each one whose result stands in the text alone, or nowhere: an [open] point. Is there one table or figure that says, for each condition
    tested, whether the method is better, level or worse than the simplest rival? If not, that is an [open] point. A reader who is not asked what
    is missing judges only what is there (29 Dec 2026).
+9. **Following the main derivation.** Take the derivation that the heading or the figure of a listed section states; skip this step where there is none. Choose
+   numbers of your own for its smallest case and carry them from its first line to its result with nothing but the page. Write into the report
+   `    worked <mark>: <your numbers, line by line>` and `    because <mark>: <in one sentence, with words a school pupil knows, why the result comes out so>`.
+   It is an [open] point if the page itself carries no case with numbers from the first line to the result, or does not say in words why it comes out so.
+   Whatever else you had to add yourself, there or in a side result, is [small].
 
 Report what you find as a fact, also when you understood it anyway: weighing it is not your task.
 

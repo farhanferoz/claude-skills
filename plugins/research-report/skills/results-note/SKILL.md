@@ -35,6 +35,9 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
 - **A reader's point is met by better words, not by more of them** (27 Dec 2026, after a literature note grew from 1,400 to 4,900 words over five reads). A side detail a
   reader asks for goes into the data file. The reader also names the text beyond this standard, and the script refuses the note while such a passage stands
   without a reason; the dry run prints how much each section has grown.
+- **A derivation carries its smallest case with numbers from the first line to the result, and one sentence says why it comes out so** (29 Dec 2026, after a
+  note whose derivation its owner could not follow). It holds for every note, not only for one about a method.
+- **Every name on a figure's axis or in its legend is described in the text under the same words** (29 Dec 2026: "fine if the model on y-axis are clear & described in note").
 - **A shorter note loses prose, never maths or statistics** (25 Dec 2026, after a note was cut from 2,400 to 450 words with its formulas).
   The model, the loss, how a prediction and its range are made, each
   step of a derivation, the measure and the ± stay in the open page as display formulas, never folded away under "Details" (GitHub does not
