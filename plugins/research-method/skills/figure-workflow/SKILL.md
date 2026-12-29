@@ -38,11 +38,12 @@ steps, in order, owner present or away:
    and answers yes-or-no questions about what is on it. It reports and does not weigh: of 12 figures that passed on
    18 to 20 December and that the owner then criticised, half had the complaint in the reader's notes as minor. Only then
    is it shown the contract's sentence. PASS: the same point, and nothing found. Each thing found is fixed, or the reason
-   it stays is put on record; a changed image needs a new read. At most two reads a round: after that the figure goes to
-   the owner with its open questions stated. Do not order a third.
+   it stays is put on record. One read is the rule: the drawer checks the fixes, and the figure goes to the owner with a line on
+   what was changed. A second read only where the title, the data or a mark changed, or a number was wrong (29 Dec 2026: of 43 second
+   reads 7 found something new). Never a third.
    Where `figure_read.py` is installed (`hooks/lib/`, settings and questions in `config/figure_read.toml`), it writes the
    brief and keeps the record, and the guard refuses to send a figure with anything left open: `message`, then `dispatch`, which prints the
-   prompt to send, then the reader, then `keep` with a reason for what should stay: the second reader says whether each thing found is gone or its reason holds, and what is still wrong keeps the figure back. `order FOLDER NAME ...` records the page's order, so that a reader sees first what the page
+   prompt to send, then the reader, then `keep` with a reason for what should stay: a second reader, where there is one, says whether each thing found is gone or its reason holds, and what is still wrong keeps the figure back. `order FOLDER NAME ...` records the page's order, so that a reader sees first what the page
    shows before the figure. The brief describes the reader, in the owner's words where they gave them: add nothing about what the reader knows. When the owner criticises a figure that passed, sharpen the question that
    should have caught it, in general words, and replace rather than add.
    In autocast the deck builder enforces the same for decks (`contracts:` in the deck spec).
