@@ -288,6 +288,9 @@ def test_results_told_in_text_alone_stop_a_note_but_not_a_posted_paragraph() -> 
     with pytest.raises(pi.NoteRefusedError, match="With 60 inputs"):
         pi.refuse_results_in_text(head + values + "\n")
     pi.refuse_results_in_text(head + values + "\n", posted=head + values + "\n")
+    pi.refuse_results_in_text(head + values.replace("the rival", "a rival").replace("0.004", "0.005") + "\n", posted=head + values + "\n")  # corrected
+    with pytest.raises(pi.NoteRefusedError, match="With 60 inputs"):
+        pi.refuse_results_in_text(head + values + " Now 0.3 ± 0.1.\n", posted=head + values + "\n")  # one result more
     shown = "**Figure 2.** " + values + "\n\n| a |\n|---|\n| " + values + " |\n\nIt is 0.1 ± 0.01 and 0.2 ± 0.01.\n\n## 7. Limits\n\n" + values + "\n"
     pi.refuse_results_in_text(head + shown)  # the first page, a caption, a table, two values and the limits
     assert pi.results_in_text(head + shown, min_values=2) == ["It is 0.1 ± 0.01 and 0.2 ± 0.01."]
@@ -299,9 +302,9 @@ def test_a_note_without_results_gives_none_and_a_cut_keeps_the_formulas(tmp_path
         pi.refuse_results_before_there_are_any("# T\n\nDerivation.\n\n## The model\n")
     pi.refuse_results_before_there_are_any("# Papers on T\n\nProject A. Results from the papers below, searched 21 December 2026.\n\n## Question\n")
     pi.refuse_results_before_there_are_any("# T\n\nResults from 5 trained runs.\n\n## Error\n\nIt is 0.1 ± 0.01.\n")
-    early = "# T\n\nNo results yet.\n\n## The model\n\nText.\n\n"
+    early = "# T\n\nNo results yet.\n\n## The test problems\n\nThe example gives 12.4 ± 1.8.\n\n| a |\n|---|\n| 1 ± 2, 2 ± 3, 3 ± 4 |\n\n"
     pi.refuse_results_before_there_are_any(early)
-    for result in ("It is 0.1 ± 0.01.\n", "## Every problem tested\n"):
+    for result in ("It is 0.1 ± 0.01, 0.2 ± 0.01 and 0.3 ± 0.01.\n", "## Every problem tested\n"):
         with pytest.raises(pi.NoteRefusedError, match="gives results"):
             pi.refuse_results_before_there_are_any(early + result)
         pi.refuse_results_before_there_are_any(early + result, posted=early + result)

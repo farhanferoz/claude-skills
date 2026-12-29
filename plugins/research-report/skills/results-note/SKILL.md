@@ -39,7 +39,7 @@ readers turned away from (24 Dec 2026, a note with 20 tables):
   The model, the loss, how a prediction and its range are made, each
   step of a derivation, the measure and the ± stay in the open page as display formulas, never folded away under "Details" (GitHub does not
   draw a display formula there either). What goes: sentences that repeat a figure, a table or a formula, side numbers (into the data file),
-  and points a reader raised that a few words answer. The script compares the formulas with the posted page, or with the first dry run: each one gone is put back or gets its reason.
+  and points a reader raised that a few words answer. Where the page has fewer display formulas than the posted one, or than its first dry run, the script names each one gone: it is put back or gets its reason.
 - **Nothing is assumed without its reason** (26 Dec 2026, after a note justified a curve by the name of a principle). For each curve, form or number that a person
   chose, and each thing taken as independent or as the same everywhere, the page has the reason worked out in formulas, why not the nearest other
   choice, and what goes wrong where it is false, with the test or "not tested". A number in place of an adjective, a line each; the derivation where it
@@ -167,10 +167,10 @@ Once every line is met, someone other than the writer holds the note against the
 What the script refuses: a heading that is a question, a fourth table, a table of symbols (a posted note keeps those it has); a section with its result in tables or text and no picture before it (a section already posted that way may be
 corrected as it is); internal codes above `## Internal sources` (absolute paths, decision codes, job numbers; a project adds its
 own with `--internal-pattern REGEX`, repeatable); a project's banned terms; a reference with no link, a link to a front page or a
-person's page; a new note whose header line does not say where its results come from; a result with its ± or a section of results in a note that says
-`no results yet`; a page that lost display formulas, until each has its reason in `formulas_gone.md`; a link to a data file (`.csv`, `.tsv`, `.json`, `.npz`, `.parquet`, `.xlsx`) outside the References; a paragraph with three or more results written "a ± b" that
+person's page; a new note whose header line does not say where its results come from; a paragraph with three or more results "a ± b", or a section of results, in a note that says
+`no results yet`; a page that lost display formulas, until each has its reason in `formulas_gone.md`; a link to a data file (`.csv`, `.tsv`, `.json`, `.npz`, `.parquet`, `.xlsx`) outside References and Links; a paragraph with three or more results written "a ± b" that
 names no figure and no table by its number, outside the first page (the Question and the Answer), captions, tables, Limits and References (links and paragraphs that are
-posted may stay); maths that GitHub will not draw or a reader cannot follow (`note_check.py`: a command GitHub refuses, a symbol not
+posted may stay, corrected ones too); maths that GitHub will not draw or a reader cannot follow (`note_check.py`: a command GitHub refuses, a symbol not
 explained before it is used, a long formula in a sentence, two equations in one display); a code block, italics inside maths or a `$$` left in GitHub's
 render; a formula the page does not draw; a section no reader has cleared. `--notation OVERVIEW.md` lets the symbols that a set's
 overview explains hold for its other notes.

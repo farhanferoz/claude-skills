@@ -35,6 +35,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import html.parser
 import itertools
@@ -121,7 +122,9 @@ SHOWN_BY_RE = re.compile(r"\b(?:figures?|fig\.|tables?)\s+\d", re.IGNORECASE)  #
 SUMMARY_SECTION_RE = re.compile(r"^#{1,2}\s+(?:\d+[.)]\s*)?(?:question|answer|limits|references)\b", re.IGNORECASE)  # headings whose text sums up or cites
 RESULTS_FROM_RE = re.compile(r"\bno results yet\b|\bresults (?:from|of)\b", re.IGNORECASE)  # what a new note says of its results above its first heading
 NO_RESULTS_RE = re.compile(r"\bno results yet\b", re.IGNORECASE)
-RESULT_HEADING_RE = re.compile(r"^#{2,6}\s.*\b(?:results?|tests?|tested|benchmarks?|conclusions?)\b", re.IGNORECASE)
+RESULT_HEADING_RE = re.compile(r"^#{2,6}\s.*\b(?:results?|tests|(?<!to be )tested|benchmarks?|conclusions?)\b", re.IGNORECASE)  # "Test problems" and "Still to be tested" report nothing
+DATA_CITED_RE = re.compile(r"^#{1,6}\s+(?:references|links)\b", re.IGNORECASE)  # sections that may link the data of others
+CORRECTED = 0.6  # share of words in common from which a paragraph is a posted one, corrected
 FORMULAS_GONE = "formulas_gone.md"  # in the output folder: each display formula that a shorter page lost, and why
 FORMULA_GONE_RE = re.compile(r"^- (\$\$.+?\$\$) =>[ \t]*(.*)$", re.MULTILINE)
 TABLE_ROW_RE = re.compile(r"^[ \t>]*\|.*$", re.MULTILINE)
@@ -329,7 +332,7 @@ def data_links(text: str, posted: str = "") -> list[str]:
     """The targets of the links to data files that ``text`` has and the ``posted`` version does not, outside code and the references, which may cite data of others."""
 
     def linked(note: str) -> list[str]:
-        cited = [part for part in section_texts(note_check.masked_code(note)).values() if not REFERENCES_HEADING_RE.match(part)]
+        cited = [part for part in section_texts(note_check.masked_code(note)).values() if not DATA_CITED_RE.match(part)]
         targets = [m.group(2) for part in cited for m in PLAIN_LINK_RE.finditer(part)]
         return [t for t in targets if Path(re.split(r"[?#]", t)[0]).suffix.lower() in DATA_FILE_TYPES]
 
@@ -346,11 +349,19 @@ def refuse_data_links(text: str, posted: str = "") -> None:
         raise NoteRefusedError("links to data files, which a reader does not open; put each result on a figure, in a table or in a sentence, and drop the link:\n  " + "\n  ".join(found))
 
 
+def is_correction(part: str, posted: set[str], value: re.Pattern[str] = VALUE_WITH_ERROR_RE) -> bool:
+    """Whether ``part`` is one of the ``posted`` paragraphs, word for word or corrected, with no more results than it had."""
+    if part in posted:
+        return True
+    words, results = part.split(), len(value.findall(part))
+    return any(len(value.findall(old)) >= results and difflib.SequenceMatcher(None, words, old.split(), autojunk=False).ratio() >= CORRECTED for old in posted)
+
+
 def results_in_text(text: str, posted: str = "", min_values: int = MIN_VALUES, value: re.Pattern[str] = VALUE_WITH_ERROR_RE) -> list[str]:
     """The paragraphs of ``text`` with ``min_values`` or more results (``value``) that name no figure and no table.
 
     Left out: the first page (above the first ``##`` heading, where the question and the answer stand), sections that sum up or cite, tables,
-    display formulas, code, and a paragraph the ``posted`` version has word for word.
+    display formulas, code, and a paragraph that the ``posted`` version has, corrected ones included (``is_correction``).
     """
 
     def judged(note: str) -> list[str]:
@@ -361,7 +372,7 @@ def results_in_text(text: str, posted: str = "", min_values: int = MIN_VALUES, v
         return [part for section in texts if not SUMMARY_SECTION_RE.match(section) for part in paragraphs(section)]
 
     before = set(judged(posted))
-    return [part for part in judged(text) if part not in before and len(value.findall(part)) >= min_values and not SHOWN_BY_RE.search(part)]
+    return [part for part in judged(text) if len(value.findall(part)) >= min_values and not SHOWN_BY_RE.search(part) and not is_correction(part, before, value)]
 
 
 def refuse_results_in_text(text: str, posted: str = "", min_values: int = MIN_VALUES) -> None:
@@ -384,7 +395,7 @@ def refuse_results_before_there_are_any(text: str, posted: str = "") -> None:
     """Refuses a new note that does not say where its results come from, and results in a note that says it has none yet.
 
     On 29 December 2026 a note that was wanted to understand a model gave ten pages of tests, although the model had not been trained.
-    What the ``posted`` version has may stay.
+    What the ``posted`` version has may stay. A worked example may state its uncertainty: tables, and fewer than ``MIN_VALUES`` results in a paragraph, pass.
 
     Raises:
         NoteRefusedError: with what the header line has to say, or each result and where it goes.
@@ -395,8 +406,9 @@ def refuse_results_before_there_are_any(text: str, posted: str = "") -> None:
     if not NO_RESULTS_RE.search(top):
         return
     before = set(paragraphs(posted))
-    parts = [part for section in section_texts(note_check.masked_code(text)).values() if not REFERENCES_HEADING_RE.match(section) for part in paragraphs(section)]
-    if found := [part for part in parts if part not in before and (RESULT_HEADING_RE.match(part) or VALUE_WITH_ERROR_RE.search(part))]:
+    plain = TABLE_ROW_RE.sub("", note_check.masked_code(text))
+    parts = [part for section in section_texts(plain).values() if not REFERENCES_HEADING_RE.match(section) for part in paragraphs(section)]
+    if found := [part for part in parts if (RESULT_HEADING_RE.match(part) or len(VALUE_WITH_ERROR_RE.findall(part)) >= MIN_VALUES) and not is_correction(part, before)]:
         listed = "\n  ".join(part[:PARAGRAPH_START] for part in found)
         raise NoteRefusedError("this note says 'no results yet' and gives results; it explains the model alone, so take them out and keep them for the note on the trained model:\n  " + listed)
 
@@ -736,10 +748,11 @@ def main(argv: list[str] | None = None) -> int:
         counts = check_render(rendered)
         page, pdf = github_page.draw(rendered, args.title or note.stem, local, out_dir, args.browser)
         print(f"[publish_issue] {counts.inline} inline and {counts.display} display formulas drawn as GitHub's page draws them: {page} and {pdf}")
-        lengths = out_dir / "first_lengths.json"
+        own = hashlib.sha256(str(note).encode()).hexdigest()[:8]  # a folder may serve more than one note
+        lengths = out_dir / f"first_lengths_{own}.json"
         if not lengths.exists():
             lengths.write_text(json.dumps(section_lengths(draft)))
-        first_body = out_dir / "first_body.md"
+        first_body = out_dir / f"first_body_{own}.md"
         if not first_body.exists():
             first_body.write_text(posted or draft)
         print(f"[publish_issue] length: {growth(json.loads(lengths.read_text()), section_lengths(draft))}")

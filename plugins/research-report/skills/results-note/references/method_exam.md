@@ -1,7 +1,7 @@
 # The reader's exam for a note about a method
 
 For the author, before any reader runs: write a second input, other than the note's own example (`<INPUT>` below), and a key with the numbers
-that questions 4 and 5 give for it and the settled answer to each other question. The key never goes to the reader. Fill in `<PAGE>`,
+that questions 4 and 5 give for it and the settled answer to each other question. The key never goes to the reader. Fill in `<PAGE>` (the dry run's `page.pdf`),
 `<INPUT>` and `<REPORT>`, and send everything below the line to one fresh agent. Write the result into `exam/result.md` beside the note, with the
 report's first line (`page ...`) copied, so that the dry run can tell what changed since the exam (29 Dec 2026).
 
