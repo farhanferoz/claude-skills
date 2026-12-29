@@ -46,6 +46,7 @@ SCHEMA = {
 def outline(note: Path) -> tuple[str, list[str], list[str]]:
     """The title, every heading line as it stands, and the headings to be judged (level 2 to 4, without the standing ones)."""
     text = re.sub(r"^```.*?^```", "", note.read_text(encoding="utf-8"), flags=re.DOTALL | re.MULTILINE)
+    text = re.split(r"^## Internal sources[ \t]*$", text, maxsplit=1, flags=re.MULTILINE)[0]  # never published
     lines = [line.strip() for line in text.splitlines() if re.match(r"#{1,4} ", line)]
     titles = [line[2:].strip() for line in lines if line.startswith("# ")]
     judged = [name for line in lines if not line.startswith("# ") and (name := line.lstrip("#").strip()).lower() not in STANDING]

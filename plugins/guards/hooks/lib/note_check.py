@@ -419,7 +419,9 @@ _SECTION = re.compile(r"^##\s+(.*)$", re.MULTILINE)
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*$", re.MULTILINE)
 _TABLE_RULE = re.compile(r"^[ \t>]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")  # the line under a table's heads
 _HTML_TABLE = re.compile(r"<table\b", re.IGNORECASE)
-_CALCULATED_CELL = re.compile(r"\d[^=]*[\u00d7\u00b7/+\u2212*\u00b2)-][^=]*=[^=]*\d")  # "0.599 \u00d7 15.66 = 9.39", "exp(2.05) = 7.78": numbers put in, and what comes out
+_CALCULATED_CELL = re.compile(r"\d[^=]*(?:\s(?:[\u00d7\u00b7/+\u2212*-]|\\times|\\cdot)\s|[\u00b2)]\s*)[^=]*(?:=|\u2248|\\approx)[^=]*\d")  # "0.599 \u00d7 15.66 = 9.39", "exp(2.05) = 7.78": numbers put in, and what comes out
+_LINK_TARGET = re.compile(r"\]\([^)\s]*\)")
+_NO_RESULTS = re.compile(r"\bno results yet\b", re.IGNORECASE)
 _CLAUSE = re.compile(r"(?:where|what|why|how|when|who|which|whether)\b", re.IGNORECASE)  # the first word of a heading that is a clause ("Where the formula comes from")
 _QUOTED = re.compile(r"\"[^\"]*\"|\u201c[^\u201d]*\u201d")
 _POWER = re.compile(r"\^\s*(?:\{[^{}]*\}|\\[A-Za-z]+|[^\s{])")
@@ -593,8 +595,10 @@ def unpictured_results(path: str, text: str, posted: str = "", table_numbers: in
 
     `path`: the note's file; a local picture counts only when its file is there. `posted`: the version its readers have, where a section under
     the same heading may stand without a picture (a wrong number in an old note is corrected without waiting for a figure). The summary
-    above the first heading is held to its tables only.
+    above the first heading is held to its tables only. A note that says `no results yet` there has none: its numbers are those of a worked example.
     """
+    if _NO_RESULTS.search(_sections(text)[0][1] if text else ""):
+        return []
     missing = {line for line, embed, _, found in links(path, text) if embed and found is None}
     allowed = {_NUMBERING.sub("", f.detail) for f in unpictured_results(path, posted)} if posted else set()
     found = []
@@ -630,9 +634,9 @@ def _markdown_tables(text: str) -> list[tuple[int, list[str]]]:
 
 
 def _is_calculation(rows: list[str]) -> bool:
-    """Whether a table is a step of a calculation: at least half of its rows have a cell with the numbers put in and what comes out."""
-    done = [any(_CALCULATED_CELL.search(cell) for cell in re.split(r"(?<!\\)\|", row)) for row in rows]
-    return bool(done) and 2 * sum(done) >= len(done)
+    """Whether a table is a step of a calculation: at least a third of its rows have a cell with the numbers put in and what comes out."""
+    done = [any(_CALCULATED_CELL.search(cell) for cell in re.split(r"(?<!\\)\|", _LINK_TARGET.sub("]", row))) for row in rows]
+    return bool(done) and 3 * sum(done) >= len(done)
 
 
 def _tables(text: str) -> list[int]:

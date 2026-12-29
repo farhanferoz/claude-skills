@@ -84,6 +84,7 @@ GRID = "| Model | Error |\n|---|---|\n| A | 0.13 |\n\n"
         ("# T\n\n" + (STEP + GRID) * 3, []),  # the steps of a calculation are no results
         ("# T\n\n" + GRID * 3 + "<table><tr><td>1</td></tr></table>\n", [Kind.TOO_MANY_TABLES]),
         ("|a|b|\n|-|-|\n|1|2|\n\n" * 4, [Kind.TOO_MANY_TABLES]),
+        ("|a|b|\n|-|-|\n|8/10 sets (mean = 0.13)|0.13 [0.11-0.15], p = 0.02|\n\n" * 4, [Kind.TOO_MANY_TABLES]),  # results, whatever signs stand in them
         ("## Which is best? (all cases)\n\n## The answer to \"Is it better?\"\n", [Kind.QUESTION_HEADING]),
         (TABLE, [Kind.SYMBOL_TABLE]),
         (TABLE.replace("| Symbol", "> | Notation").replace("\n|", "\n> |"), [Kind.SYMBOL_TABLE]),
@@ -115,6 +116,7 @@ PICTURE = "![the error](https://example.org/error.png)\n\n"
         ("## 9. All numbers\n\n" + ROWS, False),
         ("## 5. The softmax\n\n" + STEP * 3, False),
         ("## 5. The softmax\n\n" + STEP + ROWS, True),
+        ("No results yet.\n\n## 5. The softmax\n\n" + ROWS, False),
         ("## 1. What do we compare?\n\n" + ROWS, False),
         ("## 5. The rows\n\n| Row | Comes from |\n|---|---|\n| 1 | the network |\n| 2 | 10 inputs of it |\n", False),
         (ROWS, True),  # above the first heading
