@@ -166,9 +166,10 @@ Once every line is met, someone other than the writer holds the note against the
 6. **Dry run.** `scripts/publish_issue.py NOTE.md --repo OWNER/NAME --issue N` (or `--title TITLE` for a new issue)
    `--banned-terms FILE --out DIR`, without `--publish`. It refuses what a script can judge (below), draws the page as GitHub shows
    it (`page.html`, `page.pdf`), and writes `reader_brief.md` for the sections nobody has read.
-7. **Independent read, twice at most.** Send `reader_brief.md` as it is to one fresh agent. It fills a form with the four questions for every quantity and never says whether the page is clear. An empty cell is
-   answered on the page with its calculation or its reason; a bare formula put in to close the point is the next gap. The second read takes the changed passages alone. Nothing is cut
-   to end the reading, and what changed after the second read is named in one line where the page is handed over. Only what is new or changed is ever read, of a section posted before the changed paragraphs alone: the script compares
+7. **One independent read.** Send `reader_brief.md` as it is to one fresh agent. It fills a form with the four questions for every quantity and never says whether the page is clear. An empty cell is
+   answered on the page with its calculation or its reason; a bare formula put in to close the point is the next gap. The writer checks the fixes. A second
+   read, of the changed passages alone, only where a number or a formula was wrong (29 Dec 2026: a note had cost nine readers). Nothing is cut
+   to end the reading, and what changed after the read is named in one line where the page is handed over. Only what is new or changed is ever read, of a section posted before the changed paragraphs alone: the script compares
    with the posted issue and with the report. The one who needs to approve the note reads `page.pdf`.
 8. **Publish.** Add `--read DIR/reader_report.md --publish`, after the reader's go where one is asked for. Add `--parent N` to attach
    a new issue as a sub-issue of issue N, and `--labels a,b` to label it.
