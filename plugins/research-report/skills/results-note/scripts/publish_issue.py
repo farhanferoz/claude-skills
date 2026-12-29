@@ -4,20 +4,24 @@
 Steps, in order:
 
 1. Drop the note's ``## Internal sources`` section. Refuse an internal code left above it, a project's banned terms
-   (``--banned-terms FILE``), and a reference a reader cannot follow to its source.
+   (``--banned-terms FILE``), a reference a reader cannot follow to its source, and a link to a data file that the
+   posted version does not have.
    Refuse maths that GitHub will not draw or a reader cannot follow (``note_check``): a command GitHub refuses, a symbol
    not explained in words before it is used, a long formula inside a sentence, two equations in one display.
    ``--notation NOTE.md``: the overview of a set, whose symbol tables hold for this note too.
-2. Join hard wraps (``note_check.unwrap``) so GitHub shows each paragraph as one; refuse a local link to anything but an image. A data file
-   (CSV) beside the note may be linked in the dry run; to be posted it is committed and linked at a pinned commit.
+2. Join hard wraps (``note_check.unwrap``) so GitHub shows each paragraph as one; refuse a local link to anything but an image.
 3. Render the body with GitHub's Markdown renderer, refuse a code block, italics inside maths, or a ``$$`` left unrendered, and
    draw the page as GitHub shows it (``github_page``): ``page.html`` and ``page.pdf`` in ``--out``.
 4. Refuse a heading that is a question, more tables than anybody reads, a table of symbols and "we" or "our" (``note_check.unread_form``, ``first_person``), but for what the
-   posted version already has. Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
+   posted version already has. Refuse a paragraph that gives several results with their errors and names no figure and no table
+   (``refuse_results_in_text``; a paragraph posted that way may stay). Refuse a new note whose header line does not say where its results
+   come from, a result in one that says "no results yet" (``refuse_results_before_there_are_any``), and a page with fewer display formulas than
+   the posted one, or than its first dry run, until each lost one has its reason (``refuse_dropped_formulas``). Name the sections nobody has read (new, or changed since the issue was posted or since the reader's report) and write
    ``reader_brief.md`` for them, unless a section gives its result in tables or text before any picture of it
    (``note_check.unpictured_results``; a section posted that way may stay), or a line agreed with the owner is not on the page
    (``agreed_list.py``, where it is installed): the page is drawn to look at, and nothing more. A new issue needs such a list. A dry run (the default) stops
-   here; it uploads and posts nothing.
+   here; it uploads and posts nothing. Where the note's folder has ``exam/result.md``, it prints which page the reader's exam
+   read, this page, and the sections changed since.
 5. ``--publish``: refuse unless the reader's report (``--read FILE``) clears every one of those sections; then upload the figures
    (cached by content hash), create the issue or replace its body, and with ``--parent`` attach it as a sub-issue. A new issue
    is linked the same day from the project's story page: the pages of ``story_pages.toml`` are printed.
@@ -31,6 +35,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import html.parser
 import itertools
@@ -110,7 +115,23 @@ HOMEPAGE_WORD_RE = re.compile(r"\bhome ?page\b", re.IGNORECASE)
 INLINE_MATH_CLASS = "js-inline-math"
 DISPLAY_MATH_CLASS = "js-display-math"
 PLACEHOLDER_URL = "https://example.invalid/uploaded/{name}"
-DATA_FILE_TYPES = {".csv"}  # what a note links for its full numbers
+DATA_FILE_TYPES = {".csv", ".tsv", ".json", ".npz", ".parquet", ".xlsx"}  # files of numbers, which no reader of a note opens
+MIN_VALUES = 3  # results with their error in one paragraph from which it has to name a figure or a table
+VALUE_WITH_ERROR_RE = re.compile(r"\d[%)$]*\s*\(?(?:±|\\pm(?![A-Za-z]))\s*\$?\d")  # "a ± b", as words or as maths
+SHOWN_BY_RE = re.compile(r"\b(?:figures?|fig\.|tables?)\s+\d", re.IGNORECASE)  # a paragraph that names what shows its results
+SUMMARY_SECTION_RE = re.compile(r"^#{1,2}\s+(?:\d+[.)]\s*)?(?:question|answer|limits|references)\b", re.IGNORECASE)  # headings whose text sums up or cites
+RESULTS_FROM_RE = re.compile(r"\bno results yet\b|\bresults (?:from|of)\b", re.IGNORECASE)  # what a new note says of its results above its first heading
+NO_RESULTS_RE = re.compile(r"\bno results yet\b", re.IGNORECASE)
+RESULT_HEADING_RE = re.compile(r"^#{2,6}\s.*\b(?:results?|tests|(?<!to be )tested|benchmarks?|conclusions?)\b", re.IGNORECASE)  # "Test problems" and "Still to be tested" report nothing
+DATA_CITED_RE = re.compile(r"^#{1,6}\s+(?:references|links)\b", re.IGNORECASE)  # sections that may link the data of others
+CORRECTED = 0.6  # share of words in common from which a paragraph is a posted one, corrected
+FORMULAS_GONE = "formulas_gone.md"  # in the output folder: each display formula that a shorter page lost, and why
+FORMULA_GONE_RE = re.compile(r"^- (\$\$.+?\$\$) =>[ \t]*(.*)$", re.MULTILINE)
+TABLE_ROW_RE = re.compile(r"^[ \t>]*\|.*$", re.MULTILINE)
+# The reader's exam of a note about a method: the author's record of it, and the line that names the page it read.
+EXAM_RESULT = Path("exam") / "result.md"  # beside the note
+EXAM_PAGE_RE = re.compile(r"^page ([0-9a-f]{12})\b", re.MULTILINE)
+DRAWN_PAGES = "drawn_pages.json"  # beside the upload cache: the sections of every page drawn, by the page file's mark
 # The reader's brief, and where its lists go.
 PARAGRAPH_START = 110  # characters of a changed paragraph in the reader's brief: enough to find it on the page
 READER_BRIEF = Path(__file__).resolve().parents[1] / "references" / "reader_brief.md"
@@ -307,20 +328,119 @@ def refuse_unread_form(text: str, posted: str) -> None:
         raise NoteRefusedError("a form that nobody reads:\n" + note_check.summarise(found))
 
 
-def _data_links(text: str) -> list[str]:
-    """The local data files a text links, outside code."""
-    links = [m.group(2) for m in PLAIN_LINK_RE.finditer(note_check.masked_code(text))]
-    return [target for target in links if _is_local(target) and Path(target).suffix.lower() in DATA_FILE_TYPES]
+def data_links(text: str, posted: str = "") -> list[str]:
+    """The targets of the links to data files that ``text`` has and the ``posted`` version does not, outside code and the references, which may cite data of others."""
+
+    def linked(note: str) -> list[str]:
+        cited = [part for part in section_texts(note_check.masked_code(note)).values() if not DATA_CITED_RE.match(part)]
+        targets = [m.group(2) for part in cited for m in PLAIN_LINK_RE.finditer(part)]
+        return [t for t in targets if Path(re.split(r"[?#]", t)[0]).suffix.lower() in DATA_FILE_TYPES]
+
+    return [target for target in linked(text) if target not in set(linked(posted))]
 
 
-def refuse_local_data(text: str) -> None:
-    """Refuses to post a link to a data file that only this machine has.
+def refuse_data_links(text: str, posted: str = "") -> None:
+    """Refuses a link to a data file, but for those the ``posted`` version already has.
 
     Raises:
-        NoteRefusedError: naming each file and what to do.
+        NoteRefusedError: naming each link and what to do.
     """
-    if local := _data_links(text):
-        raise NoteRefusedError("data files that only this machine has; commit each to the project's repository and link it at a pinned commit:\n  " + "\n  ".join(local))
+    if found := data_links(text, posted):
+        raise NoteRefusedError("links to data files, which a reader does not open; put each result on a figure, in a table or in a sentence, and drop the link:\n  " + "\n  ".join(found))
+
+
+def is_correction(part: str, posted: set[str], value: re.Pattern[str] = VALUE_WITH_ERROR_RE) -> bool:
+    """Whether ``part`` is one of the ``posted`` paragraphs, word for word or corrected, with no more results than it had."""
+    if part in posted:
+        return True
+    words, results = part.split(), len(value.findall(part))
+    return any(len(value.findall(old)) >= results and difflib.SequenceMatcher(None, words, old.split(), autojunk=False).ratio() >= CORRECTED for old in posted)
+
+
+def results_in_text(text: str, posted: str = "", min_values: int = MIN_VALUES, value: re.Pattern[str] = VALUE_WITH_ERROR_RE) -> list[str]:
+    """The paragraphs of ``text`` with ``min_values`` or more results (``value``) that name no figure and no table.
+
+    Left out: the first page (above the first ``##`` heading, where the question and the answer stand), sections that sum up or cite, tables,
+    display formulas, code, and a paragraph that the ``posted`` version has, corrected ones included (``is_correction``).
+    """
+
+    def judged(note: str) -> list[str]:
+        plain = TABLE_ROW_RE.sub("", note_check.DISPLAY_MATH_RE.sub(note_check.blank, note_check.masked_code(note)))
+        texts = list(section_texts(plain).values())
+        if len(texts) > 1 and not SECTION_RE.match(texts[0]):
+            texts = texts[1:]
+        return [part for section in texts if not SUMMARY_SECTION_RE.match(section) for part in paragraphs(section)]
+
+    before = set(judged(posted))
+    return [part for part in judged(text) if len(value.findall(part)) >= min_values and not SHOWN_BY_RE.search(part) and not is_correction(part, before, value)]
+
+
+def refuse_results_in_text(text: str, posted: str = "", min_values: int = MIN_VALUES) -> None:
+    """Refuses a paragraph that tells results in text alone (``results_in_text``).
+
+    Raises:
+        NoteRefusedError: with the first words of each paragraph and what to do.
+    """
+    if found := results_in_text(text, posted, min_values):
+        listed = "\n  ".join(part[:PARAGRAPH_START] for part in found)
+        raise NoteRefusedError("results told in text alone; show them on a figure or in a table, and name it in the paragraph:\n  " + listed)
+
+
+def first_page(text: str) -> str:
+    """What stands above the first ``##`` heading."""
+    return SECTION_RE.split(note_check.masked_code(text), maxsplit=1)[0]
+
+
+def refuse_results_before_there_are_any(text: str, posted: str = "") -> None:
+    """Refuses a new note that does not say where its results come from, and results in a note that says it has none yet.
+
+    On 29 December 2026 a note that was wanted to understand a model gave ten pages of tests, although the model had not been trained.
+    What the ``posted`` version has may stay. A worked example may state its uncertainty: tables, and fewer than ``MIN_VALUES`` results in a paragraph, pass.
+
+    Raises:
+        NoteRefusedError: with what the header line has to say, or each result and where it goes.
+    """
+    top = first_page(text)
+    if not posted and not RESULTS_FROM_RE.search(top):
+        raise NoteRefusedError("the header line does not say where the results come from: write 'results from <which trained runs, papers or calculation>', or 'no results yet' where the model is not trained or the note scopes a question")
+    if not NO_RESULTS_RE.search(top):
+        return
+    before = set(paragraphs(posted))
+    plain = TABLE_ROW_RE.sub("", note_check.masked_code(text))
+    parts = [part for section in section_texts(plain).values() if not REFERENCES_HEADING_RE.match(section) for part in paragraphs(section)]
+    if found := [part for part in parts if (RESULT_HEADING_RE.match(part) or len(VALUE_WITH_ERROR_RE.findall(part)) >= MIN_VALUES) and not is_correction(part, before)]:
+        listed = "\n  ".join(part[:PARAGRAPH_START] for part in found)
+        raise NoteRefusedError("this note says 'no results yet' and gives results; it explains the model alone, so take them out and keep them for the note on the trained model:\n  " + listed)
+
+
+def formulas_gone(text: str, earlier: str) -> list[str]:
+    """The display formulas of ``earlier`` that ``text`` has nowhere, not inside a sentence either; none unless ``text`` has fewer than ``earlier``."""
+
+    def displayed(note: str) -> list[str]:
+        return [m.group(1) for m in note_check.DISPLAY_MATH_RE.finditer(note_check.masked_code(note))]
+
+    then = displayed(earlier)
+    if len(displayed(text)) >= len(then):
+        return []
+    page = "".join(text.split())
+    return [f"$$ {' '.join(formula.split())} $$" for formula in then if "".join(formula.split()) not in page]
+
+
+def refuse_dropped_formulas(text: str, earlier: str, record: Path) -> None:
+    """Refuses a page that got shorter by its formulas, until ``record`` has a reason for each one that is gone.
+
+    Of 18 posted notes eight had lost formulas when they were corrected, the loss of a model among them (29 December 2026).
+
+    Raises:
+        NoteRefusedError: with the formulas that have no reason, after writing them to ``record``.
+    """
+    known = dict(FORMULA_GONE_RE.findall(record.read_text())) if record.exists() else {}
+    gone = formulas_gone(text, earlier)
+    if missing := [formula for formula in gone if not known.get(formula, "").strip()]:
+        with record.open("a") as out:
+            out.writelines(f"- {formula} => \n" for formula in missing if formula not in known)
+        listed = "\n  ".join(missing)
+        raise NoteRefusedError(f"formulas that the earlier page had are gone; a cut takes prose, never maths. Put each one back, or write in {record}, after its =>, what replaces it or why it was wrong:\n  {listed}")
 
 
 def story_pages(repo: str, pages: Path = STORY_PAGES) -> dict[str, str]:
@@ -348,8 +468,7 @@ def rewrite_images(text: str, base_dir: Path, uploader: Callable[[Path], str]) -
     """``text`` with each local image link replaced by ``uploader(path)``; refuse any other local link.
 
     Fenced code and code spans are left alone. Raises ``NoteRefusedError`` for a missing image, an image format with
-    no upload type, and a link to a local file that is no image (which must be committed and linked at a pinned commit). A data file
-    that stands beside the note passes here: `refuse_local_data` stops it when the note is posted.
+    no upload type, and a link to a local file that is no image (which must be committed and linked at a pinned commit).
     """
     problems: list[str] = []
 
@@ -368,8 +487,8 @@ def rewrite_images(text: str, base_dir: Path, uploader: Callable[[Path], str]) -
 
     def plain(match: re.Match[str]) -> str:
         target = match.group(2)
-        if _is_local(target) and not (Path(target).suffix.lower() in DATA_FILE_TYPES and (base_dir / target).is_file()):
-            problems.append(f"link {target!r}: a local file that is not an image, or not there; commit it and link it at a pinned commit")
+        if _is_local(target):
+            problems.append(f"link {target!r}: a local file that is not an image; commit it and link it at a pinned commit")
         return match.group(0)
 
     fenced = False
@@ -546,6 +665,24 @@ def write_brief(out_dir: Path, pdf: Path, left: dict[str, str], body: str, poste
     (out_dir / "reader_brief.md").write_text(brief.replace("<PAGE>", str(pdf)).replace("<SECTIONS>", listed).replace("<REPORT>", str(out_dir / "reader_report.md")) + "\n")
 
 
+def exam_report(exam: Path, drawn: dict[str, dict[str, str]], mark: str, now: dict[str, str]) -> str:
+    """One line on the reader's exam recorded in ``exam``: the page it read, this page (``mark``), and the sections changed since.
+
+    ``drawn``: the sections of every page drawn so far by its mark; ``now``: the sections of this page.
+    """
+    read = EXAM_PAGE_RE.search(exam.read_text())
+    if read is None:
+        return f"{exam} names no page; copy into it the line 'page <mark>' that starts the exam reader's report"
+    line = f"the exam read page {read.group(1)}, this page is {mark}"
+    if (then := drawn.get(read.group(1))) is None:
+        return f"{line}; the exam's page is not one drawn here, so its changed sections cannot be named"
+    changed = [heading for key, heading in now.items() if key not in then]
+    gone = [heading for key, heading in then.items() if key not in now and heading not in changed]
+    listed = [f"changed since: {', '.join(map(repr, changed))}"] if changed else []
+    listed += [f"gone since: {', '.join(map(repr, gone))}"] if gone else []
+    return f"{line}; " + ("; ".join(listed) or "the words of every section are the same")
+
+
 def post_issue(repo: str, body_file: Path, *, issue: int | None, title: str | None, labels: list[str]) -> dict[str, object]:
     """Create the issue (``title``) or replace the body of ``issue``; return the API's issue object.
 
@@ -602,19 +739,35 @@ def main(argv: list[str] | None = None) -> int:
     try:
         terms = load_banned_terms(args.banned_terms) if args.banned_terms else []
         notation = shareable_text(args.notation.read_text()) if args.notation else ""
+        posted = _gh("api", f"repos/{args.repo}/issues/{args.issue}", "--jq", ".body") if args.issue else ""
+        (out_dir / "posted.md").write_text(posted)
+        refuse_data_links(shareable_text(text), posted)  # ahead of the body, whose own refusal of a local file asks for a commit
         draft = build_body(text, note.parent, patterns, lambda path: PLACEHOLDER_URL.format(name=path.name), terms, notation)
         (out_dir / "body.md").write_text(draft)
         rendered = render_markdown(draft, args.repo)
         counts = check_render(rendered)
         page, pdf = github_page.draw(rendered, args.title or note.stem, local, out_dir, args.browser)
         print(f"[publish_issue] {counts.inline} inline and {counts.display} display formulas drawn as GitHub's page draws them: {page} and {pdf}")
-        lengths = out_dir / "first_lengths.json"
+        own = hashlib.sha256(str(note).encode()).hexdigest()[:8]  # a folder may serve more than one note
+        lengths = out_dir / f"first_lengths_{own}.json"
         if not lengths.exists():
             lengths.write_text(json.dumps(section_lengths(draft)))
+        first_body = out_dir / f"first_body_{own}.md"
+        if not first_body.exists():
+            first_body.write_text(posted or draft)
         print(f"[publish_issue] length: {growth(json.loads(lengths.read_text()), section_lengths(draft))}")
-        posted = _gh("api", f"repos/{args.repo}/issues/{args.issue}", "--jq", ".body") if args.issue else ""
-        (out_dir / "posted.md").write_text(posted)
+        drawn_file = args.upload_cache.with_name(DRAWN_PAGES)
+        drawn = json.loads(drawn_file.read_text()) if drawn_file.exists() else {}
+        mark = hashlib.sha256(pdf.read_bytes()).hexdigest()[:12]
+        drawn[mark] = sections(draft)
+        drawn_file.parent.mkdir(parents=True, exist_ok=True)
+        drawn_file.write_text(json.dumps(drawn))
+        if (exam := note.parent / EXAM_RESULT).is_file():
+            print(f"[publish_issue] {exam_report(exam, drawn, mark, sections(draft))}")
         refuse_unread_form(shareable_text(text), posted)
+        refuse_results_before_there_are_any(shareable_text(text), posted)
+        refuse_dropped_formulas(draft, first_body.read_text(), out_dir / FORMULAS_GONE)
+        refuse_results_in_text(shareable_text(text), posted)
         refuse_unfinished(note, out_dir / "posted.md", new=args.issue is None)
         report = args.read.read_text() if args.read else ""
         if left := unread(draft, posted, report):
@@ -623,7 +776,6 @@ def main(argv: list[str] | None = None) -> int:
                 asked.write(draft)
             print(f"[publish_issue] {len(left)} sections that nobody has read; the reader's brief: {out_dir / 'reader_brief.md'}")
         if args.publish:
-            refuse_local_data(draft)
             asked = out_dir / "asked.md"
             refuse_unread(draft, posted, report, asked.read_text() if asked.exists() else "")
             refuse_unaccepted_pictures(list(local.values()), cache)
