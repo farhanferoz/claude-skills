@@ -76,16 +76,24 @@ def test_render_check_counts_formulas_and_allows_em_and_code_outside_maths() -> 
     assert pi.check_render(html) == pi.RenderCounts(inline=2, display=1)
 
 
-def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "a.png").write_bytes(b"png")
     note = tmp_path / "note.md"
     note.write_text("Wrapped\nline.\n\n![A](a.png)\n\n## Internal sources\n\n/home/x\n")
     monkeypatch.setattr(pi, "render_markdown", lambda body, repo: f"<p>{INLINE}</p>")
     monkeypatch.setattr(pi, "upload", lambda *a, **k: _no_upload(Path("x")))
     monkeypatch.setattr(pi, "_gh", lambda *args: "")
-    monkeypatch.setattr(github_page, "draw", lambda rendered, title, pictures, out, browser: (out / "page.html", out / "page.pdf"))
+
+    def draw(rendered: str, title: str, pictures: dict[str, Path], out: Path, browser: str | None) -> tuple[Path, Path]:
+        (out / "page.pdf").write_bytes(note.read_bytes())  # a page file that differs when the note does
+        return out / "page.html", out / "page.pdf"
+
+    monkeypatch.setattr(github_page, "draw", draw)
     out = tmp_path / "out"
     monkeypatch.chdir(tmp_path)  # a relative folder must reach the browser and the reader's brief as a full path
+    (tmp_path / "exam").mkdir()
+    read = pi.hashlib.sha256(note.read_bytes()).hexdigest()[:12]
+    (tmp_path / "exam" / "result.md").write_text(f"# Exam\npage {read}\n")
     code = pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", "out", "--upload-cache", str(tmp_path / "c.json")])
     body = (out / "body.md").read_text()
     assert code == 0
@@ -95,6 +103,11 @@ def test_dry_run_uploads_nothing_and_writes_body(tmp_path: Path, monkeypatch: py
     brief = (out / "reader_brief.md").read_text()
     assert str(out / "page.pdf") in brief
     assert "<SECTIONS>" not in brief
+    note.write_text(note.read_text().replace("Wrapped\nline.", "Another line."))
+    capsys.readouterr()
+    assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json")]) == 0
+    now = pi.hashlib.sha256(note.read_bytes()).hexdigest()[:12]
+    assert f"the exam read page {read}, this page is {now}; changed since: 'Another line.'" in capsys.readouterr().out
     assert pi.main([str(note), "--repo", "o/r", "--issue", "1", "--out", str(out), "--upload-cache", str(tmp_path / "c.json"), "--publish"]) == 1
 
 
@@ -259,14 +272,24 @@ def test_a_note_that_lacks_what_was_agreed_is_refused(tmp_path: Path) -> None:
     pi.refuse_unfinished(note, posted, new=False, agreed=absent)
 
 
-def test_a_data_file_is_linked_in_the_dry_run_and_committed_to_be_posted(tmp_path: Path) -> None:
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "ranking.csv").write_text("model,change\n")
-    text = "All cases: [all numbers](data/ranking.csv).\n"
-    assert pi.rewrite_images(text, tmp_path, _no_upload) == text
-    with pytest.raises(pi.NoteRefusedError, match=r"pinned commit(.|\n)*data/ranking.csv"):
-        pi.refuse_local_data(text)
-    pi.refuse_local_data("[all numbers](https://github.com/a/b/blob/1f/data/ranking.csv) and `[x](data/ranking.csv)`\n")
+def test_a_link_to_a_data_file_stops_a_note_but_not_the_links_a_posted_page_has() -> None:
+    """29 December 2026: a page sent its reader to ten files of numbers."""
+    posted = "All cases: [all numbers](https://github.com/a/b/blob/1f/data/ranking.csv).\n"
+    pi.refuse_data_links(posted, posted)
+    pi.refuse_data_links("The file is `[x](data/a.csv)`, and [the script](https://github.com/a/b/blob/1f/fit.py).\n")
+    with pytest.raises(pi.NoteRefusedError, match=r"drop the link:\n  data/a.CSV\n  https://h.org/b.json\?raw=1$"):
+        pi.refuse_data_links(posted + "[a](data/a.CSV) and [b](https://h.org/b.json?raw=1)\n", posted)
+
+
+def test_results_told_in_text_alone_stop_a_note_but_not_a_posted_paragraph() -> None:
+    values = "With 60 inputs it is 0.137 ± 0.004, the rival $0.124 \\pm 0.006$ and the other 21% ± 0.4."
+    head = "# T\n\n**Answer.** " + values + "\n\n## Result\n\n"
+    with pytest.raises(pi.NoteRefusedError, match="With 60 inputs"):
+        pi.refuse_results_in_text(head + values + "\n")
+    pi.refuse_results_in_text(head + values + "\n", posted=head + values + "\n")
+    shown = "**Figure 2.** " + values + "\n\n| a |\n|---|\n| " + values + " |\n\nIt is 0.1 ± 0.01 and 0.2 ± 0.01.\n\n## 7. Limits\n\n" + values + "\n"
+    pi.refuse_results_in_text(head + shown)  # the first page, a caption, a table, two values and the limits
+    assert pi.results_in_text(head + shown, min_values=2) == ["It is 0.1 ± 0.01 and 0.2 ± 0.01."]
 
 
 def test_a_form_nobody_reads_stops_a_note_but_not_a_correction() -> None:

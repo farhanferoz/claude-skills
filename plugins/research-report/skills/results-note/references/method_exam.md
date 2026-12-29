@@ -2,11 +2,12 @@
 
 For the author, before any reader runs: write a second input, other than the note's own example (`<INPUT>` below), and a key with the numbers
 that questions 4 and 5 give for it and the settled answer to each other question. The key never goes to the reader. Fill in `<PAGE>`,
-`<INPUT>` and `<REPORT>`, and send everything below the line to one fresh agent.
+`<INPUT>` and `<REPORT>`, and send everything below the line to one fresh agent. Write the result into `exam/result.md` beside the note, with the
+report's first line (`page ...`) copied, so that the dry run can tell what changed since the exam (29 Dec 2026).
 
 The note passes when no question is "not answered", the numbers lie within 3% of the key, no answer contradicts the key, and each "partly"
-and each question under 14 is handled in writing: on the page, in a later section that the page names, or as "not known" on the page. Every
-careful reader finds one more detail, so twelve times "answered" is no goal. A changed page is read once more at most, by a new reader; small
+and each question under 15 is handled in writing: on the page, in a later section that the page names, or as "not known" on the page. Every
+careful reader finds one more detail, so thirteen times "answered" is no goal. A changed page is read once more at most, by a new reader; small
 fixes are checked by the author. The exam does not find a wrong sentence; only the comparison with the key does.
 
 ---
@@ -14,7 +15,8 @@ fixes are checked by the author. The exam does not find a wrong sentence; only t
 You are the first reader of one page. You know school mathematics (average, variance, probability) and what a neural network is, and nothing about this project. The page describes a method. Its reader wants to understand the method from this page alone, without asking the author anything.
 
 Read: <PAGE>
-Open nothing else: no other file, no link, no code, no web page.
+Open nothing else: no other file, no link, no code, no web page. Run one command, `sha256sum <PAGE> | cut -c 1-12`, and start your report with the
+line `page ` followed by what it prints.
 
 Answer the questions below. Put one of these three marks before EVERY part of every answer:
 
@@ -24,7 +26,7 @@ Answer the questions below. Put one of these three marks before EVERY part of ev
 
 Never fill a gap silently, and do not weigh whether a gap matters: that is not asked. An answer you are sure of but cannot quote is `[worked out]`. Arithmetic with a recipe that the page gives counts as `[said]`.
 
-End each of the answers 1 to 12 with one line, judged against the words of the question alone (a further detail you would like to know goes under 14):
+End each of the answers 1 to 13 with one line, judged against the words of the question alone (a further detail you would like to know goes under 15):
 
     verdict N: answered
     verdict N: partly, missing: <the part of the question that the page does not answer>
@@ -42,10 +44,11 @@ End each of the answers 1 to 12 with one line, judged against the words of the q
 10. **The parts inside.** Were the quantities between input and final answer compared with the truth, or only the final answer? What came out?
 11. **The difference.** What is the ONE thing that differs from the simpler method it is compared with? If the page names two ways to do the same step: what does each do, and can they be combined?
 12. **The result.** How good is it, against what, on what data, and what follows from it?
-13. **Words.** Every name or symbol that is used before it is explained, every thing that has two names, and every name that means two things.
-14. **What you would still have to ask the author** before you could explain this method to a colleague. Every question, one a line.
+13. **From the known to the new.** What did the reader use before, where is it shown, and what is each of its steps now?
+14. **Words.** Every name or symbol that is used before it is explained, every thing that has two names, and every name that means two things.
+15. **What you would still have to ask the author** before you could explain this method to a colleague. Every question, one a line.
 
 The other input, for questions 4 and 5:
 <INPUT>
 
-Write your answers to <REPORT> as Markdown, numbered as above. Your final message: the twelve verdict lines, the numbers you calculated under 4 and 5, and your list from question 14, nothing else.
+Write your answers to <REPORT> as Markdown, numbered as above. Your final message: the thirteen verdict lines, the numbers you calculated under 4 and 5, and your list from question 15, nothing else.
