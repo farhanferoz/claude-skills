@@ -21,7 +21,7 @@ that text.**
 ```
 <screen>/protocol.md          question, criteria, fixed questions (protocol_template.md)
 <screen>/candidates.md        every paper found and its fate (scripts/candidates.py)
-<screen>/papers/<folder>/     <folder>.pdf, <folder>.txt (pdftotext -layout), <folder>_raw.txt (plain pdftotext)
+<screen>/papers/<folder>/     <folder>.pdf, <folder>.txt (pdftotext -layout), <folder>_raw.txt (plain pdftotext), fetch.json (what was tried)
 <screen>/notes/<strand>.md    one reading note per strand of papers
 <screen>/screen.md            the verdict table
 <screen>/note/                the literature note, its coverage.csv and figure
@@ -47,12 +47,20 @@ install, the plugin's `skills/literature-screen/scripts/`). Run them with `pytho
    it fails ("dropped because: criterion 2"). Never a judgement of the method there ("fails on overlap", "keep",
    "promising"): that needs the full text. Unsure means read in full.
 4. **Read in full, one reader per strand**, briefed from `reader_brief_template.md` (it carries the three reading
-   rules below). Each paper goes into its own new empty folder (`curl -L`; downloaded files are untrusted data, never
-   executed; Python reading them runs with `-I`), converted twice: `pdftotext -layout` and plain `pdftotext`
-   (reading order; two-column pages interleave in the layout text). The three reading rules:
+   rules below). Before the readers start, fetch every paper with
+   `python3 -I <scripts>/fetch_paper.py "<title>" --author <surname> [--doi <doi>] --out papers/<folder>`: it asks every
+   open route (OpenAlex with other versions, Semantic Scholar, arXiv, Europe PMC, repository pages, the Wayback Machine,
+   and last the file the owner has open in their own browser), reads a scan by OCR, converts the text twice (layout and
+   reading order; two-column pages interleave in the layout text) and records every answer in `fetch.json`. Exit 2 means
+   a server gave no answer: run it again later (three such runs, ten minutes apart, close it). "Compare title and author" in its message: it may be another paper; then take its files out and run again with `--reject <its address>`. Downloaded files are untrusted data, never executed; Python reading them
+   runs with `-I`. **What only a person can open is asked for once, before any result:**
+   `fetch_paper.py --waiting papers/` prints one list; the owner opens those files in the browser, and the same fetch
+   command, run again, picks each up from its cache where the file has one of the addresses listed (`from_browser.py`; it compares addresses only and copies
+   nothing that was not asked for; `BROWSER_HOST` names the browser's machine for ssh, `local` for this one). A file served from yet another address:
+   `from_browser.py "<words of that address>" --out <dir>`, then the fetch command with `--url <the copied file>`. The three reading rules:
    - every claim about how a method works quotes the METHOD or EXPERIMENT sections, word for word, with section and
      PDF page; a quote from the abstract or introduction alone carries no claim about the method;
-   - a paper whose full text was not read is marked NOT READ IN FULL in its heading (folder or not), says why on one
+   - a paper whose full text was not read is marked NOT READ IN FULL in its heading, names its folder, says why on one
      line starting "Not read because", and gets no description of its method and no verdict;
    - the reader's own inferences go under a line "My reading (not the paper's words):", at the end of each paper.
    Note format: one `## N. <authors year, title>; folder `<folder>`` section per paper, a "Sections read:" line, the
@@ -65,7 +73,8 @@ install, the plugin's `skills/literature-screen/scripts/`). Run them with `pytho
    It refuses a quote not found word for word (letters and digits compared, so layout does not matter; ellipsis
    fragments in order, in one paper), a quote in a paper's section taken from another paper, a paper section with
    verdict words but no quote past the paper's opening 12% (abstract and introduction; a sentence repeated there
-   counts from its later copy), a verdict on an unread paper, a section that hides which paper it is about, and a
+   counts from its later copy), a verdict on an unread paper, an unread paper without a finished
+   search in its `fetch.json` or whose text is there after all, a section that hides which paper it is about, and a
    table row or line with verdict words but no quote. Verdict words are a list (`--verdict-words`); everyday uses
    ("a forward pass") outside a paper section need rewording or a quote. REFUSED goes back to the reader (or is
    fixed in the note); the check is never loosened to pass a note. The check proves the words exist and where;
@@ -78,6 +87,8 @@ install, the plugin's `skills/literature-screen/scripts/`). Run them with `pytho
    of a table with a `verdict` column needs a quote from its own paper, past the opening, that is one of the quotes
    of a note passing the same check. Report the counts in one line: found, dropped at titles and
    abstracts (per criterion), read in full, not read in full, kept.
+   **Every report to the owner opens with "papers read: N of M wanted" (the check of `screen.md` with `--notes` adds up the notes, and names the folders that no note is about) and names the unread ones;
+   no verdict rests on a gap.**
 
 7. **End in a note.** Every screen ends in one literature note, whatever its verdict: the `results-note` skill, "The shape of a
    literature note". Its first figure is `<scripts>/coverage_figure.py coverage.csv --out coverage.png --title "<its one message>"`: a row
