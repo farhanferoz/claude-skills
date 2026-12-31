@@ -18,22 +18,28 @@ NOT READ IN FULL marks a paper whose full text was not read. The note is REFUSED
    name its paper's folder in backticks and quote that paper past its opening; a prose line with verdict words must
    quote some paper past its opening. Prose lines under a "My reading" line are exempt only in a note with read paper
    sections: there they are the labelled inference drawn from the quoted sections above. Table rows are never exempt;
-5. in a note with paper sections, every section is about one paper or is the closing "## Across ..." section: a
+5. a paper marked NOT READ IN FULL has no record that its search is finished: its heading names its folder, and that
+   folder's fetch.json (fetch_paper.py) is of a paper by the author in the heading, shows every route done and no text found. A text that is there is to be read;
+6. in a note with paper sections, every section is about one paper or is the closing "## Across ..." section: a
    paper written up without its folder or its NOT READ IN FULL mark is refused, not taken for a summary.
 
-Exit 0 means PASS. The summary line (quotes found, opening-only quotes, paper sections, verdict) is what a reader
+Exit 0 means PASS. The summary line (papers read of papers wanted, quotes found, opening-only quotes, paper sections, verdict) is what a reader
 reports back.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import unicodedata
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fetch_paper import RECORD, unfinished
 
 DEFAULT_OPENING_SHARE = 0.12  # first 12% of a paper's text: title, abstract, introduction in the papers checked 8 Dec 2026
 DEFAULT_MIN_WORDS = 4  # a shorter quoted string is a name, a term or a formula, not a claim
@@ -140,6 +146,7 @@ class Settings:
     opening_share: float
     min_words: int
     verdict_pattern: re.Pattern[str]
+    papers_dir: Path
     notes: tuple[str, ...] | None = None  # match keys of the quotes in checked notes a quote must come from (None: not required)
 
 
@@ -149,7 +156,7 @@ def load_papers(papers_dir: Path) -> dict[str, Paper]:
         raise SystemExit(f"papers folder {papers_dir} does not exist: pass --papers <dir> holding one folder per paper with its pdftotext output")
     papers = {}
     for folder in sorted(p for p in papers_dir.iterdir() if p.is_dir()):
-        versions = {t.name: match_key(t.read_text(errors="ignore")) for t in sorted(folder.glob("*.txt"))}
+        versions = {t.name: key for t in sorted(folder.glob("*.txt")) if (key := match_key(t.read_text(errors="ignore")))}
         if versions:
             papers[folder.name] = Paper(folder.name, versions)
     return papers
@@ -218,10 +225,33 @@ def note_problems(quotes: list[Quote], settings: Settings) -> list[str]:
     return out
 
 
+def unfinished_search(section: Section, papers: dict[str, Paper], papers_dir: Path) -> str:
+    """Rule 5: why this unread paper may not stand as unread yet; "" when every route was tried and gave no text."""
+    remedy = 'run fetch_paper.py "<title>" --author <surname> --out <papers>/<folder>'
+    if not section.folder:
+        return f"names no folder with the record of its search: {remedy}, and name the folder in the heading"
+    if section.folder in papers:
+        return f"but its text is there, in `{section.folder}`: read it"
+    path = papers_dir / section.folder / RECORD
+    try:
+        record = json.loads(path.read_text())
+        author, text, left = record["author"], record["text"], unfinished(record["routes"])
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        return f"but `{section.folder}` holds no whole {RECORD}: {remedy}"
+    named = {match_key(word) for word in re.findall(r"\w+", FOLDER_PATTERN.sub("", section.heading))}
+    if any(match_key(part) not in named for part in re.findall(r"\w+", author)):
+        return f"but the search in `{section.folder}` was for a paper by {author}, whom the heading does not name: {remedy}"
+    if text:
+        return f"but its search found a text, which is not in `{section.folder}` any more: {remedy}"
+    return f"but its search is not finished ({', '.join(left)}): run the same fetch_paper.py command again" if left else ""
+
+
 def check_paper_section(section: Section, papers: dict[str, Paper], settings: Settings) -> tuple[list[Quote], list[str]]:
     """Rules 1-3 for one paper section."""
     folder = section.folder or ""
     problems = []
+    if section.unread and (why := unfinished_search(section, papers, settings.papers_dir)):
+        problems.append(f"line {section.start}: paper marked {NOT_READ_MARK} {why}")
     if folder not in papers and not section.unread:
         problems.append(
             f"line {section.start}: folder `{folder}` has no .txt under the papers folder: "
@@ -295,8 +325,8 @@ def check_other_section(section: Section, papers: dict[str, Paper], settings: Se
     return quotes, problems
 
 
-def check_note(note: str, papers: dict[str, Paper], settings: Settings) -> tuple[list[Quote], list[str], int]:
-    """All rules over one note: (quotes, problems, number of paper sections)."""
+def check_note(note: str, papers: dict[str, Paper], settings: Settings) -> tuple[list[Quote], list[str], tuple[int, int]]:
+    """All rules over one note: (quotes, problems, (papers read, paper sections))."""
     sections = split_sections(note)
     paper_sections = [s for s in sections if s.about_one_paper]
     read_sections = [s for s in paper_sections if not s.unread]
@@ -313,7 +343,7 @@ def check_note(note: str, papers: dict[str, Paper], settings: Settings) -> tuple
             q, p = check_other_section(section, papers, settings, inference_allowed=bool(read_sections), unread=unread)
         quotes += q
         problems += p
-    return quotes, problems + note_problems(quotes, settings), len(paper_sections)
+    return quotes, problems + note_problems(quotes, settings), (len(read_sections), len(paper_sections))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -329,18 +359,23 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     words = [w.strip() for w in args.verdict_words.split(",") if w.strip()]
     verdict_pattern = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, words)) + r")(?![\w-])", re.IGNORECASE)  # "single-pass" is no verdict
-    settings = Settings(args.opening_share, args.min_words, verdict_pattern)
+    settings = Settings(args.opening_share, args.min_words, verdict_pattern, args.papers)
     papers = load_papers(args.papers)
-    note_refusals = []
+    note_refusals, of_notes, unnamed = [], [0, 0], ""
     if args.notes:
         note_quotes = []
         for path in args.notes:
-            found, refused, _ = check_note(path.read_text(), papers, settings)
+            found, refused, counted = check_note(path.read_text(), papers, settings)
+            of_notes = [sum(pair) for pair in zip(of_notes, counted, strict=True)]
             note_refusals += [f"{path}: REFUSED by this check ({len(refused)} problems): fix the note first, then take quotes from it"] if refused else []
             note_quotes += [match_key(q.text) for q in found if q.found_in]
         settings = replace(settings, notes=tuple(note_quotes))
-    quotes, problems, n_paper_sections = check_note(args.note.read_text(), papers, settings)
+        named = {section.folder for path in args.notes for section in split_sections(path.read_text())}
+        if left_out := sorted(folder.name for folder in args.papers.iterdir() if folder.is_dir() and folder.name not in named):
+            unnamed = f"; in no note: {', '.join(left_out)}"
+    quotes, problems, (n_read, n_paper_sections) = check_note(args.note.read_text(), papers, settings)
     problems = note_refusals + problems
+    n_read, n_paper_sections = n_read + of_notes[0], n_paper_sections + of_notes[1]
     opening_only = [q for q in quotes if q.found_in and not past_opening(q, settings)]
     for q in quotes:
         if not q.found_in:
@@ -355,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     verdict = "PASS" if not problems else f"REFUSED ({len(problems)} problems)"
     share = f"{settings.opening_share:.0%}"
     counts = f"{found} of {len(quotes)} quotes found; {len(opening_only)} only in a paper's opening {share}"
-    print(f"\n{counts}; {n_paper_sections} paper sections; papers on disk: {len(papers)}; {verdict}")
+    print(f"\nPapers read: {n_read} of {n_paper_sections} wanted; {counts}; papers on disk: {len(papers)}{unnamed}; {verdict}")
     return 0 if not problems else 1
 
 

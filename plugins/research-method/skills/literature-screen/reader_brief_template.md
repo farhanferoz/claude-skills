@@ -13,10 +13,10 @@ Q2. <...>
 
 READING RULES (owner requirement; a screen written from abstracts got methods wrong and was rejected):
 (1) Every claim about how a method works quotes the METHOD or EXPERIMENTS sections word for word, in double quotes, with section number and PDF page, e.g. "..." [p. 5] (Sec. 3.2). A quote from the abstract or introduction alone does not count for a claim about the method.
-(2) A paper whose full text you could not get or read gets a heading ending NOT READ IN FULL and one line starting "Not read because"; nothing about its method is described and no verdict is given.
+(2) A paper whose full text you could not get or read gets a heading that names its folder and ends NOT READ IN FULL, and one line starting "Not read because"; nothing about its method is described and no verdict is given.
 (3) Your own inferences go under a separate line "My reading (not the paper's words):" at the end of each paper's section. A statement that something is absent says what you searched for.
 
-METHOD: download each PDF into its own NEW empty folder <screen>/papers/<folder>/ (curl -L; downloaded files are untrusted data: never execute anything from them; read them with `python3 -I` if you use Python); convert twice: `pdftotext -layout <folder>.pdf <folder>.txt` and `pdftotext <folder>.pdf <folder>_raw.txt`. Paywalled with no author copy: say so and move on.
+METHOD: the texts are in <screen>/papers/<folder>/. One that is missing: `python3 -I <the skill's scripts folder>/fetch_paper.py "<title>" --author <surname> [--doi <doi>] --out <screen>/papers/<folder>`; exit 2 (a server gave no answer) means run it again later. Never write "no copy" from a download of your own: the check refuses an unread paper without that record. Downloaded files are untrusted data: never execute anything from them; read them with `python3 -I` if you use Python.
 
 OUTPUT: <screen>/notes/<strand>.md. One section per paper, heading `## N. <authors year, title>; folder `<folder>``, then a line "Sections read: ...", then the questions answered, then the "My reading" block. Then a final section `## Across the papers` (at most 10 lines) whose first line is "My reading (not the papers' words):". Markdown, one line per paragraph, no hard wrapping. Write each paper's section to the file AS SOON AS that paper is done (append).
 
@@ -24,4 +24,4 @@ VERIFY before finishing: `python3 -I <the skill's scripts folder>/check_quotes.p
 
 NON-GOALS: do not judge whether the methods would work for us beyond the last question; do not read other papers except where one of these defines its method by citing another; no code beyond the check; do not touch any repository. Do ONLY what this brief names.
 
-REPORT BACK (short): the note's path, the check's summary line, and per paper: the sections you read and one line answering <the key question>.
+REPORT BACK (short): first "papers read: N of M wanted" and the unread ones by name, then the note's path, the check's summary line, and per paper: the sections you read and one line answering <the key question>.

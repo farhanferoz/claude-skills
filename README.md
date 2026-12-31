@@ -333,8 +333,8 @@ message to rendered, checked output), **`methodology-review`** (reviewing a rese
 **`training-change-checks`** (analysis on paper before a new model is built, and minutes of checks before hours of
 training after a change to how a model trains),
 **`literature-screen`** (a literature screen run as a small systematic review: protocol first, candidates from
-Semantic Scholar or OpenAlex with snowballing, abstracts only to drop, verdicts only from full-text quotes that a
-script finds in the papers), and **`ground-before-summarizing`** (resolve claims against source notes, with
+Semantic Scholar or OpenAlex with snowballing, abstracts only to drop, full texts fetched by every open route and
+from the files open in one's own browser, verdicts only from full-text quotes that a script finds in the papers), and **`ground-before-summarizing`** (resolve claims against source notes, with
 [corpus-search](https://github.com/farhanferoz/corpus-search), before writing a summary).
 
 ```

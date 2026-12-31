@@ -3,6 +3,7 @@
 Run: python3 -m pytest scripts/test_check_quotes.py -q   (from the skill folder; under a second)
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_quotes import main
+from fetch_paper import Route
 
 FILLER = " ".join(f"word{i}" for i in range(400))  # pushes the method text past the opening share
 ALPHA_LAYOUT = (
@@ -29,6 +31,8 @@ def papers(tmp_path: Path) -> Path:
     (root / "alpha" / "alpha.txt").write_text(ALPHA_LAYOUT)
     (root / "alpha" / "alpha_raw.txt").write_text(ALPHA_PLAIN)
     (root / "beta" / "beta.txt").write_text(BETA)
+    (root / "gamma").mkdir()  # searched for on every route, no text
+    (root / "gamma" / "fetch.json").write_text(json.dumps({"author": "Gamma", "text": "", "routes": dict.fromkeys(Route, "done")}))
     return root
 
 
@@ -42,7 +46,7 @@ def check(tmp_path: Path, papers: Path, note: str, capsys: pytest.CaptureFixture
 SECTION = "## 1. Alpha 2020; folder `alpha`\nSections read: all.\n"
 METHOD_QUOTE = '"The gate is trained by the cross-entropy of the final output plus a load term"'
 BETA_QUOTE = '"Each component has its own noise level with a gamma prior"'
-UNREAD = "## 2. Gamma 2019 NOT READ IN FULL\nNot read because: download failed (403), no author copy.\nTitle as listed: Single-pass gating of experts.\n"
+UNREAD = "## 2. Gamma 2019; folder `gamma` NOT READ IN FULL\nNot read because: download failed (403), no author copy.\nTitle as listed: Single-pass gating of experts.\n"
 
 
 def test_paper_section_quotes_word_for_word_from_its_own_paper_past_the_opening(tmp_path, papers, capsys):
@@ -76,7 +80,7 @@ def test_ellipsis_fragments_must_come_from_one_paper_in_order(tmp_path, papers, 
         assert code == 1 and "MISSING" in out
 
 
-def test_unread_paper_gets_no_verdict_even_without_a_folder(tmp_path, papers, capsys):
+def test_unread_paper_gets_no_verdict(tmp_path, papers, capsys):
     assert check(tmp_path, papers, UNREAD, capsys)[0] == 0  # 'failed' on the reason line and 'Single-pass' in the title are no verdicts
     code, out = check(tmp_path, papers, UNREAD + "Looks promising from the abstract.\n", capsys)
     assert code == 1 and "carries verdict words" in out
@@ -86,7 +90,7 @@ def test_unread_paper_gets_no_verdict_even_without_a_folder(tmp_path, papers, ca
         (UNREAD.replace("NOT READ IN FULL", "not read in full") + "Looks promising.\n", "carries verdict words"),
         (UNREAD.replace("no author copy", "looks promising, keep"), "carries verdict words"),
         (UNREAD.replace("download failed (403), no author copy", "the method fails on overlap"), "carries verdict words"),
-        (UNREAD.replace("2019 NOT READ", "2019 (promising, keep) NOT READ"), "carries verdict words"),
+        (UNREAD.replace("2019;", "2019 (promising, keep);"), "carries verdict words"),
         ("## 2. Gamma 2019, gating by size\nMy reading (not the paper's words): promising, keep it.\n", "is about one paper"),
         ("## 2. Beta 2018; folder `beta` NOT READ IN FULL\nNot read because: paywalled.\n## Across the papers\nMy reading: `beta` is promising.\n", "on a paper marked"),
     ]:
