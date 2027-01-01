@@ -273,6 +273,9 @@ logs every decision, allows included, to `$CLAUDE_CONFIG_DIR/<guard>.log`, and e
   and asks for a web search of that code before another retry; a web search or fetch clears its count.
 - **After a Write or Edit:** `code_hygiene_check` flags copied code (`scripts/dupcheck.py`), test growth
   (`hooks/test_growth_check.py`) and model loads that skip a settings lookup.
+- **At a push, from git itself:** `scripts/shared_code_check.py` refuses a push that copies a block of 8 or more statements, or
+  writes again a calculation that the repository's `shared_code.toml` gives a home (`scripts/shared_code_pre_push.sh` is
+  the plain git hook). It reads the pushed commit, whatever tool wrote it, and passes a repository without that file.
 - **On demand:** `scripts/structure_ratchet.py --check` lets ruff's code-shape rules (`PLR0913`, `PLR0915`, `PLR0912`,
   `C901`) only get better in a repository that holds a `.structure-baseline.json`; `--update` lowers the baseline.
   No hook calls it, and it exits 0 in a repository without a baseline.
