@@ -34,6 +34,7 @@ import ast
 import json
 import subprocess
 import sys
+import warnings
 from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -104,6 +105,12 @@ def _is_plain_data(stmt: ast.stmt) -> bool:
     return value is not None and not any(isinstance(n, ast.Call) for n in ast.walk(value))
 
 
+def _is_dataclass(node: ast.ClassDef) -> bool:
+    """`@dataclass`, `@dataclasses.dataclass(...)`: its annotated lines are a field list, `field(...)` calls included."""
+    names = (d.func if isinstance(d, ast.Call) else d for d in node.decorator_list)
+    return any((n.id if isinstance(n, ast.Name) else getattr(n, "attr", "")) == "dataclass" for n in names)
+
+
 def _is_declarative(stmt: ast.stmt) -> bool:
     """`parser.add_argument(...)` and `sub = parser.add_parser(...)` at any depth: command-line declarations are a table,
     and two commands that share most of their options are not copied logic."""
@@ -152,7 +159,7 @@ def _streams(tree: ast.Module) -> list[_Stream]:
     module level, so a window never spans two functions."""
     result: list[_Stream] = []
 
-    def visit_body(body: Sequence[ast.stmt], scope: str) -> None:
+    def visit_body(body: Sequence[ast.stmt], scope: str, *, fields_are_data: bool = False) -> None:
         own = _Stream(scope)
         for stmt in body:
             if isinstance(stmt, _DEF_NODES):
@@ -160,8 +167,8 @@ def _streams(tree: ast.Module) -> list[_Stream]:
                 _emit(stmt, 0, fn)
                 result.append(fn)
             elif isinstance(stmt, ast.ClassDef):
-                visit_body(stmt.body, f"{scope}.{stmt.name}" if scope != "<module>" else stmt.name)
-            elif not _is_plain_data(stmt):
+                visit_body(stmt.body, f"{scope}.{stmt.name}" if scope != "<module>" else stmt.name, fields_are_data=_is_dataclass(stmt))
+            elif not (_is_plain_data(stmt) or (fields_are_data and isinstance(stmt, ast.AnnAssign))):
                 _emit(stmt, 0, own)
         result.append(own)
 
@@ -205,7 +212,9 @@ class _FileStreams:
 
 def tokenise(path: str, source: str) -> _FileStreams | None:
     try:
-        return _FileStreams(path, _streams(ast.parse(source, filename=path)))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)  # the read file's own matter; its linter says so
+            return _FileStreams(path, _streams(ast.parse(source, filename=path)))
     except (SyntaxError, ValueError, RecursionError):
         return None
 
@@ -304,10 +313,10 @@ def repo_python_files(root: Path, only: Sequence[str] = (), include_tests: bool 
         names = [p.relative_to(root).as_posix() for p in root.rglob("*.py")]
     else:
         names = [p for p in listed.split("\0") if p]
-    return sorted(n for n in set(names) if _wanted(n, only, include_tests) and (root / n).is_file())
+    return sorted(n for n in set(names) if wanted(n, only, include_tests) and (root / n).is_file())
 
 
-def _wanted(name: str, only: Sequence[str], include_tests: bool) -> bool:
+def wanted(name: str, only: Sequence[str], include_tests: bool) -> bool:
     if not name.endswith(".py"):
         return False
     parts = name.split("/")
@@ -347,7 +356,7 @@ def scan_repo(root: Path, min_statements: int = MIN_STATEMENTS, only: Sequence[s
 def new_clones_in_file(root: Path, name: str, min_statements: int = MIN_STATEMENTS, include_tests: bool = False) -> list[Clone]:
     """Clones with a copy in `name` (relative to `root`) that were not already in the committed version of `name`."""
     root = Path(root)
-    if not _wanted(name, (), include_tests):
+    if not wanted(name, (), include_tests):
         return []
     names = repo_python_files(root, (), include_tests)
     if name not in names:
