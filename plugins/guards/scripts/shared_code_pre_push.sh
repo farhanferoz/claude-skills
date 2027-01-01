@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A plain git pre-push hook for shared_code_check.py: checks every commit that the push sends. A repository that uses pre-commit or prek calls the script from its own config.
-# Install: a line in the repository's pre-push hook, `"$HOME/.claude/scripts/shared_code_pre_push.sh" || exit 1`, which reads git's list of refs from standard input.
+# Install: a line in the repository's pre-push hook, `path/to/shared_code_pre_push.sh || exit 1`, which reads git's list of refs from standard input.
 # A machine without the script lets the push through and says so.
 set -uo pipefail
 check="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/shared_code_check.py"
